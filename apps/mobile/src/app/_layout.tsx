@@ -69,6 +69,8 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={!!session && !!profile}>
             <Stack.Screen name="index" />
+            <Stack.Screen name="new" />
+            <Stack.Screen name="chat/[id]" />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

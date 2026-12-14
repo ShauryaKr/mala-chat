@@ -1,17 +1,19 @@
+import type { CountryCode } from 'libphonenumber-js';
 import { useEffect, useState } from 'react';
 
 import { Button, ErrorText, Field, LinkButton, Screen } from '@/components/form';
+import { PhoneInput, toPhone } from '@/components/phone-input';
 import { supabase } from '@/lib/supabase';
 
 export default function SignIn() {
+  const [country, setCountry] = useState<CountryCode>('IN');
   const [number, setNumber] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [wait, setWait] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const phone = `+91${number}`;
-  const validNumber = /^[6-9]\d{9}$/.test(number);
+  const phone = toPhone(number, country);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -20,6 +22,7 @@ export default function SignIn() {
   }, [wait]);
 
   async function sendCode() {
+    if (!phone) return;
     setBusy(true);
     setError('');
     const { error: failed } = await supabase.auth.signInWithOtp({ phone });
@@ -30,6 +33,7 @@ export default function SignIn() {
   }
 
   async function verify() {
+    if (!phone) return;
     setBusy(true);
     setError('');
     const { error: failed } = await supabase.auth.verifyOtp({ phone, token: code, type: 'sms' });
@@ -40,17 +44,10 @@ export default function SignIn() {
 
   if (!sent) {
     return (
-      <Screen title="Mala.chat" subtitle="Enter your 10-digit mobile number (+91).">
-        <Field
-          value={number}
-          onChangeText={(text) => setNumber(text.replace(/\D/g, '').slice(0, 10))}
-          placeholder="Mobile number"
-          keyboardType="number-pad"
-          autoComplete="tel"
-          accessibilityLabel="Mobile number"
-        />
+      <Screen title="Mala.chat" subtitle="Choose your country and enter your mobile number.">
+        <PhoneInput country={country} number={number} onCountry={setCountry} onNumber={setNumber} />
         <ErrorText message={error} />
-        <Button label="Send OTP" onPress={sendCode} busy={busy} disabled={!validNumber} />
+        <Button label="Send OTP" onPress={sendCode} busy={busy} disabled={!phone} />
       </Screen>
     );
   }
