@@ -1,12 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { ErrorText } from '@/components/form';
+import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
+import { UsageBar } from '@/components/usage';
 import { Brand } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
+import { useUsage } from '@/lib/translation';
 
 type Message = {
   id: string;
@@ -25,7 +27,9 @@ function merge(current: Message[], incoming: Message[]) {
 
 export default function Chat() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
-  const { profile } = useSession();
+  const { profile, settings, saveSettings } = useSession();
+  const { usage, refresh, reset } = useUsage();
+  const [wanted, setWanted] = useState<Record<string, boolean>>({});
   const [messages, setMessages] = useState<Message[]>([]);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<Record<string, boolean>>({});
@@ -76,19 +80,38 @@ export default function Chat() {
     };
   }, [id, load]);
 
-  // Translate incoming messages one at a time, so each is requested only once.
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const needsTranslation = (m: Message) => m.sender_id !== me && m.original_language !== language;
+  const auto = settings.auto_translate === true;
+  const out = !!usage && usage.used >= usage.limit;
+  // Ask once, the first time a message in another language arrives.
+  const askConsent = settings.auto_translate === null && messages.some(needsTranslation);
+
+  // One request at a time. Automatic mode covers only the 10 newest messages,
+  // so opening an old chat doesn't use up the daily limit.
   const next = messages.find(
-    (m) => m.sender_id !== me && m.original_language !== language && !translations[m.id] && !failed[m.id],
+    (m, index) =>
+      needsTranslation(m) && !translations[m.id] && !failed[m.id] && (wanted[m.id] || (auto && index < 10 && !out)),
   )?.id;
 
   useEffect(() => {
     if (!next) return;
     supabase.functions.invoke('translate', { body: { message_id: next } }).then(({ data, error: problem }) => {
-      const body = (data as { body?: string } | null)?.body;
-      if (problem || !body) setFailed((current) => ({ ...current, [next]: true }));
-      else setTranslations((current) => ({ ...current, [next]: body }));
+      const result = data as { body?: string; limit_reached?: boolean } | null;
+      const body = problem ? undefined : result?.body;
+      if (body) setTranslations((current) => ({ ...current, [next]: body }));
+      else if (!result?.limit_reached) setFailed((current) => ({ ...current, [next]: true }));
+      setWanted((current) => ({ ...current, [next]: false }));
+      refresh();
     });
-  }, [next]);
+  }, [next, refresh]);
+
+  async function choose(on: boolean) {
+    setError((await saveSettings({ auto_translate: on })) ?? '');
+  }
 
   async function send() {
     const text = draft.trim();
@@ -107,7 +130,23 @@ export default function Chat() {
   }
 
   return (
-    <Page title={name ?? 'Chat'} back>
+    <Page
+      title={name ?? 'Chat'}
+      back
+      action={{ label: auto ? 'Auto: On' : 'Auto: Off', onPress: () => choose(!auto) }}>
+      <UsageBar usage={usage} onReset={reset} />
+      <Modal visible={askConsent} transparent animationType="fade" onRequestClose={() => choose(false)}>
+        <View style={styles.shade}>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Translate automatically?</Text>
+            <Text style={styles.text}>
+              This message may be in another language. Translating sends its text to Google’s Gemini AI. You get 50 free translations a day.
+            </Text>
+            <Button label="Yes, translate automatically" onPress={() => choose(true)} />
+            <LinkButton label="Not now" onPress={() => choose(false)} />
+          </View>
+        </View>
+      </Modal>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList
           inverted
@@ -118,7 +157,8 @@ export default function Chat() {
             const mine = item.sender_id === me;
             const translated = mine ? undefined : translations[item.id];
             const original = originals[item.id];
-            const needs = !mine && item.original_language !== language;
+            const needs = needsTranslation(item);
+            const waiting = item.id === next || wanted[item.id];
             return (
               <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
                 <Text style={styles.text}>{translated && !original ? translated : item.original_text}</Text>
@@ -127,11 +167,15 @@ export default function Chat() {
                     <Text style={styles.note}>{original ? 'Show translation' : 'Translated · Show original'}</Text>
                   </Pressable>
                 ) : needs && failed[item.id] ? (
-                  <Pressable accessibilityRole="button" onPress={() => setFailed((c) => ({ ...c, [item.id]: false }))}>
+                  <Pressable accessibilityRole="button" onPress={() => { setFailed((c) => ({ ...c, [item.id]: false })); setWanted((c) => ({ ...c, [item.id]: true })); }}>
                     <Text style={styles.note}>Couldn’t translate · Retry</Text>
                   </Pressable>
-                ) : needs ? (
+                ) : needs && waiting ? (
                   <Text style={styles.note}>Translating…</Text>
+                ) : needs && !out ? (
+                  <Pressable accessibilityRole="button" onPress={() => setWanted((c) => ({ ...c, [item.id]: true }))}>
+                    <Text style={styles.note}>Translate</Text>
+                  </Pressable>
                 ) : null}
               </View>
             );
@@ -162,6 +206,9 @@ export default function Chat() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
+  card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
   list: { gap: 8, paddingVertical: 8 },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: Brand.red },

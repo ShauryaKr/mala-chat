@@ -6,13 +6,13 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { Button, ErrorText, LinkButton, Screen } from '@/components/form';
 import { Brand } from '@/constants/brand';
-import { SessionContext, type Profile } from '@/lib/session';
+import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 export default function RootLayout() {
   // undefined means "still loading"
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [loaded, setLoaded] = useState<{ userId: string; profile: Profile | null }>();
+  const [loaded, setLoaded] = useState<{ userId: string; profile: Profile | null; settings: Settings }>();
   const [error, setError] = useState('');
   const userId = session?.user.id;
 
@@ -25,13 +25,17 @@ export default function RootLayout() {
   const reloadProfile = useCallback(async () => {
     if (!userId) return;
     setError('');
-    const { data, error: failed } = await supabase
-      .from('profiles')
-      .select('id, display_name, language')
-      .eq('id', userId)
-      .maybeSingle();
-    if (failed) setError(failed.message);
-    else setLoaded({ userId, profile: data as Profile | null });
+    const [found, hidden] = await Promise.all([
+      supabase.from('profiles').select('id, display_name, language, avatar_path').eq('id', userId).maybeSingle(),
+      supabase.from('profile_private').select('email, auto_translate').eq('user_id', userId).maybeSingle(),
+    ]);
+    const failed = found.error ?? hidden.error;
+    if (failed) return setError(failed.message);
+    setLoaded({
+      userId,
+      profile: found.data as Profile | null,
+      settings: (hidden.data as Settings | null) ?? { email: null, auto_translate: null },
+    });
   }, [userId]);
 
   useEffect(() => {
@@ -41,6 +45,23 @@ export default function RootLayout() {
 
   const ready = session !== undefined && (!userId || loaded?.userId === userId);
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
+
+  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null };
+
+  const saveSettings = useCallback(
+    async (changes: Partial<Settings> & { terms_accepted_at?: string }) => {
+      if (!userId) return 'Not signed in';
+      const { data, error: failed } = await supabase
+        .from('profile_private')
+        .upsert({ user_id: userId, ...changes })
+        .select('email, auto_translate')
+        .single();
+      if (failed) return failed.message;
+      setLoaded((current) => current && { ...current, settings: data as Settings });
+      return null;
+    },
+    [userId],
+  );
 
   if (!ready) {
     return error ? (
@@ -57,7 +78,7 @@ export default function RootLayout() {
   }
 
   return (
-    <SessionContext.Provider value={{ session, profile, reloadProfile }}>
+    <SessionContext.Provider value={{ session, profile, settings, saveSettings, reloadProfile }}>
       <ThemeProvider value={DarkTheme}>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.black } }}>
@@ -71,6 +92,7 @@ export default function RootLayout() {
             <Stack.Screen name="index" />
             <Stack.Screen name="new" />
             <Stack.Screen name="chat/[id]" />
+            <Stack.Screen name="settings" />
           </Stack.Protected>
         </Stack>
       </ThemeProvider>

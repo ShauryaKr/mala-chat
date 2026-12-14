@@ -6,6 +6,8 @@ const LANGUAGES: Record<string, string> = {
   ta: 'Tamil', gu: 'Gujarati', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi',
 };
 
+const DAILY_LIMIT = 50;
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -29,7 +31,24 @@ Deno.serve(async (request) => {
   const { data: auth } = await admin.auth.getUser(authorization.replace('Bearer ', ''));
   if (!auth.user) return reply({ error: 'Not signed in' }, 401);
 
-  const { message_id } = await request.json().catch(() => ({}));
+  const userId = auth.user.id;
+  const { message_id, action } = await request.json().catch(() => ({}));
+
+  // TEST ONLY: the reset works only while the ALLOW_TEST_RESET secret is "true".
+  const canReset = Deno.env.get('ALLOW_TEST_RESET') === 'true';
+  const today = new Date().toISOString().slice(0, 10);
+  const status = async () => {
+    const { data } = await admin.from('translation_usage')
+      .select('used').eq('user_id', userId).eq('day', today).maybeSingle();
+    return { used: (data?.used as number) ?? 0, limit: DAILY_LIMIT, can_reset: canReset };
+  };
+  if (action === 'status') return reply(await status());
+  if (action === 'reset') {
+    if (!canReset) return reply({ error: 'Not allowed' }, 403);
+    await admin.from('translation_usage').delete().eq('user_id', userId).eq('day', today);
+    return reply(await status());
+  }
+
   if (typeof message_id !== 'string') return reply({ error: 'message_id is required' }, 400);
 
   // Read as the user, so only members of the chat can see the message.
@@ -61,6 +80,16 @@ Deno.serve(async (request) => {
   if (!apiKey) return reply({ error: 'GEMINI_API_KEY is not set' }, 500);
   const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
 
+  // Saved translations above are free. Only a new Gemini request counts.
+  const { data: allowed, error: usageError } = await admin
+    .rpc('use_translation', { p_user: userId, p_limit: DAILY_LIMIT });
+  if (usageError) return reply({ error: 'Translation failed' }, 500);
+  if (!allowed) return reply({ limit_reached: true });
+  const fail = async () => {
+    await admin.rpc('refund_translation', { p_user: userId });
+    return reply({ error: 'Translation failed' }, 502);
+  };
+
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
@@ -75,10 +104,10 @@ Deno.serve(async (request) => {
         contents: [{ role: 'user', parts: [{ text: message.original_text }] }],
       }),
     },
-  );
-  if (!response.ok) {
-    console.error('Gemini error', response.status, await response.text());
-    return reply({ error: 'Translation failed' }, 502);
+  ).catch(() => null);
+  if (!response?.ok) {
+    console.error('Gemini error', response?.status, await response?.text());
+    return fail();
   }
   const result = await response.json();
   const body = (result.candidates?.[0]?.content?.parts ?? [])
@@ -86,7 +115,7 @@ Deno.serve(async (request) => {
     .map((part: { text?: string }) => part.text ?? '')
     .join('')
     .trim();
-  if (!body) return reply({ error: 'Translation failed' }, 502);
+  if (!body) return fail();
 
   await admin.from('message_translations')
     .upsert({ message_id, language, body }, { ignoreDuplicates: true });

@@ -1,0 +1,38 @@
+import { Image } from 'expo-image';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Brand } from '@/constants/brand';
+import { supabase } from '@/lib/supabase';
+
+/** Shows the photo, or the first letter of the name. `uri` previews a photo not yet uploaded. */
+export function Avatar({ path, uri, name, size = 44 }: {
+  path?: string | null;
+  uri?: string;
+  name: string;
+  size?: number;
+}) {
+  const [signed, setSigned] = useState<{ path: string; url: string }>();
+
+  useEffect(() => {
+    if (!path) return;
+    supabase.storage.from('avatars').createSignedUrl(path, 3600).then(({ data }) => {
+      if (data) setSigned({ path, url: data.signedUrl });
+    });
+  }, [path]);
+
+  const source = uri ?? (path && signed?.path === path ? signed.url : undefined);
+  const round = { width: size, height: size, borderRadius: size / 2 };
+  return source ? (
+    <Image source={{ uri: source }} style={round} contentFit="cover" />
+  ) : (
+    <View style={[styles.blank, round]}>
+      <Text style={[styles.letter, { fontSize: size * 0.4 }]}>{name.trim().charAt(0).toUpperCase() || '+'}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  blank: { backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
+  letter: { color: Brand.white, fontWeight: '700' },
+});

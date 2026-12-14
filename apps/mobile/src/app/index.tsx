@@ -1,13 +1,19 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
 
-type Chat = { conversation_id: string; name: string; last_message: string | null };
+type Chat = {
+  conversation_id: string;
+  name: string;
+  avatar_path: string | null;
+  last_message: string | null;
+};
 
 export default function Chats() {
   const [chats, setChats] = useState<Chat[]>();
@@ -48,18 +54,22 @@ export default function Chats() {
             onPress={() =>
               router.push({ pathname: '/chat/[id]', params: { id: item.conversation_id, name: item.name } })
             }>
-            <Text style={styles.name}>{item.name}</Text>
-            <Text style={styles.muted} numberOfLines={1}>{item.last_message ?? 'Say hello'}</Text>
+            <Avatar path={item.avatar_path} name={item.name} />
+            <View style={styles.words}>
+              <Text style={styles.name}>{item.name}</Text>
+              <Text style={styles.muted} numberOfLines={1}>{item.last_message ?? 'Say hello'}</Text>
+            </View>
           </Pressable>
         )}
       />
-      <LinkButton label="Sign out" onPress={() => supabase.auth.signOut()} />
+      <LinkButton label="Settings" onPress={() => router.push('/settings')} />
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: Brand.surface, gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Brand.surface, gap: 12 },
+  words: { flex: 1, gap: 4 },
   name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
   muted: { color: Brand.gray, fontSize: 14 },
 });

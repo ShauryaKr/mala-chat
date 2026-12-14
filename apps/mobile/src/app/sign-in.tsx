@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 export default function SignIn() {
   const [country, setCountry] = useState<CountryCode>('IN');
   const [number, setNumber] = useState('');
+  const [mode, setMode] = useState<'in' | 'up'>();
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [wait, setWait] = useState(0);
@@ -42,12 +43,22 @@ export default function SignIn() {
     if (failed) setError(failed.message);
   }
 
+  if (!mode) {
+    return (
+      <Screen title="Mala.chat" subtitle="Chat in your own language.">
+        <Button label="Sign in" onPress={() => setMode('in')} />
+        <Button label="Sign up" onPress={() => setMode('up')} />
+      </Screen>
+    );
+  }
+
   if (!sent) {
     return (
-      <Screen title="Mala.chat" subtitle="Choose your country and enter your mobile number.">
+      <Screen title={mode === 'in' ? 'Sign in' : 'Sign up'} subtitle="Choose your country and enter your mobile number.">
         <PhoneInput country={country} number={number} onCountry={setCountry} onNumber={setNumber} />
         <ErrorText message={error} />
         <Button label="Send OTP" onPress={sendCode} busy={busy} disabled={!phone} />
+        <LinkButton label="Back" onPress={() => { setMode(undefined); setError(''); }} />
       </Screen>
     );
   }
