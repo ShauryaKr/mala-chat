@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
@@ -30,6 +31,7 @@ function merge(current: Message[], incoming: Message[]) {
 export default function Chat() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { profile, settings, saveSettings } = useSession();
+  const insets = useSafeAreaInsets();
   const { usage, refresh, reset } = useUsage();
   const [wanted, setWanted] = useState<Record<string, boolean>>({});
   const [messages, setMessages] = useState<Message[]>([]);
@@ -161,7 +163,10 @@ export default function Chat() {
           </View>
         </View>
       </Modal>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
+        keyboardVerticalOffset={insets.top}>
         <FlatList
           inverted
           data={messages}

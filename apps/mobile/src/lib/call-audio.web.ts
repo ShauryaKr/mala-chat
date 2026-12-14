@@ -4,6 +4,9 @@ import type { CallAudio, CallOptions } from './call-audio';
 
 const TRANSLATOR = 'translator';
 
+/** The browser and computer decide where sound plays. */
+export const canUseSpeaker = false;
+
 export async function joinCall({ url, token, onPeerLeft, onTranslator, onTranslatorSpeaking }: CallOptions): Promise<CallAudio> {
   // Send sound continuously. Skipping "silent" parts can clip the start of words,
   // which the translator then gets wrong.
@@ -74,6 +77,7 @@ export async function joinCall({ url, token, onPeerLeft, onTranslator, onTransla
       translating = on;
       route();
     },
+    setSpeaker: async () => {},
     leave,
   };
 }

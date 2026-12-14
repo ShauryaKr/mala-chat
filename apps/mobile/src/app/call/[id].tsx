@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Brand } from '@/constants/brand';
-import { joinCall, type CallAudio } from '@/lib/call-audio';
+import { canUseSpeaker, joinCall, type CallAudio } from '@/lib/call-audio';
 import { clock, languageName, TRANSLATION_WARNING, type Call, type CallState } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -24,6 +24,7 @@ export default function CallScreen() {
   const [call, setCall] = useState<Call>();
   const [connected, setConnected] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [speaker, setSpeaker] = useState(false);
   const [state, setState] = useState<CallState>();
   const [translatorHere, setTranslatorHere] = useState(false);
   const [translatorSpeaking, setTranslatorSpeaking] = useState(false);
@@ -264,6 +265,17 @@ export default function CallScreen() {
                   }}
                 />
               ) : null}
+              {connected && canUseSpeaker ? (
+                <Round
+                  label="Speaker"
+                  icon="volume-high"
+                  color={speaker ? Brand.gray : Brand.surface}
+                  onPress={() => {
+                    audio.current?.setSpeaker(!speaker);
+                    setSpeaker(!speaker);
+                  }}
+                />
+              ) : null}
               <Round label="Hang up" icon="call" turn color={Brand.red} onPress={hangUp} />
             </>
           )}
@@ -295,7 +307,7 @@ const styles = StyleSheet.create({
   who: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   name: { color: Brand.white, fontSize: 28, fontWeight: '700' },
   line: { color: Brand.silver, fontSize: 18 },
-  buttons: { flexDirection: 'row', justifyContent: 'center', gap: 32, paddingBottom: 24 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, paddingBottom: 24 },
   choices: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: 12, paddingBottom: 24 },
   small: { color: Brand.gray, fontSize: 14, textAlign: 'center' },
   low: { color: Brand.amber },
@@ -304,7 +316,7 @@ const styles = StyleSheet.create({
   warning: { color: Brand.gray, fontSize: 12, textAlign: 'center', maxWidth: 420 },
   ask: { width: '100%', maxWidth: 420, gap: 8 },
   button: { alignItems: 'center', gap: 8 },
-  circle: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   turned: { transform: [{ rotate: '135deg' }] },
   label: { color: Brand.white, fontSize: 14 },
 });
