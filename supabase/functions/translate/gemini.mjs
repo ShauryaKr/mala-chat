@@ -4,6 +4,7 @@
 export const LANGUAGES = {
   en: 'English', hi: 'Hindi', bn: 'Bengali', te: 'Telugu', mr: 'Marathi',
   ta: 'Tamil', gu: 'Gujarati', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi',
+  es: 'Spanish', fr: 'French', zh: 'Chinese (Mandarin, Simplified characters)',
 };
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';

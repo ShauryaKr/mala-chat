@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -115,6 +115,13 @@ export default function Chat() {
     setError((await saveSettings({ auto_translate: on })) ?? '');
   }
 
+  async function startCall() {
+    setError('');
+    const { data, error: problem } = await supabase.rpc('start_call', { p_conversation: id });
+    if (problem) return setError(problem.message);
+    router.push({ pathname: '/call/[id]', params: { id: data as string } });
+  }
+
   async function send() {
     const text = draft.trim();
     if (!text || sending) return;
@@ -135,7 +142,10 @@ export default function Chat() {
     <Page
       title={name ?? 'Chat'}
       back
-      action={{ label: auto ? 'Auto: On' : 'Auto: Off', onPress: () => choose(!auto) }}>
+      action={[
+        { label: auto ? 'Auto: On' : 'Auto: Off', onPress: () => choose(!auto) },
+        { label: 'Voice call', icon: 'call-outline', onPress: startCall },
+      ]}>
       <UsageBar usage={usage} onReset={reset} />
       <Modal visible={askConsent} transparent animationType="fade" onRequestClose={() => choose(false)}>
         <View style={styles.shade}>

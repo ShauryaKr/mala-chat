@@ -1,0 +1,46 @@
+// Gives a signed-in user a short-lived pass into the audio room of their own call.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { AccessToken } from 'npm:livekit-server-sdk@2';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const reply = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: cors });
+
+const publishableKey = () => {
+  const raw = Deno.env.get('SUPABASE_PUBLISHABLE_KEYS');
+  return raw ? (JSON.parse(raw).default as string) : Deno.env.get('SUPABASE_ANON_KEY')!;
+};
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (request.method !== 'POST') return reply({ error: 'Use POST' }, 405);
+
+  // Everything is read as the user, so the database rules decide what they may see.
+  const authorization = request.headers.get('Authorization') ?? '';
+  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, publishableKey(), {
+    global: { headers: { Authorization: authorization } },
+  });
+  const { data: auth } = await supabase.auth.getUser(authorization.replace('Bearer ', ''));
+  if (!auth.user) return reply({ error: 'Not signed in' }, 401);
+
+  const { call_id } = await request.json().catch(() => ({}));
+  if (typeof call_id !== 'string') return reply({ error: 'call_id is required' }, 400);
+  const { data: call } = await supabase
+    .from('calls').select('id, conversation_id, status').eq('id', call_id).maybeSingle();
+  if (call?.status !== 'active') return reply({ error: 'No such call' }, 404);
+  const { data: allowed } = await supabase.rpc('can_send', { conv: call.conversation_id });
+  if (!allowed) return reply({ error: 'Not allowed' }, 403);
+
+  const url = Deno.env.get('LIVEKIT_URL');
+  const apiKey = Deno.env.get('LIVEKIT_API_KEY');
+  const apiSecret = Deno.env.get('LIVEKIT_API_SECRET');
+  if (!url || !apiKey || !apiSecret) return reply({ error: 'Calls are not set up yet' }, 503);
+
+  const token = new AccessToken(apiKey, apiSecret, { identity: auth.user.id, ttl: '10m' });
+  token.addGrant({ roomJoin: true, room: call.id, canPublish: true, canSubscribe: true });
+  return reply({ url, token: await token.toJwt() });
+});

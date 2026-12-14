@@ -3,8 +3,9 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { ErrorText, LinkButton } from '@/components/form';
+import { ErrorText } from '@/components/form';
 import { Page } from '@/components/page';
+import { TabBar } from '@/components/tab-bar';
 import { Brand } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
 
@@ -39,7 +40,12 @@ export default function Chats() {
   );
 
   return (
-    <Page title="Chats" action={{ label: 'New chat', onPress: () => router.push('/new') }}>
+    <Page
+      title="Chats"
+      action={[
+        { label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') },
+        { label: 'New chat', onPress: () => router.push('/new') },
+      ]}>
       <ErrorText message={error} />
       <FlatList
         data={chats ?? []}
@@ -62,7 +68,7 @@ export default function Chats() {
           </Pressable>
         )}
       />
-      <LinkButton label="Settings" onPress={() => router.push('/settings')} />
+      <TabBar current="chats" />
     </Page>
   );
 }

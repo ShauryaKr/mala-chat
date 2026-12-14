@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Button, ErrorText, LinkButton, Screen } from '@/components/form';
+import { IncomingCalls } from '@/components/incoming-calls';
 import { Brand } from '@/constants/brand';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -98,8 +99,11 @@ export default function RootLayout() {
             <Stack.Screen name="new" />
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="settings" />
+            <Stack.Screen name="calls" options={{ animation: 'none' }} />
+            <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
           </Stack.Protected>
         </Stack>
+        {profile ? <IncomingCalls /> : null}
       </ThemeProvider>
     </SessionContext.Provider>
   );

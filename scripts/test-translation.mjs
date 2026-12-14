@@ -30,6 +30,11 @@ const CASES = [
   ['en', 'নমস্কার, কেমন আছো?'],
   ['ta', 'btw where r u?'],
   ['bn', 'ILY sooo much'],
+  ['es', 'kl milte h'],
+  ['fr', 'btw where r u?'],
+  ['zh', 'Heyy babyyyy, miss u'],
+  ['en', '¿Dónde estás?'],
+  ['en', '你吃饭了吗'],
 ];
 
 const key = process.env.GEMINI_API_KEY;
