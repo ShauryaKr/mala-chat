@@ -1,6 +1,7 @@
-// Gives a signed-in user a short-lived pass into the audio room of their own call.
+// Gives a signed-in user a short-lived pass into the audio room of their own call,
+// and tells the translator (through the room's metadata) what to do.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { AccessToken } from 'npm:livekit-server-sdk@2';
+import { AccessToken, RoomServiceClient } from 'npm:livekit-server-sdk@2';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -27,7 +28,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await supabase.auth.getUser(authorization.replace('Bearer ', ''));
   if (!auth.user) return reply({ error: 'Not signed in' }, 401);
 
-  const { call_id } = await request.json().catch(() => ({}));
+  const { call_id, action } = await request.json().catch(() => ({}));
   if (typeof call_id !== 'string') return reply({ error: 'call_id is required' }, 400);
   const { data: call } = await supabase
     .from('calls').select('id, conversation_id, status').eq('id', call_id).maybeSingle();
@@ -39,6 +40,21 @@ Deno.serve(async (request) => {
   const apiKey = Deno.env.get('LIVEKIT_API_KEY');
   const apiSecret = Deno.env.get('LIVEKIT_API_SECRET');
   if (!url || !apiKey || !apiSecret) return reply({ error: 'Calls are not set up yet' }, 503);
+
+  // Room settings come from the database, never from the request. Only this
+  // server can write them, so nobody can switch translation on by themselves.
+  const { data: state } = await supabase.rpc('call_state', { p_call: call.id });
+  const metadata = JSON.stringify(state ?? {});
+  const rooms = new RoomServiceClient(url.replace(/^ws/, 'http'), apiKey, apiSecret);
+  try {
+    await rooms.createRoom({ name: call.id, emptyTimeout: 60, maxParticipants: 3, metadata });
+    await rooms.updateRoomMetadata(call.id, metadata);
+  } catch (error) {
+    console.error('LiveKit room error', error);
+    return reply({ error: 'Couldn’t reach the call server' }, 502);
+  }
+  // "sync" only refreshes the settings after someone changed them.
+  if (action === 'sync') return reply({ ok: true });
 
   const token = new AccessToken(apiKey, apiSecret, { identity: auth.user.id, ttl: '10m' });
   token.addGrant({ roomJoin: true, room: call.id, canPublish: true, canSubscribe: true });

@@ -8,8 +8,9 @@ import { Brand } from '@/constants/brand';
 
 type Action = { label: string; icon?: keyof typeof Ionicons.glyphMap; onPress: () => void };
 
-export function Page({ title, back, action, children }: {
+export function Page({ title, subtitle, back, action, children }: {
   title: string;
+  subtitle?: string;
   back?: boolean;
   /** Buttons on the right. With an icon, the label is only read out by screen readers. */
   action?: Action | Action[];
@@ -28,7 +29,10 @@ export function Page({ title, back, action, children }: {
               <Text style={styles.back}>‹</Text>
             </Pressable>
           ) : null}
-          <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
+          <View style={styles.titles}>
+            <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
+            {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
+          </View>
           {[action ?? []].flat().map((item) => (
             <Pressable
               key={item.label}
@@ -56,6 +60,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 8 },
   tap: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: Brand.white, fontSize: 32 },
-  title: { flex: 1, color: Brand.white, fontSize: 22, fontWeight: '700' },
+  titles: { flex: 1 },
+  title: { color: Brand.white, fontSize: 22, fontWeight: '700' },
+  subtitle: { color: Brand.gray, fontSize: 13 },
   action: { color: Brand.redBright, fontSize: 16, fontWeight: '600' },
 });

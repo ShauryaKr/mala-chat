@@ -9,6 +9,7 @@ import { Page } from '@/components/page';
 import { TabBar } from '@/components/tab-bar';
 import { Brand } from '@/constants/brand';
 import { clock, type Call } from '@/lib/calls';
+import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
 
 function describe(call: Call) {
@@ -22,6 +23,7 @@ function describe(call: Call) {
 export default function Calls() {
   const [calls, setCalls] = useState<Call[]>();
   const [error, setError] = useState('');
+  const startCall = useStartCall(setError);
 
   const load = useCallback(async () => {
     const { data, error: failed } = await supabase.rpc('call_list');
@@ -41,12 +43,6 @@ export default function Calls() {
       };
     }, [load]),
   );
-
-  async function callBack(conversation: string) {
-    const { data, error: failed } = await supabase.rpc('start_call', { p_conversation: conversation });
-    if (failed) return setError(failed.message);
-    router.push({ pathname: '/call/[id]', params: { id: data as string } });
-  }
 
   return (
     <Page title="Calls">
@@ -87,7 +83,7 @@ export default function Calls() {
                 accessibilityRole="button"
                 accessibilityLabel={`Call ${item.name}`}
                 style={styles.call}
-                onPress={() => callBack(item.conversation_id)}>
+                onPress={() => startCall.start(item.conversation_id)}>
                 <Ionicons name="call-outline" size={24} color={Brand.white} />
               </Pressable>
             </View>
@@ -95,6 +91,7 @@ export default function Calls() {
         }}
       />
       <TabBar current="calls" />
+      {startCall.modal}
     </Page>
   );
 }

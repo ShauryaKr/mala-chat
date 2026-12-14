@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -6,7 +6,9 @@ import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
 import { UsageBar } from '@/components/usage';
 import { Brand } from '@/constants/brand';
+import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
 import { useSession } from '@/lib/session';
+import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
 import { useUsage } from '@/lib/translation';
 
@@ -37,6 +39,8 @@ export default function Chat() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [peer, setPeer] = useState<{ language: string }>();
+  const startCall = useStartCall(setError);
   const me = profile!.id;
   const language = profile!.language;
 
@@ -84,6 +88,10 @@ export default function Chat() {
     refresh();
   }, [refresh]);
 
+  useEffect(() => {
+    supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));
+  }, [id]);
+
   // Same language, or only emoji and numbers: show as sent, without AI.
   const needsTranslation = (m: Message) =>
     m.sender_id !== me && m.original_language !== language && /[\p{L}&]/u.test(m.original_text);
@@ -115,13 +123,6 @@ export default function Chat() {
     setError((await saveSettings({ auto_translate: on })) ?? '');
   }
 
-  async function startCall() {
-    setError('');
-    const { data, error: problem } = await supabase.rpc('start_call', { p_conversation: id });
-    if (problem) return setError(problem.message);
-    router.push({ pathname: '/call/[id]', params: { id: data as string } });
-  }
-
   async function send() {
     const text = draft.trim();
     if (!text || sending) return;
@@ -141,10 +142,11 @@ export default function Chat() {
   return (
     <Page
       title={name ?? 'Chat'}
+      subtitle={peer ? `Speaks ${languageName(peer.language)}` : undefined}
       back
       action={[
         { label: auto ? 'Auto: On' : 'Auto: Off', onPress: () => choose(!auto) },
-        { label: 'Voice call', icon: 'call-outline', onPress: startCall },
+        { label: 'Voice call', icon: 'call-outline', onPress: () => startCall.start(id) },
       ]}>
       <UsageBar usage={usage} onReset={reset} />
       <Modal visible={askConsent} transparent animationType="fade" onRequestClose={() => choose(false)}>
@@ -152,7 +154,7 @@ export default function Chat() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Translate automatically?</Text>
             <Text style={styles.text}>
-              This message may be in another language. Translating sends its text to Google’s Gemini AI. You get 50 free translations a day.
+              This message may be in another language. Translating sends its text to Google’s Gemini AI. You get 50 free translations a day. {TRANSLATION_WARNING}
             </Text>
             <Button label="Yes, translate automatically" onPress={() => choose(true)} />
             <LinkButton label="Not now" onPress={() => choose(false)} />
@@ -193,6 +195,9 @@ export default function Chat() {
             );
           }}
         />
+        {messages.some((m) => m.sender_id !== me && translations[m.id] && translations[m.id] !== m.original_text) ? (
+          <Text style={styles.warning}>{TRANSLATION_WARNING}</Text>
+        ) : null}
         <ErrorText message={error} />
         <View style={styles.bar}>
           <TextInput
@@ -212,6 +217,7 @@ export default function Chat() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      {startCall.modal}
     </Page>
   );
 }
@@ -222,6 +228,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
   cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
   list: { gap: 8, paddingVertical: 8 },
+  warning: { color: Brand.gray, fontSize: 12, textAlign: 'center' },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: Brand.red },
   theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },

@@ -1,33 +1,52 @@
-import { Room, RoomEvent, Track } from 'livekit-client';
+import { type RemoteParticipant, Room, RoomEvent, Track } from 'livekit-client';
 
-import type { CallAudio } from './call-audio';
+import type { CallAudio, CallOptions } from './call-audio';
 
-export async function joinCall({ url, token, onPeerLeft }: {
-  url: string;
-  token: string;
-  onPeerLeft: () => void;
-}): Promise<CallAudio> {
+const TRANSLATOR = 'translator';
+
+export async function joinCall({ url, token, onPeerLeft, onTranslator, onTranslatorSpeaking }: CallOptions): Promise<CallAudio> {
   const room = new Room();
-  const players = new Set<HTMLMediaElement>();
+  const players = new Map<HTMLMediaElement, { translator: boolean; forMe: boolean }>();
+  let translating = false;
 
-  room.on(RoomEvent.TrackSubscribed, (track) => {
+  // Hear the other person directly, or only their translation.
+  function route() {
+    const here = [...players.values()].some((p) => p.translator && p.forMe);
+    for (const [player, p] of players) {
+      player.muted = p.translator ? !(translating && p.forMe) : translating && here;
+    }
+    onTranslator(here);
+  }
+
+  room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
     if (track.kind !== Track.Kind.Audio) return;
     const player = track.attach();
-    players.add(player);
+    players.set(player, {
+      translator: participant.identity === TRANSLATOR,
+      forMe: publication.trackName === `to:${room.localParticipant.identity}`,
+    });
     document.body.appendChild(player);
+    route();
   });
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
     track.detach().forEach((player) => {
       players.delete(player);
       player.remove();
     });
+    route();
   });
-  room.on(RoomEvent.ParticipantDisconnected, onPeerLeft);
+  room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+    onTranslatorSpeaking(speakers.some((s) => s.identity === TRANSLATOR));
+  });
+  const left = (participant: RemoteParticipant) => {
+    if (participant.identity !== TRANSLATOR) onPeerLeft();
+  };
+  room.on(RoomEvent.ParticipantDisconnected, left);
 
   async function leave() {
-    room.off(RoomEvent.ParticipantDisconnected, onPeerLeft);
+    room.off(RoomEvent.ParticipantDisconnected, left);
     await room.disconnect();
-    players.forEach((player) => player.remove());
+    players.forEach((_, player) => player.remove());
   }
 
   try {
@@ -48,6 +67,10 @@ export async function joinCall({ url, token, onPeerLeft }: {
   return {
     setMuted: async (muted) => {
       await room.localParticipant.setMicrophoneEnabled(!muted);
+    },
+    setTranslating: (on) => {
+      translating = on;
+      route();
     },
     leave,
   };
