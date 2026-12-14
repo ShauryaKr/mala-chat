@@ -67,3 +67,20 @@ test('nothing is sent when off or out of time', async () => {
   assert.equal(parseState(meta({ until: Date.now() - 1 })), null);
   assert.equal(parseState(''), null);
 });
+
+test('a failed start waits before trying again', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let tries = 0;
+  const translator = new CallTranslator({
+    async openSession(_language, _onAudio, onClose) {
+      tries++;
+      onClose(); // Google closes the connection before refusing it
+      throw new Error('404');
+    },
+    createOutput: async () => ({ play() {}, close: async () => {} }),
+  });
+  await translator.update(meta());
+  await translator.hear('a', audio);
+  await translator.hear('a', audio);
+  assert.equal(tries, 1);
+});

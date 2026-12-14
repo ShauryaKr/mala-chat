@@ -58,16 +58,24 @@ export class CallTranslator {
   session(listenerId, language) {
     let session = this.sessions.get(listenerId);
     if (!session) {
+      let opened = false;
+      // Only forget this attempt, never a newer one that replaced it.
+      const forget = () => this.sessions.get(listenerId) === session && this.sessions.delete(listenerId);
       session = this.openSession(
         targetCode(language),
         async (samples) => (await this.outputs.get(listenerId))?.play(samples),
         // Google closes long sessions; the next audio opens a new one.
-        () => this.sessions.delete(listenerId),
-      ).catch((error) => {
-        console.error('Could not start translation:', error.message);
-        setTimeout(() => this.sessions.delete(listenerId), 3000);
-        return null;
-      });
+        () => opened && forget(),
+      )
+        .then((live) => {
+          opened = true;
+          return live;
+        })
+        .catch((error) => {
+          console.error('Could not start translation:', error.message);
+          setTimeout(forget, 3000); // wait before trying again
+          return null;
+        });
       this.sessions.set(listenerId, session);
     }
     return session;

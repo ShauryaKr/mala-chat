@@ -15,7 +15,8 @@ if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET || !GEMINI_API_KEY) 
   process.exit(1);
 }
 const MODEL = process.env.TRANSLATE_MODEL || 'gemini-4-live-translate';
-const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+// Live audio is only served on v1beta; the library's default (v1) answers 404.
+const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY, apiVersion: 'v1beta' });
 const rooms = new RoomServiceClient(LIVEKIT_URL.replace(/^ws/, 'http'), LIVEKIT_API_KEY, LIVEKIT_API_SECRET);
 const active = new Set();
 
