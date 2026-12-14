@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
@@ -22,6 +22,9 @@ export default function SettingsScreen() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const { usage, refresh, reset } = useUsage();
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     refresh();
@@ -52,6 +55,18 @@ export default function SettingsScreen() {
     }
   }
 
+  async function deleteAccount() {
+    setDeleting(true);
+    setDeleteError('');
+    const { error: failed } = await supabase.functions.invoke('delete-account');
+    if (failed) {
+      setDeleteError('Couldn’t delete your account. Check your internet and try again.');
+      return setDeleting(false);
+    }
+    // The login no longer exists, so only clear it from this device.
+    await supabase.auth.signOut({ scope: 'local' });
+  }
+
   return (
     <Page title="Settings" back>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -77,13 +92,34 @@ export default function SettingsScreen() {
         </View>
         <UsageBar usage={usage} onReset={reset} />
         <LinkButton label="Sign out" onPress={() => supabase.auth.signOut()} />
+        <Pressable accessibilityRole="button" style={styles.delete} onPress={() => setConfirming(true)}>
+          <Text style={styles.deleteText}>Delete account</Text>
+        </Pressable>
       </ScrollView>
+      <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => setConfirming(deleting)}>
+        <View style={styles.shade}>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Delete your account?</Text>
+            <Text style={styles.label}>
+              This can’t be undone. Your profile, photo and all your chats will be erased from our database, for you and for the people you chatted with. To use Mala.chat again you will have to sign up again.
+            </Text>
+            <ErrorText message={deleteError} />
+            <Button label="Delete permanently" onPress={deleteAccount} busy={deleting} />
+            <LinkButton label="Cancel" onPress={() => setConfirming(false)} disabled={deleting} />
+          </View>
+        </View>
+      </Modal>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: 16, paddingVertical: 16 },
+  delete: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Brand.red, borderRadius: 12 },
+  deleteText: { color: Brand.redBright, fontSize: 16, fontWeight: '600' },
+  shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
+  card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
   photo: { alignItems: 'center', gap: 8 },
   hint: { color: Brand.gray, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },

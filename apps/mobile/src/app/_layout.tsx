@@ -31,6 +31,11 @@ export default function RootLayout() {
     ]);
     const failed = found.error ?? hidden.error;
     if (failed) return setError(failed.message);
+    if (!found.data) {
+      // The account may have been deleted on another device.
+      const { error: gone } = await supabase.auth.getUser();
+      if (gone?.status && gone.status < 500) return void supabase.auth.signOut({ scope: 'local' });
+    }
     setLoaded({
       userId,
       profile: found.data as Profile | null,
