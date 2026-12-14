@@ -64,6 +64,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0a0ccd45-ac2a-4163-96d4-98eb9569fb36"
+      }
+    },
+    "owner": "shauryas-team"
   }
 }
