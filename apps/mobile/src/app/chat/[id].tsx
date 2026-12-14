@@ -84,7 +84,9 @@ export default function Chat() {
     refresh();
   }, [refresh]);
 
-  const needsTranslation = (m: Message) => m.sender_id !== me && m.original_language !== language;
+  // Same language, or only emoji and numbers: show as sent, without AI.
+  const needsTranslation = (m: Message) =>
+    m.sender_id !== me && m.original_language !== language && /[\p{L}&]/u.test(m.original_text);
   const auto = settings.auto_translate === true;
   const out = !!usage && usage.used >= usage.limit;
   // Ask once, the first time a message in another language arrives.
@@ -162,7 +164,7 @@ export default function Chat() {
             return (
               <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
                 <Text style={styles.text}>{translated && !original ? translated : item.original_text}</Text>
-                {translated ? (
+                {translated === item.original_text ? null : translated ? (
                   <Pressable accessibilityRole="button" onPress={() => setOriginals((c) => ({ ...c, [item.id]: !original }))}>
                     <Text style={styles.note}>{original ? 'Show translation' : 'Translated · Show original'}</Text>
                   </Pressable>
