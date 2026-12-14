@@ -15,20 +15,31 @@ if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET || !GEMINI_API_KEY) 
   process.exit(1);
 }
 const MODEL = process.env.TRANSLATE_MODEL || 'gemini-4-live-translate';
+// One fixed voice, so it never changes between male and female mid-call.
+// "Kore" is a female voice, "Puck" a male one.
+const VOICE = process.env.TRANSLATE_VOICE || 'Kore';
+let useInstruction = true;
 // Live audio is only served on v1beta; the library's default (v1) answers 404.
 const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY, apiVersion: 'v1beta' });
 const rooms = new RoomServiceClient(LIVEKIT_URL.replace(/^ws/, 'http'), LIVEKIT_API_KEY, LIVEKIT_API_SECRET);
 const active = new Set();
 
+const instruction = (language) =>
+  `You are interpreting a phone call into the language with code "${language}". ` +
+  'Translate completely and faithfully, in natural everyday speech with native pronunciation. ' +
+  'Keep names, numbers, dates and money amounts exact.';
+
 async function openSession(language, onAudio, onClose) {
   let queue = Promise.resolve();
   let open = true;
-  const session = await ai.live.connect({
+  const connect = ai.live.connect({
     model: MODEL,
     config: {
       responseModalities: [Modality.AUDIO],
       // Echo: words already in the listener's language are spoken too.
       translationConfig: { targetLanguageCode: language, echoTargetLanguage: true },
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } },
+      ...(useInstruction && { systemInstruction: instruction(language) }),
     },
     callbacks: {
       onmessage: (message) => {
@@ -47,6 +58,11 @@ async function openSession(language, onAudio, onClose) {
         onClose();
       },
     },
+  });
+  const session = await connect.catch((error) => {
+    // If Google refuses the extra guidance, translate without it next time.
+    useInstruction = false;
+    throw error;
   });
   console.log(`Translating into ${language}`);
   return {
@@ -70,6 +86,7 @@ async function join(name) {
 
   const translator = new CallTranslator({
     openSession,
+    onDelay: (seconds) => console.log(`Translation started ${seconds.toFixed(1)} s after speech`),
     async createOutput(listenerId) {
       const source = new AudioSource(24000, 1);
       const track = LocalAudioTrack.createAudioTrack(`to:${listenerId}`, source);

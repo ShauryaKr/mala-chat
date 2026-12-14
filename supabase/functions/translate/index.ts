@@ -51,6 +51,19 @@ Deno.serve(async (request) => {
     return reply(await status());
   }
 
+  // Free translated call time, shown in the Calls tab.
+  const callStatus = async () => {
+    const { data } = await admin.rpc('call_seconds_left', { p_user: userId });
+    return { seconds_left: (data as number) ?? 0, can_reset: canReset };
+  };
+  if (action === 'call_status') return reply(await callStatus());
+  if (action === 'call_reset') {
+    if (!canReset) return reply({ error: 'Not allowed' }, 403);
+    const { error } = await admin.rpc('reset_call_seconds', { p_user: userId });
+    if (error) return reply({ error: 'Reset failed' }, 500);
+    return reply(await callStatus());
+  }
+
   if (typeof message_id !== 'string') return reply({ error: 'message_id is required' }, 400);
 
   // Read as the user, so only members of the chat can see the message.

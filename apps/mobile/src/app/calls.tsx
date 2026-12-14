@@ -24,6 +24,13 @@ export default function Calls() {
   const [calls, setCalls] = useState<Call[]>();
   const [error, setError] = useState('');
   const startCall = useStartCall(setError);
+  const [free, setFree] = useState<{ seconds_left: number; can_reset: boolean }>();
+
+  const loadFree = useCallback(async (action: 'call_status' | 'call_reset') => {
+    const { data, error: failed } = await supabase.functions.invoke('translate', { body: { action } });
+    if (data?.seconds_left !== undefined) setFree(data);
+    else if (failed && action === 'call_reset') setError('Couldn’t reset. Try again.');
+  }, []);
 
   const load = useCallback(async () => {
     const { data, error: failed } = await supabase.rpc('call_list');
@@ -34,6 +41,7 @@ export default function Calls() {
   useFocusEffect(
     useCallback(() => {
       load();
+      loadFree('call_status');
       const channel = supabase
         .channel(`calls-${Math.random()}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'calls' }, load)
@@ -41,12 +49,22 @@ export default function Calls() {
       return () => {
         supabase.removeChannel(channel);
       };
-    }, [load]),
+    }, [load, loadFree]),
   );
 
   return (
     <Page title="Calls">
       <ErrorText message={error} />
+      {free ? (
+        <View style={styles.free}>
+          <Text style={styles.freeText}>Free translated call time left today: {clock(free.seconds_left)}</Text>
+          {free.can_reset ? (
+            <Pressable accessibilityRole="button" style={styles.tap} onPress={() => loadFree('call_reset')}>
+              <Text style={styles.reset}>Reset (test)</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       <FlatList
         data={calls ?? []}
         keyExtractor={(call) => call.call_id}
@@ -97,6 +115,10 @@ export default function Calls() {
 }
 
 const styles = StyleSheet.create({
+  free: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  freeText: { flex: 1, color: Brand.gray, fontSize: 13 },
+  tap: { minHeight: 44, justifyContent: 'center' },
+  reset: { color: Brand.white, fontSize: 13, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: Brand.surface },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   words: { flex: 1, gap: 2 },

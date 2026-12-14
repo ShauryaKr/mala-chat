@@ -5,7 +5,9 @@ import type { CallAudio, CallOptions } from './call-audio';
 const TRANSLATOR = 'translator';
 
 export async function joinCall({ url, token, onPeerLeft, onTranslator, onTranslatorSpeaking }: CallOptions): Promise<CallAudio> {
-  const room = new Room();
+  // Send sound continuously. Skipping "silent" parts can clip the start of words,
+  // which the translator then gets wrong.
+  const room = new Room({ publishDefaults: { dtx: false } });
   const players = new Map<HTMLMediaElement, { translator: boolean; forMe: boolean }>();
   let translating = false;
 

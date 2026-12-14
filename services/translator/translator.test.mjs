@@ -24,36 +24,65 @@ function setup() {
 const meta = (changes) =>
   JSON.stringify({ translate: true, speaker: 'a', until: Date.now() + 60000, languages: { a: 'en', b: 'zh' }, ...changes });
 const audio = new Int16Array(1600);
+const tick = () => new Promise((done) => setImmediate(done));
+const sent = (session) => session.sent.length;
 
 test('only the speaker is translated, into the other language', async () => {
   const { translator, opened, played } = setup();
   await translator.update(meta());
   await translator.hear('b', audio);
-  assert.equal(opened.length, 0);
   await translator.hear('a', audio);
+  await tick();
+  assert.equal(opened.length, 1);
   assert.equal(opened[0].language, 'zh-Hans');
   assert.deepEqual(opened[0].sent, [1600]);
   await opened[0].onAudio(new Int16Array(240));
   assert.deepEqual(played, [['b', 240]]);
 });
 
+test('connects when the turn starts, before anyone speaks', async () => {
+  const { translator, opened } = setup();
+  await translator.update(meta());
+  await translator.update(meta());
+  assert.equal(opened.length, 1);
+  assert.equal(sent(opened[0]), 0);
+});
+
 test('audio is sent in 100 ms pieces', async () => {
   const { translator, opened } = setup();
   await translator.update(meta());
   for (let i = 0; i < 9; i++) await translator.hear('a', new Int16Array(160));
-  assert.equal(opened.length, 0);
+  await tick();
+  assert.equal(sent(opened[0]), 0);
   await translator.hear('a', new Int16Array(160));
+  await tick();
   assert.deepEqual(opened[0].sent, [1600]);
 });
 
-test('taking the turn switches direction', async () => {
+test('taking the turn switches direction and finishes the last words', async () => {
   const { translator, opened } = setup();
   await translator.update(meta());
   await translator.hear('a', audio);
+  await translator.hear('a', new Int16Array(160));
   await translator.update(meta({ speaker: 'b' }));
   await translator.hear('a', audio);
   await translator.hear('b', audio);
-  assert.deepEqual(opened.map((o) => [o.language, o.sent.length]), [['zh-Hans', 1], ['en', 1]]);
+  await tick();
+  assert.deepEqual(opened[0].sent, [1600, 160, ...Array(10).fill(1600)]);
+  assert.equal(opened[1].language, 'en');
+  assert.deepEqual(opened[1].sent, [1600]);
+});
+
+test('reports the delay once for each stretch of speech', async () => {
+  const delays = [];
+  const { translator } = setup();
+  translator.onDelay = (seconds) => delays.push(seconds);
+  await translator.update(meta());
+  const speech = new Int16Array(1600).fill(5000);
+  await translator.hear('a', speech);
+  await translator.play('b', speech);
+  await translator.play('b', speech);
+  assert.equal(delays.length, 1);
 });
 
 test('nothing is sent when off or out of time', async () => {
@@ -62,6 +91,7 @@ test('nothing is sent when off or out of time', async () => {
   await translator.hear('a', audio);
   await translator.update(meta({ translate: false }));
   await translator.hear('a', audio);
+  await tick();
   assert.deepEqual(opened[0].sent, [1600]);
   assert.deepEqual(closed.sort(), ['a', 'b', 'zh-Hans']);
   assert.equal(parseState(meta({ until: Date.now() - 1 })), null);
