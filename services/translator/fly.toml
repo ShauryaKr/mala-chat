@@ -1,8 +1,8 @@
 # Settings for running the translator on Fly.io (see the steps in the chat).
 # If Fly says the name below is taken, change it to another one.
 app = 'mala-chat-translator'
-# Mumbai, close to your users and the database.
-primary_region = 'bom'
+# Singapore, the closest Fly region to India (Fly no longer allows new machines in Mumbai).
+primary_region = 'sin'
 
 [build]
 
