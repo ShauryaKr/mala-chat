@@ -9,6 +9,7 @@ import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Brand } from '@/constants/brand';
 import { canUseSpeaker, joinCall, type CallAudio } from '@/lib/call-audio';
 import { clock, languageName, TRANSLATION_WARNING, type Call, type CallState } from '@/lib/calls';
+import { useRinger } from '@/lib/ringer';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -172,6 +173,7 @@ export default function CallScreen() {
   }
 
   const incoming = status === 'ringing' && !call?.outgoing;
+  useRinger(incoming && !over);
   const name = call?.name ?? '';
   // Ask the person being called only if the caller wants translation.
   const offered = incoming && !!state?.differ && !!state.they_agreed && state.seconds_left > 0;

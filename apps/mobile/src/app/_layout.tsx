@@ -7,7 +7,9 @@ import { ActivityIndicator, View } from 'react-native';
 import { AdminGate } from '@/components/admin-gate';
 import { Button, ErrorText, LinkButton, Screen } from '@/components/form';
 import { IncomingCalls } from '@/components/incoming-calls';
+import { LoginLimit } from '@/components/login-limit';
 import { Brand } from '@/constants/brand';
+import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -16,6 +18,8 @@ function AppLayout() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<{ userId: string; profile: Profile | null; settings: Settings }>();
   const [error, setError] = useState('');
+  // Other logins of the same number, checked once per sign-in or app start.
+  const [others, setOthers] = useState<{ userId: string; list: Login[] }>();
   const userId = session?.user.id;
 
   useEffect(() => {
@@ -23,6 +27,18 @@ function AppLayout() {
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    let stopped = false;
+    supabase.rpc('other_logins').then(({ data, error: failed }) => {
+      // If this check itself fails, let the person in rather than lock them out.
+      if (!stopped) setOthers({ userId, list: failed ? [] : ((data as Login[] | null) ?? []) });
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [userId]);
 
   const reloadProfile = useCallback(async () => {
     if (!userId) return;
@@ -50,7 +66,7 @@ function AppLayout() {
     reloadProfile();
   }, [reloadProfile]);
 
-  const ready = session !== undefined && (!userId || loaded?.userId === userId);
+  const ready = session !== undefined && (!userId || (loaded?.userId === userId && others?.userId === userId));
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
 
   const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null };
@@ -75,13 +91,17 @@ function AppLayout() {
       <Screen title="Couldn't load your profile" subtitle="Check your internet and try again.">
         <ErrorText message={error} />
         <Button label="Try again" onPress={reloadProfile} />
-        <LinkButton label="Sign out" onPress={() => supabase.auth.signOut()} />
+        <LinkButton label="Sign out" onPress={() => supabase.auth.signOut({ scope: 'local' })} />
       </Screen>
     ) : (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: Brand.black }}>
         <ActivityIndicator color={Brand.red} size="large" />
       </View>
     );
+  }
+
+  if (userId && others?.userId === userId && others.list.length > 0) {
+    return <LoginLimit logins={others.list} onChange={(list) => setOthers({ userId, list })} />;
   }
 
   return (

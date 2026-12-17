@@ -66,7 +66,7 @@ export default function Setup() {
       </Pressable>
       <ErrorText message={error} />
       <Button label="Create account" onPress={save} busy={busy} disabled={!name.trim() || !agreed} />
-      <LinkButton label="Sign out" onPress={() => supabase.auth.signOut()} />
+      <LinkButton label="Sign out" onPress={() => supabase.auth.signOut({ scope: 'local' })} />
     </Screen>
   );
 }

@@ -91,7 +91,7 @@ export default function SettingsScreen() {
           />
         </View>
         <UsageBar usage={usage} onReset={reset} />
-        <LinkButton label="Sign out" onPress={() => supabase.auth.signOut()} />
+        <LinkButton label="Sign out" onPress={() => supabase.auth.signOut({ scope: 'local' })} />
         <Pressable accessibilityRole="button" style={styles.delete} onPress={() => setConfirming(true)}>
           <Text style={styles.deleteText}>Delete account</Text>
         </Pressable>
