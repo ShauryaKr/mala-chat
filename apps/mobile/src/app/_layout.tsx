@@ -11,6 +11,7 @@ import { LoginLimit } from '@/components/login-limit';
 import { Brand } from '@/constants/brand';
 import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
+import { useSessionWatch } from '@/lib/session-watch';
 import { supabase } from '@/lib/supabase';
 
 function AppLayout() {
@@ -85,6 +86,10 @@ function AppLayout() {
     },
     [userId],
   );
+
+  // Once in (not while choosing which other logins to end), notice if this login gets ended.
+  const blocked = !!userId && others?.userId === userId && others.list.length > 0;
+  useSessionWatch(!!userId && ready && !blocked);
 
   if (!ready) {
     return error ? (

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { Button, ErrorText, Field, LinkButton, Screen } from '@/components/form';
 import { PhoneInput, toPhone } from '@/components/phone-input';
+import { setNotice, useNotice } from '@/lib/notice';
 import { supabase } from '@/lib/supabase';
 
 export default function SignIn() {
@@ -14,6 +15,7 @@ export default function SignIn() {
   const [wait, setWait] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const notice = useNotice();
   const phone = toPhone(number, country);
 
   useEffect(() => {
@@ -45,9 +47,9 @@ export default function SignIn() {
 
   if (!mode) {
     return (
-      <Screen title="Mala.chat" subtitle="Chat in your own language.">
-        <Button label="Sign in" onPress={() => setMode('in')} />
-        <Button label="Sign up" onPress={() => setMode('up')} />
+      <Screen title="Mala.chat" subtitle={notice || 'Chat in your own language.'}>
+        <Button label="Sign in" onPress={() => { setNotice(''); setMode('in'); }} />
+        <Button label="Sign up" onPress={() => { setNotice(''); setMode('up'); }} />
       </Screen>
     );
   }
