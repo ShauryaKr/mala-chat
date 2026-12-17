@@ -30,10 +30,11 @@ Deno.serve(async (request) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const admin = createClient(url, key('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'));
   const authorization = request.headers.get('Authorization') ?? '';
-  const { data: auth } = await admin.auth.getUser(authorization.replace('Bearer ', ''));
-  if (!auth.user) return reply({ error: 'Not signed in' }, 401);
+  // Checks the login token's signature and expiry (the same check the database makes).
+  const { data: claimed } = await admin.auth.getClaims(authorization.replace('Bearer ', ''));
+  const userId = claimed?.claims?.role === 'authenticated' ? (claimed.claims.sub as string | undefined) : undefined;
+  if (!userId) return reply({ error: 'Not signed in' }, 401);
 
-  const userId = auth.user.id;
   const { message_id, action } = await request.json().catch(() => ({}));
 
   // TEST ONLY: the reset works only while the ALLOW_TEST_RESET secret is "true".
@@ -75,13 +76,13 @@ Deno.serve(async (request) => {
     .select('sender_id, original_text, original_language')
     .eq('id', message_id)
     .maybeSingle();
-  if (!message?.original_text || message.sender_id === auth.user.id) {
+  if (!message?.original_text || message.sender_id === userId) {
     return reply({ error: 'Nothing to translate' }, 404);
   }
 
   // The target language comes from the profile, never from the request.
   const { data: profile } = await admin
-    .from('profiles').select('language').eq('id', auth.user.id).single();
+    .from('profiles').select('language').eq('id', userId).single();
   const language = profile?.language as string | undefined;
   if (!language) return reply({ error: 'No profile' }, 400);
   // Same language on both sides, or no words: no AI and no charge.

@@ -45,11 +45,15 @@ Deno.serve(async (request) => {
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, publishableKey(), {
     global: { headers: { Authorization: authorization } },
   });
+  // Checks the login token's signature and expiry (the same check the database makes).
+  // It does not ask the sign-in service whether the session row still exists: on the
+  // website that row was going missing while the token was still valid.
   const bearer = authorization.replace('Bearer ', '');
-  const { data: auth, error: authError } = await supabase.auth.getUser(bearer);
-  if (!auth.user) {
+  const { data: claimed, error: authError } = await supabase.auth.getClaims(bearer);
+  const userId = claimed?.claims?.role === 'authenticated' ? (claimed.claims.sub as string | undefined) : undefined;
+  if (!userId) {
     // Log why, without ever logging the token itself.
-    console.error('Not signed in', JSON.stringify({ reason: authError?.message, status: authError?.status, ...describeToken(bearer) }));
+    console.error('Not signed in', JSON.stringify({ reason: authError?.message, ...describeToken(bearer) }));
     return reply({ error: 'Not signed in' }, 401);
   }
 
@@ -81,7 +85,7 @@ Deno.serve(async (request) => {
   // "sync" only refreshes the settings after someone changed them.
   if (action === 'sync') return reply({ ok: true });
 
-  const token = new AccessToken(apiKey, apiSecret, { identity: auth.user.id, ttl: '10m' });
+  const token = new AccessToken(apiKey, apiSecret, { identity: userId, ttl: '10m' });
   token.addGrant({ roomJoin: true, room: call.id, canPublish: true, canSubscribe: true });
   return reply({ url, token: await token.toJwt() });
 });
