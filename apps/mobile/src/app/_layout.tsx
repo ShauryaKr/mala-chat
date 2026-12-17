@@ -4,13 +4,14 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
+import { AdminGate } from '@/components/admin-gate';
 import { Button, ErrorText, LinkButton, Screen } from '@/components/form';
 import { IncomingCalls } from '@/components/incoming-calls';
 import { Brand } from '@/constants/brand';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
-export default function RootLayout() {
+function AppLayout() {
   // undefined means "still loading"
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<{ userId: string; profile: Profile | null; settings: Settings }>();
@@ -106,5 +107,14 @@ export default function RootLayout() {
         {profile ? <IncomingCalls /> : null}
       </ThemeProvider>
     </SessionContext.Provider>
+  );
+}
+
+// On the website, nothing loads until the admin has passed the gate.
+export default function RootLayout() {
+  return (
+    <AdminGate>
+      <AppLayout />
+    </AdminGate>
   );
 }
