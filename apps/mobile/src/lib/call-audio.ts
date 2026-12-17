@@ -51,7 +51,8 @@ export async function joinCall({ url, token, onPeerLeft, onTranslator, onTransla
   await AudioSession.startAudioSession();
 
   // Same as the web: send sound continuously so word starts aren't clipped.
-  const room = new Room({ publishDefaults: { dtx: false } });
+  // The "backup copy" of audio (red) is off: on Android it made setting up the call log an error.
+  const room = new Room({ publishDefaults: { dtx: false, red: false } });
   const tracks = new Map<RemoteAudioTrack, { translator: boolean; forMe: boolean }>();
   let translating = false;
   let left = false;
