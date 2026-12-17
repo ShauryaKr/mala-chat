@@ -1,0 +1,17 @@
+# Settings for running the translator on Fly.io (see the steps in the chat).
+# If Fly says the name below is taken, change it to another one.
+app = 'mala-chat-translator'
+# Mumbai, close to your users and the database.
+primary_region = 'bom'
+
+[build]
+
+# The translator is a background program, so it has no website address.
+# Keep exactly ONE copy running: two copies would both join every call.
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '512mb'
+
+# Start it again whenever it stops.
+[[restart]]
+  policy = 'always'
