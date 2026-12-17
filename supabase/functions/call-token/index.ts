@@ -16,6 +16,26 @@ const publishableKey = () => {
   return raw ? (JSON.parse(raw).default as string) : Deno.env.get('SUPABASE_ANON_KEY')!;
 };
 
+// Harmless facts about a token (never the token itself), to explain a refusal.
+const describeToken = (token: string) => {
+  try {
+    const [head, body] = token.split('.');
+    const decode = (part: string) => JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    const { alg } = decode(head);
+    const claims = decode(body);
+    return {
+      alg,
+      role: claims.role,
+      aud: claims.aud,
+      iss: claims.iss,
+      expiresInSeconds: typeof claims.exp === 'number' ? claims.exp - Math.floor(Date.now() / 1000) : undefined,
+      hasSession: typeof claims.session_id === 'string',
+    };
+  } catch {
+    return { unreadable: true, length: token.length };
+  }
+};
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return reply({ error: 'Use POST' }, 405);
@@ -25,8 +45,13 @@ Deno.serve(async (request) => {
   const supabase = createClient(Deno.env.get('SUPABASE_URL')!, publishableKey(), {
     global: { headers: { Authorization: authorization } },
   });
-  const { data: auth } = await supabase.auth.getUser(authorization.replace('Bearer ', ''));
-  if (!auth.user) return reply({ error: 'Not signed in' }, 401);
+  const bearer = authorization.replace('Bearer ', '');
+  const { data: auth, error: authError } = await supabase.auth.getUser(bearer);
+  if (!auth.user) {
+    // Log why, without ever logging the token itself.
+    console.error('Not signed in', JSON.stringify({ reason: authError?.message, status: authError?.status, ...describeToken(bearer) }));
+    return reply({ error: 'Not signed in' }, 401);
+  }
 
   const { call_id, action } = await request.json().catch(() => ({}));
   if (typeof call_id !== 'string') return reply({ error: 'call_id is required' }, 400);
