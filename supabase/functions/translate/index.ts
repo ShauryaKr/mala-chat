@@ -75,7 +75,7 @@ Deno.serve(async (request) => {
   });
   const { data: message } = await asUser
     .from('messages')
-    .select('sender_id, kind, original_text, original_language, audio_path')
+    .select('sender_id, kind, original_text, audio_path')
     .eq('id', message_id)
     .maybeSingle();
   const isVoice = message?.kind === 'voice' && !!message.audio_path;
@@ -88,13 +88,10 @@ Deno.serve(async (request) => {
     .from('profiles').select('language').eq('id', userId).single();
   const language = profile?.language as string | undefined;
   if (!language) return reply({ error: 'No profile' }, 400);
-  // Same language on both sides, or no words: no AI and no charge.
-  if (isVoice) {
-    // A voice note in the reader's own language is just played, with no AI.
-    if (language === message.original_language) return reply({ error: 'Nothing to translate' }, 404);
-  } else if (language === message.original_language || !HAS_WORDS.test(message.original_text!)) {
-    return reply({ body: message.original_text });
-  }
+  // No words (only emoji, numbers, symbols): nothing to translate, no AI and no charge.
+  // The sender's profile language is not trusted: people write in other languages too, so Gemini decides.
+  // A message already in the reader's language comes back unchanged, and that is refunded below.
+  if (!isVoice && !HAS_WORDS.test(message.original_text!)) return reply({ body: message.original_text });
 
   const { data: saved } = await admin
     .from('message_translations').select('body')

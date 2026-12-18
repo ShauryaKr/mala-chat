@@ -157,18 +157,20 @@ export default function Chat() {
   // Received text, captions and voice notes can be translated. Only emoji and numbers, photos, videos and files can't.
   const translatable = (m: Message) =>
     m.sender_id !== me && !m.deleted_at && (m.kind === 'voice' || /[\p{L}&]/u.test(m.original_text ?? ''));
-  // In another language: gets the Translate button, and is translated by itself in automatic mode.
-  // In your own language it can still be translated from the hold menu, which then explains there is nothing to do.
-  const needsTranslation = (m: Message) => translatable(m) && m.original_language !== language;
+  // The sender's profile language is only a hint: people also write in other languages. So every received message
+  // gets a Translate button, and Gemini decides whether it needs translating. Automatic mode translates only messages
+  // whose profile language differs from yours, so it doesn't spend the daily limit on every message.
+  const autoEligible = (m: Message) => translatable(m) && m.original_language !== language;
   const auto = settings.auto_translate === true;
   const out = !!usage && usage.used >= usage.limit;
   // Ask once, the first time a message in another language arrives.
-  const askConsent = settings.auto_translate === null && messages.some(needsTranslation);
+  const askConsent = settings.auto_translate === null && messages.some((m) => autoEligible(m) || (translatable(m) && wanted[m.id]));
 
   // One request at a time. Automatic mode covers only the messages on screen, and older ones as you scroll up to them,
   // so opening a long chat doesn't use up the daily limit.
   const next = messages.find(
-    (m) => needsTranslation(m) && !translations[m.id] && !failed[m.id] && (wanted[m.id] || (auto && visible[m.id] && !out)),
+    (m) =>
+      translatable(m) && !translations[m.id] && !failed[m.id] && (wanted[m.id] || (auto && visible[m.id] && autoEligible(m) && !out)),
   )?.id;
 
   useEffect(() => {
@@ -307,10 +309,8 @@ export default function Chat() {
     if (message.media_path) supabase.storage.from('chat-media').remove([message.media_path]);
   }
 
-  /** Translate from the hold menu. A message already in your language has nothing to translate. */
+  /** Translate from the hold menu. */
   function translateFromMenu(message: Message) {
-    if (message.original_language === language)
-      return setMenu({ item: message, note: 'This message is already in your language, so there is nothing to translate.' });
     if (out) return setMenu({ item: message, note: 'You have used all of today’s translations.' });
     setMenu(null);
     setError('');
@@ -408,7 +408,7 @@ export default function Chat() {
             const mine = item.sender_id === me;
             const translated = mine ? undefined : translations[item.id];
             const original = originals[item.id];
-            const needs = needsTranslation(item);
+            const needs = translatable(item);
             const waiting = item.id === next || wanted[item.id];
             const voice = item.kind === 'voice';
             // Text, and the caption of a photo, video or file. A voice note has only its translation.
@@ -443,7 +443,9 @@ export default function Chat() {
                 ) : null}
                 {body ? <Text style={[styles.text, mine && styles.textMine]}>{body}</Text> : null}
                 {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
-                {translated && translated === item.original_text ? null : translated ? (
+                {translated && translated === item.original_text ? (
+                  <Text style={noteStyle}>Already in your language</Text>
+                ) : translated ? (
                   <>
                     {text ? (
                       <Pressable accessibilityRole="button" onPress={() => setOriginals((c) => ({ ...c, [item.id]: !original }))}>
