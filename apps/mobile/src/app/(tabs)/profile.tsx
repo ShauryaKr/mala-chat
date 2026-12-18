@@ -88,7 +88,7 @@ export default function ProfileScreen() {
             accessibilityLabel="Translate messages automatically"
             value={settings.auto_translate === true}
             onValueChange={async (on) => setError((await saveSettings({ auto_translate: on })) ?? '')}
-            trackColor={{ true: Brand.saffron }} thumbColor={Brand.white}
+            trackColor={{ true: Brand.saffron }} thumbColor={Brand.white} {...({ activeThumbColor: Brand.white } as object)}
           />
         </View>
         <UsageBar usage={usage} onReset={reset} />

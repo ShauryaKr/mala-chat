@@ -10,7 +10,7 @@ import { useSession } from '@/lib/session';
 import { badgeText, useUnread } from '@/lib/unread';
 
 /** Room to leave at the bottom of a tab's list so the floating bar never covers the last row. */
-export const TAB_BAR_SPACE = 96;
+export const TAB_BAR_SPACE = 120;
 
 const MAX_WIDTH = 360;
 const HEIGHT = 64;
