@@ -49,6 +49,17 @@ const EDIT_WINDOW_MS = 60 * 60 * 1000;
 const VIEWABILITY = { itemVisiblePercentThreshold: 40, minimumViewTime: 250 };
 const EMPTY_CONTENT = { original_text: null, audio_path: null, media_path: null, media_name: null, media_size: null, duration_seconds: null };
 
+/** A short, readable reason why the translate function failed. */
+function reasonOf(problem: unknown) {
+  const status = (problem as { context?: { status?: unknown } } | null)?.context?.status;
+  if (typeof status !== 'number') return 'No connection';
+  if (status === 401) return 'Please sign in again';
+  if (status === 404) return 'Nothing to translate';
+  if (status === 502) return 'Gemini didn’t answer';
+  if (status >= 500) return 'Server problem';
+  return 'Try again';
+}
+
 /** Newest first, without duplicates. */
 function merge(current: Message[], incoming: Message[]) {
   const byId = new Map([...current, ...incoming].map((m) => [m.id, m]));
@@ -63,7 +74,7 @@ export default function Chat() {
   const [wanted, setWanted] = useState<Record<string, boolean>>({});
   const [messages, setMessages] = useState<Message[]>([]);
   const [translations, setTranslations] = useState<Record<string, string>>({});
-  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const [failed, setFailed] = useState<Record<string, string>>({});
   const [originals, setOriginals] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -179,7 +190,7 @@ export default function Chat() {
       const result = data as { body?: string; limit_reached?: boolean } | null;
       const body = problem ? undefined : result?.body;
       if (body) setTranslations((current) => ({ ...current, [next]: body }));
-      else if (!result?.limit_reached) setFailed((current) => ({ ...current, [next]: true }));
+      else if (!result?.limit_reached) setFailed((current) => ({ ...current, [next]: problem ? reasonOf(problem) : 'Try again' }));
       setWanted((current) => ({ ...current, [next]: false }));
       refresh();
     });
@@ -314,7 +325,7 @@ export default function Chat() {
     if (out) return setMenu({ item: message, note: 'You have used all of today’s translations.' });
     setMenu(null);
     setError('');
-    setFailed((c) => ({ ...c, [message.id]: false }));
+    setFailed((c) => ({ ...c, [message.id]: '' }));
     setWanted((c) => ({ ...c, [message.id]: true }));
   }
 
@@ -409,12 +420,21 @@ export default function Chat() {
             const translated = mine ? undefined : translations[item.id];
             const original = originals[item.id];
             const needs = translatable(item);
+            // Only a message in another language gets a visible link. In your own language, use the hold menu.
+            const differs = item.original_language !== language;
             const waiting = item.id === next || wanted[item.id];
             const voice = item.kind === 'voice';
             // Text, and the caption of a photo, video or file. A voice note has only its translation.
             const text = !voice;
+            const same = !!translated && translated === item.original_text;
+            const shown = !same && !!translated && !(text && original);
             const body = text ? (translated && !original ? translated : item.original_text) : translated;
             const noteStyle = [styles.note, mine && styles.noteMine];
+            const link = (label: string, onPress: () => void) => (
+              <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6}>
+                <Text style={styles.link}>{label}</Text>
+              </Pressable>
+            );
             if (item.deleted_at) {
               return (
                 <Pressable
@@ -441,34 +461,26 @@ export default function Chat() {
                 {item.kind === 'image' || item.kind === 'video' || item.kind === 'file' ? (
                   <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} />
                 ) : null}
+                {needs && translated && !same && text
+                  ? link(original ? 'Translate' : 'Show original', () => setOriginals((c) => ({ ...c, [item.id]: !original })))
+                  : needs && !translated && failed[item.id]
+                    ? link(`Couldn’t translate · ${failed[item.id]} · Retry`, () => {
+                        setFailed((c) => ({ ...c, [item.id]: '' }));
+                        setWanted((c) => ({ ...c, [item.id]: true }));
+                      })
+                    : needs && !translated && waiting
+                      ? <Text style={noteStyle}>Translating…</Text>
+                      : needs && !translated && differs && !out
+                        ? link('Translate', () => setWanted((c) => ({ ...c, [item.id]: true })))
+                        : null}
                 {body ? <Text style={[styles.text, mine && styles.textMine]}>{body}</Text> : null}
-                {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
-                {translated && translated === item.original_text ? (
-                  <Text style={noteStyle}>Already in your language</Text>
-                ) : translated ? (
-                  <>
-                    {text ? (
-                      <Pressable accessibilityRole="button" onPress={() => setOriginals((c) => ({ ...c, [item.id]: !original }))}>
-                        <Text style={noteStyle}>{original ? 'Show translation' : 'Show original'}</Text>
-                      </Pressable>
-                    ) : null}
-                    {text && original ? null : (
-                      <Text style={noteStyle}>
-                        {text ? 'Translated by AI · may not be exact' : 'Translated from voice by AI · may not be exact'}
-                      </Text>
-                    )}
-                  </>
-                ) : needs && failed[item.id] ? (
-                  <Pressable accessibilityRole="button" onPress={() => { setFailed((c) => ({ ...c, [item.id]: false })); setWanted((c) => ({ ...c, [item.id]: true })); }}>
-                    <Text style={noteStyle}>Couldn’t translate · Retry</Text>
-                  </Pressable>
-                ) : needs && waiting ? (
-                  <Text style={noteStyle}>Translating…</Text>
-                ) : needs && !out ? (
-                  <Pressable accessibilityRole="button" onPress={() => setWanted((c) => ({ ...c, [item.id]: true }))}>
-                    <Text style={noteStyle}>Translate</Text>
-                  </Pressable>
+                {same ? <Text style={noteStyle}>Already in your language</Text> : null}
+                {shown ? (
+                  <Text style={noteStyle}>
+                    {text ? 'Translated by AI · may not be exact' : 'Translated from voice by AI · may not be exact'}
+                  </Text>
                 ) : null}
+                {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
               </Pressable>
             );
           }}
@@ -581,6 +593,7 @@ const styles = StyleSheet.create({
   text: { color: Brand.white, fontSize: 16 },
   textMine: { color: Brand.onSaffron },
   note: { color: Brand.white, opacity: 0.6, fontSize: 12 },
+  link: { color: Brand.saffron, fontSize: 13, fontWeight: '600' },
   noteMine: { color: Brand.onSaffron, opacity: 0.75 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   input: {
