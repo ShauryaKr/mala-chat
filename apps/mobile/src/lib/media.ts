@@ -36,43 +36,63 @@ const extension = (name: string, fallback: string) => {
   return found ?? fallback;
 };
 
-/** A photo or a short video from the gallery. Throws a readable message if it is too big. */
-export async function pickPhotoOrVideo(): Promise<Attachment | null> {
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images', 'videos'],
-    quality: 0.6,
-    allowsMultipleSelection: false,
-  });
-  if (result.canceled) return null;
-  const asset = result.assets[0];
+/** The most items that can be sent in one go. */
+export const MAX_AT_ONCE = 10;
+
+export type Picked = { files: Attachment[]; skipped: string[] };
+
+function photoOrVideo(asset: ImagePicker.ImagePickerAsset): Attachment | string {
   const video = asset.type === 'video';
   const size = asset.fileSize ?? 0;
   const seconds = asset.duration ? Math.round(asset.duration / 1000) : undefined;
   if (video && seconds !== undefined && seconds > LIMITS.videoSeconds) {
-    throw new Error(`Videos can be up to ${LIMITS.videoSeconds} seconds.`);
+    return `A video is longer than ${LIMITS.videoSeconds} seconds.`;
   }
   const max = video ? LIMITS.videoBytes : LIMITS.imageBytes;
-  if (size > max) throw new Error(`That ${video ? 'video' : 'photo'} is over ${megabytes(max)}.`);
-  const type = asset.mimeType ?? (video ? 'video/mp4' : 'image/jpeg');
+  if (size > max) return `A ${video ? 'video' : 'photo'} is over ${megabytes(max)}.`;
   return {
     kind: video ? 'video' : 'image',
     uri: asset.uri,
     name: asset.fileName ?? `${video ? 'video' : 'photo'}.${extension(asset.uri, video ? 'mp4' : 'jpg')}`,
-    type,
+    type: asset.mimeType ?? (video ? 'video/mp4' : 'image/jpeg'),
     size,
     seconds,
   };
 }
 
-/** Any file from the phone, up to 20 MB. */
-export async function pickFile(): Promise<Attachment | null> {
+/** Photos and short videos from the gallery, several at once. Ones that are too big are skipped. */
+export async function pickPhotosOrVideos(room: number): Promise<Picked> {
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images', 'videos'],
+    quality: 0.6,
+    allowsMultipleSelection: true,
+    selectionLimit: room,
+  });
+  const out: Picked = { files: [], skipped: [] };
+  if (result.canceled) return out;
+  for (const asset of result.assets.slice(0, room)) {
+    const item = photoOrVideo(asset);
+    if (typeof item === 'string') out.skipped.push(item);
+    else out.files.push(item);
+  }
+  return out;
+}
+
+/** Files from the phone, several at once, up to 20 MB each. */
+export async function pickFiles(room: number): Promise<Picked> {
   const DocumentPicker = require('expo-document-picker') as typeof import('expo-document-picker');
-  const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
-  if (result.canceled) return null;
-  const asset = result.assets[0];
-  const size = asset.size ?? 0;
-  if (size > LIMITS.fileBytes) throw new Error(`That file is over ${megabytes(LIMITS.fileBytes)}.`);
-  return { kind: 'file', uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'application/octet-stream', size };
+  const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true });
+  const out: Picked = { files: [], skipped: [] };
+  if (result.canceled) return out;
+  for (const asset of result.assets.slice(0, room)) {
+    const size = asset.size ?? 0;
+    if (size > LIMITS.fileBytes) {
+      out.skipped.push(`“${asset.name}” is over ${megabytes(LIMITS.fileBytes)}.`);
+      continue;
+    }
+    out.files.push({ kind: 'file', uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'application/octet-stream', size });
+  }
+  return out;
 }
 
 /** Uploads into the chat's own folder and returns the stored path. */

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMedia } from '@/components/chat-media';
@@ -10,7 +10,7 @@ import { Page } from '@/components/page';
 import { UsageBar } from '@/components/usage';
 import { Brand } from '@/constants/brand';
 import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
-import { canPickFiles, canRecord, pickFile, pickPhotoOrVideo, uploadToChat, type Attachment } from '@/lib/media';
+import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotosOrVideos, uploadToChat, type Attachment, type Picked } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
@@ -28,10 +28,12 @@ type Message = {
   media_name: string | null;
   media_size: number | null;
   duration_seconds: number | null;
+  edited_at: string | null;
+  deleted_at: string | null;
   created_at: string;
 };
 const COLUMNS =
-  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_size, duration_seconds, created_at';
+  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_size, duration_seconds, edited_at, deleted_at, created_at';
 
 // The recorder and the player need expo-audio, which an older phone app may not have.
 const Recorder = canRecord
@@ -41,6 +43,9 @@ const Player = canRecord
   ? (require('@/components/voice-player') as typeof import('@/components/voice-player')).VoicePlayer
   : undefined;
 type Row = Message & { message_translations?: { language: string; body: string }[] };
+
+const EDIT_WINDOW_MS = 60 * 60 * 1000;
+const EMPTY_CONTENT = { original_text: null, audio_path: null, media_path: null, media_name: null, media_size: null, duration_seconds: null };
 
 /** Newest first, without duplicates. */
 function merge(current: Message[], incoming: Message[]) {
@@ -62,6 +67,10 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [attaching, setAttaching] = useState(false);
+  const [pending, setPending] = useState<Attachment[]>([]);
+  const [progress, setProgress] = useState('');
+  const [menu, setMenu] = useState<{ item: Message; confirm?: boolean } | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null);
   const [error, setError] = useState('');
   const [peer, setPeer] = useState<{ language: string }>();
   const startCall = useStartCall(setError);
@@ -96,6 +105,23 @@ export default function Chat() {
         { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${id}` },
         ({ new: row }) => setMessages((current) => merge(current, [row as Message])),
       )
+      // An edit or a delete: show the new version and ask for a fresh translation.
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'messages', filter: `conversation_id=eq.${id}` },
+        ({ new: row }) => {
+          const changed = row as Message;
+          setMessages((current) => merge(current, [changed]));
+          const drop = <T,>(state: Record<string, T>) => {
+            const copy = { ...state };
+            delete copy[changed.id];
+            return copy;
+          };
+          setTranslations(drop);
+          setFailed(drop);
+          setOriginals(drop);
+        },
+      )
       // Load after subscribing too, so nothing sent in between is missed.
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') load();
@@ -127,7 +153,8 @@ export default function Chat() {
   const needsTranslation = (m: Message) =>
     m.sender_id !== me &&
     m.original_language !== language &&
-    (m.kind === 'voice' || (m.kind === 'text' && /[\p{L}&]/u.test(m.original_text ?? '')));
+    !m.deleted_at &&
+    (m.kind === 'voice' || /[\p{L}&]/u.test(m.original_text ?? ''));
   const auto = settings.auto_translate === true;
   const out = !!usage && usage.used >= usage.limit;
   // Ask once, the first time a message in another language arrives.
@@ -176,11 +203,29 @@ export default function Chat() {
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Could not send.');
     }
+    setProgress('');
     setSending(false);
   }
 
   const send = () => {
     const text = draft.trim();
+    if (editing) {
+      const target = editing;
+      if (target.kind === 'text' && !text) return;
+      return run(async () => {
+        const { error: problem } = await supabase.rpc('edit_message', {
+          p_message: target.id,
+          p_text: text,
+          p_language: language,
+        });
+        if (problem) throw new Error(problem.message);
+        const updated = { ...target, original_text: text || null, original_language: language, edited_at: new Date().toISOString() };
+        setMessages((current) => merge(current, [updated]));
+        setEditing(null);
+        setDraft('');
+      });
+    }
+    if (pending.length) return sendPending(text);
     if (!text) return;
     run(async () => {
       await insert({ kind: 'text', original_text: text });
@@ -188,17 +233,27 @@ export default function Chat() {
     });
   };
 
-  const sendAttachment = (file: Attachment) =>
+  /** Sends everything in the tray, one message each. The typed text becomes the first one's caption. */
+  const sendPending = (caption: string) =>
     run(async () => {
-      const path = await uploadToChat('chat-media', id, file, file.kind === 'image' ? 'jpg' : 'bin');
-      await insert({
-        kind: file.kind,
-        media_path: path,
-        media_name: file.name.slice(0, 200),
-        media_type: file.type.slice(0, 100),
-        media_size: file.size || null,
-        duration_seconds: file.seconds ?? null,
-      });
+      const queue = [...pending];
+      for (let index = 0; index < queue.length; index++) {
+        const file = queue[index];
+        setProgress(`Sending ${index + 1} of ${queue.length}…`);
+        const path = await uploadToChat('chat-media', id, file, file.kind === 'image' ? 'jpg' : 'bin');
+        await insert({
+          kind: file.kind,
+          media_path: path,
+          media_name: file.name.slice(0, 200),
+          media_type: file.type.slice(0, 100),
+          media_size: file.size || null,
+          duration_seconds: file.seconds ?? null,
+          original_text: index === 0 && caption ? caption : null,
+        });
+        // Sent ones leave the tray, so a failure keeps only what is still unsent.
+        setPending((current) => current.filter((item) => item !== file));
+        if (index === 0) setDraft('');
+      }
     });
 
   const sendVoice = (recorded: { uri: string; seconds: number }) => {
@@ -210,16 +265,51 @@ export default function Chat() {
     });
   };
 
-  async function attach(pick: () => Promise<Attachment | null>) {
+  /** Adds the chosen items to the tray. Nothing is sent until Send is pressed. */
+  async function attach(pick: (room: number) => Promise<Picked>) {
     setAttaching(false);
     setError('');
+    const room = MAX_AT_ONCE - pending.length;
+    if (room <= 0) return setError(`You can send up to ${MAX_AT_ONCE} at a time.`);
     try {
-      const file = await pick();
-      if (file) await sendAttachment(file);
+      const { files, skipped } = await pick(room);
+      if (files.length) setPending((current) => [...current, ...files].slice(0, MAX_AT_ONCE));
+      if (skipped.length) setError(skipped.join(' '));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Could not attach that.');
     }
   }
+
+  function startEdit(message: Message) {
+    setMenu(null);
+    setPending([]);
+    setEditing(message);
+    setDraft(message.original_text ?? '');
+  }
+
+  async function remove(message: Message, everyone: boolean) {
+    setMenu(null);
+    setError('');
+    const { error: problem } = await supabase.rpc('delete_message', { p_message: message.id, p_everyone: everyone });
+    if (problem) return setError(problem.message);
+    if (!everyone) return setMessages((current) => current.filter((m) => m.id !== message.id));
+    setMessages((current) => merge(current, [{ ...message, ...EMPTY_CONTENT, deleted_at: new Date().toISOString() }]));
+    if (editing?.id === message.id) {
+      setEditing(null);
+      setDraft('');
+    }
+    // The database has erased the message. This removes the stored file too.
+    if (message.audio_path) supabase.storage.from('voice').remove([message.audio_path]);
+    if (message.media_path) supabase.storage.from('chat-media').remove([message.media_path]);
+  }
+
+  const canEdit = (m: Message) =>
+    m.sender_id === me && !m.deleted_at && m.kind !== 'voice' && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
+  // Long-press on a phone, right-click on the website.
+  const menuProps = (m: Message) =>
+    (Platform.OS === 'web'
+      ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); setMenu({ item: m }); } }
+      : {}) as object;
 
   return (
     <Page
@@ -247,10 +337,35 @@ export default function Chat() {
         <Pressable style={styles.shade} onPress={() => setAttaching(false)}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Send</Text>
-            <Button label="Photo or video" onPress={() => attach(pickPhotoOrVideo)} />
-            {canPickFiles ? <Button label="File" onPress={() => attach(pickFile)} /> : null}
+            <Button label="Photos or videos" onPress={() => attach(pickPhotosOrVideos)} />
+            {canPickFiles ? <Button label="Files" onPress={() => attach(pickFiles)} /> : null}
             <LinkButton label="Cancel" onPress={() => setAttaching(false)} />
           </View>
+        </Pressable>
+      </Modal>
+      <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
+        <Pressable style={styles.shade} onPress={() => setMenu(null)}>
+          {menu ? (
+            <View style={styles.card}>
+              {menu.confirm ? (
+                <>
+                  <Text style={styles.cardTitle}>Delete for everyone?</Text>
+                  <Text style={styles.text}>This erases the message for both of you. It can’t be undone.</Text>
+                  <Button label="Delete for everyone" onPress={() => remove(menu.item, true)} />
+                </>
+              ) : (
+                <>
+                  <Text style={styles.cardTitle}>Message</Text>
+                  {canEdit(menu.item) ? <Button label="Edit" onPress={() => startEdit(menu.item)} /> : null}
+                  <Button label="Delete for me" onPress={() => remove(menu.item, false)} />
+                  {menu.item.sender_id === me && !menu.item.deleted_at ? (
+                    <Button label="Delete for everyone" onPress={() => setMenu({ item: menu.item, confirm: true })} />
+                  ) : null}
+                </>
+              )}
+              <LinkButton label="Cancel" onPress={() => setMenu(null)} />
+            </View>
+          ) : null}
         </Pressable>
       </Modal>
       <KeyboardAvoidingView
@@ -269,12 +384,26 @@ export default function Chat() {
             const needs = needsTranslation(item);
             const waiting = item.id === next || wanted[item.id];
             const voice = item.kind === 'voice';
-            const text = item.kind === 'text';
-            // For a voice note the translation is all there is to show, so no "show original".
-            const body = text ? (translated && !original ? translated : item.original_text) : voice ? translated : null;
+            // Text, and the caption of a photo, video or file. A voice note has only its translation.
+            const text = !voice;
+            const body = text ? (translated && !original ? translated : item.original_text) : translated;
             const noteStyle = [styles.note, mine && styles.noteMine];
+            if (item.deleted_at) {
+              return (
+                <Pressable
+                  onLongPress={() => setMenu({ item })}
+                  {...menuProps(item)}
+                  style={[styles.bubble, styles.deleted, mine ? styles.mineSide : styles.theirs]}>
+                  <Text style={styles.deletedText}>This message was deleted</Text>
+                </Pressable>
+              );
+            }
             return (
-              <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+              <Pressable
+                onLongPress={() => setMenu({ item })}
+                delayLongPress={350}
+                {...menuProps(item)}
+                style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
                 {voice ? (
                   Player && item.audio_path ? (
                     <Player path={item.audio_path} seconds={item.duration_seconds} mine={mine} />
@@ -286,6 +415,7 @@ export default function Chat() {
                   <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} />
                 ) : null}
                 {body ? <Text style={[styles.text, mine && styles.textMine]}>{body}</Text> : null}
+                {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
                 {translated && translated === item.original_text ? null : translated ? (
                   text ? (
                     <Pressable accessibilityRole="button" onPress={() => setOriginals((c) => ({ ...c, [item.id]: !original }))}>
@@ -305,36 +435,81 @@ export default function Chat() {
                     <Text style={noteStyle}>Translate</Text>
                   </Pressable>
                 ) : null}
-              </View>
+              </Pressable>
             );
           }}
         />
         {messages.some((m) => m.sender_id !== me && translations[m.id] && translations[m.id] !== m.original_text) ? (
           <Text style={styles.warning}>{TRANSLATION_WARNING}</Text>
         ) : null}
-        <ErrorText message={error} />
+        {progress ? <Text style={styles.warning}>{progress}</Text> : <ErrorText message={error} />}
+        {pending.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.trayScroll} contentContainerStyle={styles.tray}>
+            {pending.map((file, index) => (
+              <View key={`${file.uri}-${index}`} style={styles.tile}>
+                {file.kind === 'image' ? (
+                  <Image source={{ uri: file.uri }} style={styles.tileImage} resizeMode="cover" accessibilityLabel={`Photo ${index + 1}`} />
+                ) : (
+                  <View style={styles.tileInfo}>
+                    <Ionicons name={file.kind === 'video' ? 'videocam' : 'document-text'} size={26} color={Brand.saffron} />
+                    <Text style={styles.tileName} numberOfLines={2}>
+                      {file.kind === 'video' && file.seconds ? `${file.seconds}s` : file.name}
+                    </Text>
+                  </View>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${file.name}`}
+                  onPress={() => setPending((current) => current.filter((_, i) => i !== index))}
+                  disabled={sending}
+                  style={styles.remove}>
+                  <Ionicons name="close" size={16} color={Brand.white} />
+                </Pressable>
+              </View>
+            ))}
+            {pending.length < MAX_AT_ONCE ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Add more" onPress={() => setAttaching(true)} disabled={sending} style={[styles.tile, styles.add]}>
+                <Ionicons name="add" size={28} color={Brand.saffron} />
+              </Pressable>
+            ) : null}
+          </ScrollView>
+        ) : null}
+        {editing ? (
+          <View style={styles.banner}>
+            <Text style={styles.bannerText}>Editing message</Text>
+            <Pressable accessibilityRole="button" onPress={() => { setEditing(null); setDraft(''); }}>
+              <Text style={styles.sendText}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {recording && Recorder ? (
           <Recorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={setError} />
         ) : (
           <View style={styles.bar}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Attach" onPress={() => setAttaching(true)} disabled={sending} style={styles.round}>
-              <Ionicons name="add" size={26} color={Brand.saffron} />
-            </Pressable>
+            {editing ? null : (
+              <Pressable accessibilityRole="button" accessibilityLabel="Attach" onPress={() => setAttaching(true)} disabled={sending} style={styles.round}>
+                <Ionicons name="add" size={26} color={Brand.saffron} />
+              </Pressable>
+            )}
             <TextInput
               value={draft}
               onChangeText={setDraft}
               onSubmitEditing={send}
               submitBehavior="submit"
-              placeholder="Message"
+              placeholder={pending.length ? 'Add a caption' : 'Message'}
               placeholderTextColor={Brand.gray}
               accessibilityLabel="Message"
               maxLength={4000}
               returnKeyType="send"
               style={styles.input}
             />
-            {draft.trim() || !Recorder ? (
-              <Pressable accessibilityRole="button" onPress={send} disabled={!draft.trim() || sending} style={styles.send}>
-                <Text style={styles.sendText}>Send</Text>
+            {draft.trim() || pending.length || editing || !Recorder ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={send}
+                disabled={sending || (!draft.trim() && !pending.length && !(editing && editing.kind !== 'text'))}
+                style={styles.send}>
+                <Text style={styles.sendText}>{editing ? 'Save' : 'Send'}</Text>
               </Pressable>
             ) : (
               <Pressable accessibilityRole="button" accessibilityLabel="Record a voice note" onPress={() => { setError(''); setRecording(true); }} disabled={sending} style={styles.round}>
@@ -359,6 +534,19 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
   theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },
+  mineSide: { alignSelf: 'flex-end' },
+  deleted: { backgroundColor: 'transparent', borderWidth: 1, borderColor: Brand.raised },
+  deletedText: { color: Brand.gray, fontSize: 14, fontStyle: 'italic' },
+  trayScroll: { flexGrow: 0, flexShrink: 0, height: 98 },
+  tray: { gap: 8, paddingVertical: 8, paddingRight: 8 },
+  tile: { width: 76, height: 76, borderRadius: 12, backgroundColor: Brand.surface, overflow: 'visible' },
+  tileImage: { width: 76, height: 76, borderRadius: 12 },
+  tileInfo: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, padding: 6 },
+  tileName: { color: Brand.silver, fontSize: 11, textAlign: 'center' },
+  add: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Brand.raised },
+  remove: { position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: Brand.dangerFill, alignItems: 'center', justifyContent: 'center' },
+  banner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, minHeight: 36, backgroundColor: Brand.surface, borderRadius: 12 },
+  bannerText: { color: Brand.silver, fontSize: 14 },
   text: { color: Brand.white, fontSize: 16 },
   textMine: { color: Brand.onSaffron },
   note: { color: Brand.white, opacity: 0.6, fontSize: 12 },
