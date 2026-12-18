@@ -81,7 +81,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
   if (state === 'checking') {
     return (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: Brand.black }}>
-        <ActivityIndicator color={Brand.red} size="large" />
+        <ActivityIndicator color={Brand.saffron} size="large" />
       </View>
     );
   }

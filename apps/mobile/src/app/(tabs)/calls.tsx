@@ -6,16 +6,17 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page } from '@/components/page';
-import { TabBar } from '@/components/tab-bar';
+import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
 import { clock, type Call } from '@/lib/calls';
 import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
+import { useUnread } from '@/lib/unread';
 
 function describe(call: Call) {
-  if (call.status === 'declined') return { label: 'Rejected', color: Brand.amber };
+  if (call.status === 'declined') return { label: 'Rejected', color: Brand.warning };
   if (call.status === 'missed') {
-    return call.outgoing ? { label: 'Dialled · No answer', color: Brand.silver } : { label: 'Missed', color: Brand.redBright };
+    return call.outgoing ? { label: 'Dialled · No answer', color: Brand.silver } : { label: 'Missed', color: Brand.danger };
   }
   return call.outgoing ? { label: 'Dialled', color: Brand.silver } : { label: 'Received', color: Brand.green };
 }
@@ -24,6 +25,7 @@ export default function Calls() {
   const [calls, setCalls] = useState<Call[]>();
   const [error, setError] = useState('');
   const startCall = useStartCall(setError);
+  const unread = useUnread();
   const [free, setFree] = useState<{ seconds_left: number; can_reset: boolean }>();
 
   const loadFree = useCallback(async (action: 'call_status' | 'call_reset') => {
@@ -42,6 +44,8 @@ export default function Calls() {
     useCallback(() => {
       load();
       loadFree('call_status');
+      // Opening the list counts as seeing the missed calls.
+      supabase.rpc('mark_calls_seen').then(() => unread.refresh());
       const channel = supabase
         .channel(`calls-${Math.random()}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'calls' }, load)
@@ -49,7 +53,7 @@ export default function Calls() {
       return () => {
         supabase.removeChannel(channel);
       };
-    }, [load, loadFree]),
+    }, [load, loadFree, unread]),
   );
 
   return (
@@ -67,6 +71,7 @@ export default function Calls() {
       ) : null}
       <FlatList
         data={calls ?? []}
+        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
         keyExtractor={(call) => call.call_id}
         ListEmptyComponent={
           <Text style={styles.muted}>{calls ? 'No calls yet. Open a chat and tap the phone icon.' : 'Loading…'}</Text>
@@ -108,7 +113,6 @@ export default function Calls() {
           );
         }}
       />
-      <TabBar current="calls" />
       {startCall.modal}
     </Page>
   );

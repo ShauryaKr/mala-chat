@@ -63,5 +63,5 @@ const styles = StyleSheet.create({
   titles: { flex: 1 },
   title: { color: Brand.white, fontSize: 22, fontWeight: '700' },
   subtitle: { color: Brand.gray, fontSize: 13 },
-  action: { color: Brand.redBright, fontSize: 16, fontWeight: '600' },
+  action: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
 });

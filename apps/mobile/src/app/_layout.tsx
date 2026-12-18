@@ -12,6 +12,7 @@ import { Brand } from '@/constants/brand';
 import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { useSessionWatch } from '@/lib/session-watch';
+import { UnreadProvider } from '@/lib/unread';
 import { supabase } from '@/lib/supabase';
 
 function AppLayout() {
@@ -100,7 +101,7 @@ function AppLayout() {
       </Screen>
     ) : (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: Brand.black }}>
-        <ActivityIndicator color={Brand.red} size="large" />
+        <ActivityIndicator color={Brand.saffron} size="large" />
       </View>
     );
   }
@@ -111,6 +112,7 @@ function AppLayout() {
 
   return (
     <SessionContext.Provider value={{ session, profile, settings, saveSettings, reloadProfile }}>
+      <UnreadProvider enabled={!!profile}>
       <ThemeProvider value={DarkTheme}>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.black } }}>
@@ -121,16 +123,15 @@ function AppLayout() {
             <Stack.Screen name="setup" />
           </Stack.Protected>
           <Stack.Protected guard={!!session && !!profile}>
-            <Stack.Screen name="index" />
+            <Stack.Screen name="(tabs)" />
             <Stack.Screen name="new" />
             <Stack.Screen name="chat/[id]" />
-            <Stack.Screen name="settings" />
-            <Stack.Screen name="calls" options={{ animation: 'none' }} />
             <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
           </Stack.Protected>
         </Stack>
         {profile ? <IncomingCalls /> : null}
       </ThemeProvider>
+      </UnreadProvider>
     </SessionContext.Provider>
   );
 }

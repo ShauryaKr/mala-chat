@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { LanguagePicker } from '@/components/language-picker';
+import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page } from '@/components/page';
 import { UsageBar } from '@/components/usage';
 import { Brand } from '@/constants/brand';
@@ -12,7 +13,7 @@ import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { useUsage } from '@/lib/translation';
 
-export default function SettingsScreen() {
+export default function ProfileScreen() {
   const { profile, settings, saveSettings, reloadProfile } = useSession();
   const [name, setName] = useState(profile!.display_name);
   const [email, setEmail] = useState(settings.email ?? '');
@@ -68,7 +69,7 @@ export default function SettingsScreen() {
   }
 
   return (
-    <Page title="Settings" back>
+    <Page title="Profile">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pressable accessibilityRole="button" style={styles.photo} onPress={async () => setPhoto((await pickPhoto()) ?? photo)}>
           <Avatar path={profile!.avatar_path} uri={photo?.uri} name={name} size={88} />
@@ -87,7 +88,7 @@ export default function SettingsScreen() {
             accessibilityLabel="Translate messages automatically"
             value={settings.auto_translate === true}
             onValueChange={async (on) => setError((await saveSettings({ auto_translate: on })) ?? '')}
-            trackColor={{ true: Brand.red }}
+            trackColor={{ true: Brand.saffron }} thumbColor={Brand.white}
           />
         </View>
         <UsageBar usage={usage} onReset={reset} />
@@ -114,9 +115,9 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingVertical: 16 },
-  delete: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Brand.red, borderRadius: 12 },
-  deleteText: { color: Brand.redBright, fontSize: 16, fontWeight: '600' },
+  content: { gap: 16, paddingTop: 16, paddingBottom: TAB_BAR_SPACE },
+  delete: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Brand.danger, borderRadius: 12 },
+  deleteText: { color: Brand.danger, fontSize: 16, fontWeight: '600' },
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
   cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },

@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   hint: { color: Brand.gray, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: Brand.gray, alignItems: 'center', justifyContent: 'center' },
-  ticked: { backgroundColor: Brand.red, borderColor: Brand.red },
-  tick: { color: Brand.white, fontWeight: '700' },
+  ticked: { backgroundColor: Brand.saffron, borderColor: Brand.saffron },
+  tick: { color: Brand.onSaffron, fontWeight: '700' },
   agree: { flex: 1, color: Brand.white, fontSize: 14 },
 });

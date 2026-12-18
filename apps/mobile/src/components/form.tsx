@@ -52,7 +52,7 @@ export function Button({ label, onPress, busy, disabled }: {
       disabled={off}
       style={({ pressed }) => [styles.button, pressed && styles.pressed, off && styles.off]}>
       {busy ? (
-        <ActivityIndicator color={Brand.white} />
+        <ActivityIndicator color={Brand.onSaffron} />
       ) : (
         <Text style={styles.buttonText}>{label}</Text>
       )}
@@ -99,17 +99,17 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   button: {
-    backgroundColor: Brand.red,
+    backgroundColor: Brand.saffron,
     borderRadius: 12,
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { backgroundColor: Brand.redBright },
+  pressed: { backgroundColor: Brand.saffronBright },
   off: { opacity: 0.5 },
-  buttonText: { color: Brand.white, fontSize: 16, fontWeight: '600' },
+  buttonText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '700' },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   linkText: { color: Brand.white, fontSize: 15 },
   linkOff: { color: Brand.gray },
-  error: { color: Brand.redBright, fontSize: 14 },
+  error: { color: Brand.danger, fontSize: 14 },
 });

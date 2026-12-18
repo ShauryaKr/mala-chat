@@ -14,6 +14,8 @@ import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 const RING_SECONDS = 45;
+// Icons on these fills are dark, so they stay readable.
+const LIGHT_FILLS: string[] = [Brand.saffron, Brand.green, Brand.gray, Brand.silver];
 
 function leaveScreen() {
   if (router.canGoBack()) router.back();
@@ -235,7 +237,7 @@ export default function CallScreen() {
         <View style={styles.buttons}>
           {incoming ? (
             <>
-              <Round label="Decline" icon="close" color={Brand.red} onPress={hangUp} />
+              <Round label="Decline" icon="close" color={Brand.dangerFill} onPress={hangUp} />
               <Round label="Accept" icon="call" color={Brand.green} onPress={() => accept(false)} />
             </>
           ) : (
@@ -244,7 +246,7 @@ export default function CallScreen() {
                 <Round
                   label={translating ? 'Translate on' : 'Translate'}
                   icon="language"
-                  color={translating ? Brand.red : Brand.surface}
+                  color={translating ? Brand.saffron : Brand.raised}
                   onPress={() => change('set_translation', { p_on: !translating })}
                 />
               ) : null}
@@ -261,7 +263,7 @@ export default function CallScreen() {
                 <Round
                   label={muted ? 'Unmute' : 'Mute'}
                   icon={muted ? 'mic-off' : 'mic'}
-                  color={muted ? Brand.gray : Brand.surface}
+                  color={muted ? Brand.gray : Brand.raised}
                   onPress={async () => {
                     setMuted(!muted);
                   }}
@@ -271,14 +273,14 @@ export default function CallScreen() {
                 <Round
                   label="Speaker"
                   icon="volume-high"
-                  color={speaker ? Brand.gray : Brand.surface}
+                  color={speaker ? Brand.gray : Brand.raised}
                   onPress={() => {
                     audio.current?.setSpeaker(!speaker);
                     setSpeaker(!speaker);
                   }}
                 />
               ) : null}
-              <Round label="Hang up" icon="call" turn color={Brand.red} onPress={hangUp} />
+              <Round label="Hang up" icon="call" turn color={Brand.dangerFill} onPress={hangUp} />
             </>
           )}
         </View>
@@ -297,7 +299,7 @@ function Round({ label, icon, color, turn, onPress }: {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.button} onPress={onPress}>
       <View style={[styles.circle, { backgroundColor: color }]}>
-        <Ionicons name={icon} size={28} color={Brand.white} style={turn ? styles.turned : undefined} />
+        <Ionicons name={icon} size={28} color={LIGHT_FILLS.includes(color) ? Brand.onSaffron : Brand.white} style={turn ? styles.turned : undefined} />
       </View>
       <Text style={styles.label}>{label}</Text>
     </Pressable>
@@ -312,7 +314,7 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, paddingBottom: 24 },
   choices: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: 12, paddingBottom: 24 },
   small: { color: Brand.gray, fontSize: 14, textAlign: 'center' },
-  low: { color: Brand.amber },
+  low: { color: Brand.warning },
   turn: { color: Brand.white, fontSize: 18, fontWeight: '600' },
   note: { color: Brand.white, fontSize: 15, textAlign: 'center', maxWidth: 420 },
   warning: { color: Brand.gray, fontSize: 12, textAlign: 'center', maxWidth: 420 },

@@ -34,6 +34,6 @@ const styles = StyleSheet.create({
     borderColor: Brand.surface,
     backgroundColor: Brand.surface,
   },
-  chosen: { borderColor: Brand.red },
+  chosen: { borderColor: Brand.saffron },
   text: { color: Brand.white, fontSize: 15 },
 });

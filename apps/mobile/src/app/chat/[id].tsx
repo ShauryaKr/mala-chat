@@ -11,6 +11,7 @@ import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
+import { useUnread } from '@/lib/unread';
 import { useUsage } from '@/lib/translation';
 
 type Message = {
@@ -89,6 +90,13 @@ export default function Chat() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Reading this chat counts as seeing its messages, including ones that arrive while it is open.
+  const unread = useUnread();
+  const { refresh: refreshBadges } = unread;
+  useEffect(() => {
+    supabase.rpc('mark_chat_seen', { p_conversation: id }).then(() => refreshBadges());
+  }, [id, messages.length, refreshBadges]);
 
   useEffect(() => {
     supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));
@@ -180,20 +188,20 @@ export default function Chat() {
             const waiting = item.id === next || wanted[item.id];
             return (
               <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-                <Text style={styles.text}>{translated && !original ? translated : item.original_text}</Text>
+                <Text style={[styles.text, mine && styles.textMine]}>{translated && !original ? translated : item.original_text}</Text>
                 {translated === item.original_text ? null : translated ? (
                   <Pressable accessibilityRole="button" onPress={() => setOriginals((c) => ({ ...c, [item.id]: !original }))}>
-                    <Text style={styles.note}>{original ? 'Show translation' : 'Translated · Show original'}</Text>
+                    <Text style={[styles.note, mine && styles.noteMine]}>{original ? 'Show translation' : 'Translated · Show original'}</Text>
                   </Pressable>
                 ) : needs && failed[item.id] ? (
                   <Pressable accessibilityRole="button" onPress={() => { setFailed((c) => ({ ...c, [item.id]: false })); setWanted((c) => ({ ...c, [item.id]: true })); }}>
-                    <Text style={styles.note}>Couldn’t translate · Retry</Text>
+                    <Text style={[styles.note, mine && styles.noteMine]}>Couldn’t translate · Retry</Text>
                   </Pressable>
                 ) : needs && waiting ? (
-                  <Text style={styles.note}>Translating…</Text>
+                  <Text style={[styles.note, mine && styles.noteMine]}>Translating…</Text>
                 ) : needs && !out ? (
                   <Pressable accessibilityRole="button" onPress={() => setWanted((c) => ({ ...c, [item.id]: true }))}>
-                    <Text style={styles.note}>Translate</Text>
+                    <Text style={[styles.note, mine && styles.noteMine]}>Translate</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -235,10 +243,12 @@ const styles = StyleSheet.create({
   list: { gap: 8, paddingVertical: 8 },
   warning: { color: Brand.gray, fontSize: 12, textAlign: 'center' },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
-  mine: { alignSelf: 'flex-end', backgroundColor: Brand.red },
+  mine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
   theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },
   text: { color: Brand.white, fontSize: 16 },
+  textMine: { color: Brand.onSaffron },
   note: { color: Brand.white, opacity: 0.6, fontSize: 12 },
+  noteMine: { color: Brand.onSaffron, opacity: 0.75 },
   bar: { flexDirection: 'row', gap: 8, paddingVertical: 8 },
   input: {
     flex: 1,
@@ -250,5 +260,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   send: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
-  sendText: { color: Brand.redBright, fontSize: 16, fontWeight: '600' },
+  sendText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
 });
