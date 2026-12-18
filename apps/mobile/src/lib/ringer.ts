@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { requireOptionalNativeModule } from 'expo';
 import { Platform, Vibration } from 'react-native';
 
 type AudioModule = typeof import('expo-audio');
@@ -6,6 +7,9 @@ type AudioModule = typeof import('expo-audio');
 // The sound needs expo-audio, which is a native part of the app. A phone app built before it
 // was added doesn't have it, so load it carefully and fall back to vibrating only.
 function loadAudio(): AudioModule | undefined {
+  // Ask first. Loading expo-audio without its native part makes the dev app show a red error
+  // before a try/catch can help. (Web has no native part, so only phones are checked.)
+  if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoAudio')) return undefined;
   try {
     return require('expo-audio') as AudioModule;
   } catch {
