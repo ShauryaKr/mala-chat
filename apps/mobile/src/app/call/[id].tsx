@@ -198,7 +198,7 @@ export default function CallScreen() {
         <Text style={styles.line}>{line}</Text>
         {offered ? (
           <Text style={styles.note}>
-            {name} wants to translate this call. Your voices will be processed by Google’s Gemini AI.
+            {name} wants to translate this call. Your voices will be processed by Gemini.
           </Text>
         ) : null}
         {translating ? (
@@ -214,7 +214,7 @@ export default function CallScreen() {
         {asked ? (
           <View style={styles.ask}>
             <Text style={styles.note}>
-              {name} wants to turn translation on. Your voices will be processed by Google’s Gemini AI.
+              {name} wants to turn translation on. Your voices will be processed by Gemini.
             </Text>
             <Button label="Agree and translate" onPress={() => change('set_translation', { p_on: true })} />
             <LinkButton label="Not now" onPress={() => change('set_translation', { p_on: false })} />

@@ -1,7 +1,9 @@
 // Translates one received message into the signed-in user's language and saves it.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { buildRequest, DEFAULT_MODEL, readReply } from './gemini.mjs';
+import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
+
+import { buildAudioRequest, buildRequest, DEFAULT_MODEL, readReply } from './gemini.mjs';
 
 const DAILY_LIMIT = 50;
 
@@ -73,10 +75,11 @@ Deno.serve(async (request) => {
   });
   const { data: message } = await asUser
     .from('messages')
-    .select('sender_id, original_text, original_language')
+    .select('sender_id, kind, original_text, original_language, audio_path')
     .eq('id', message_id)
     .maybeSingle();
-  if (!message?.original_text || message.sender_id === userId) {
+  const isVoice = message?.kind === 'voice' && !!message.audio_path;
+  if (!message || message.sender_id === userId || (!isVoice && !message.original_text)) {
     return reply({ error: 'Nothing to translate' }, 404);
   }
 
@@ -86,7 +89,10 @@ Deno.serve(async (request) => {
   const language = profile?.language as string | undefined;
   if (!language) return reply({ error: 'No profile' }, 400);
   // Same language on both sides, or no words: no AI and no charge.
-  if (language === message.original_language || !HAS_WORDS.test(message.original_text)) {
+  if (isVoice) {
+    // A voice note in the reader's own language is just played, with no AI.
+    if (language === message.original_language) return reply({ error: 'Nothing to translate' }, 404);
+  } else if (language === message.original_language || !HAS_WORDS.test(message.original_text!)) {
     return reply({ body: message.original_text });
   }
 
@@ -109,12 +115,22 @@ Deno.serve(async (request) => {
     return reply({ error: 'Translation failed' }, 502);
   };
 
+  let request;
+  if (isVoice) {
+    const audio = await admin.storage.from('voice').download(message.audio_path!);
+    if (audio.error || !audio.data) return fail();
+    const extension = message.audio_path!.split('.').pop()?.toLowerCase() ?? '';
+    const mime = ({ webm: 'audio/webm', ogg: 'audio/ogg', mp3: 'audio/mp3', wav: 'audio/wav' } as Record<string, string>)[extension] ?? 'audio/mp4';
+    request = buildAudioRequest(language, encodeBase64(new Uint8Array(await audio.data.arrayBuffer())), mime);
+  } else {
+    request = buildRequest(language, message.original_text);
+  }
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(buildRequest(language, message.original_text)),
+      body: JSON.stringify(request),
     },
   ).catch(() => null);
   if (!response?.ok) {
@@ -124,7 +140,7 @@ Deno.serve(async (request) => {
   const body = readReply(await response.json());
   if (!body) return fail();
   // Already readable as it was: don't count it against the daily limit.
-  if (plain(body) === plain(message.original_text)) {
+  if (message.original_text && plain(body) === plain(message.original_text)) {
     await admin.rpc('refund_translation', { p_user: userId });
   }
 

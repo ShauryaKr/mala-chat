@@ -39,7 +39,7 @@ export function useStartCall(onError: (message: string) => void) {
             <Text style={styles.text}>
               {ask.name} speaks {languageName(ask.language)}.{' '}
               {free
-                ? `With translation, your voices are processed by Google’s Gemini AI. You have ${clock(ask.seconds_left)} free translated minutes left today.`
+                ? `With translation, your voices are processed by Gemini. You have ${clock(ask.seconds_left)} free translated minutes left today.`
                 : 'You can still call without translation.'}
             </Text>
             {free ? <Text style={styles.warning}>{TRANSLATION_WARNING}</Text> : null}

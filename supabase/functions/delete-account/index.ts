@@ -47,7 +47,10 @@ Deno.serve(async (request) => {
         .or(`user_a.eq.${userId},user_b.eq.${userId}`)
         .order('id').range(from, from + 999);
       if (error) throw error;
-      for (const chat of data) await emptyFolder('voice', chat.id);
+      for (const chat of data) {
+        await emptyFolder('voice', chat.id);
+        await emptyFolder('chat-media', chat.id);
+      }
       if (data.length < 1000) break;
     }
 
