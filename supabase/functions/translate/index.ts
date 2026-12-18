@@ -112,22 +112,22 @@ Deno.serve(async (request) => {
     return reply({ error: 'Translation failed' }, 502);
   };
 
-  let request;
+  let geminiRequest;
   if (isVoice) {
     const audio = await admin.storage.from('voice').download(message.audio_path!);
     if (audio.error || !audio.data) return fail();
     const extension = message.audio_path!.split('.').pop()?.toLowerCase() ?? '';
     const mime = ({ webm: 'audio/webm', ogg: 'audio/ogg', mp3: 'audio/mp3', wav: 'audio/wav' } as Record<string, string>)[extension] ?? 'audio/mp4';
-    request = buildAudioRequest(language, encodeBase64(new Uint8Array(await audio.data.arrayBuffer())), mime);
+    geminiRequest = buildAudioRequest(language, encodeBase64(new Uint8Array(await audio.data.arrayBuffer())), mime);
   } else {
-    request = buildRequest(language, message.original_text);
+    geminiRequest = buildRequest(language, message.original_text);
   }
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(request),
+      body: JSON.stringify(geminiRequest),
     },
   ).catch(() => null);
   if (!response?.ok) {
