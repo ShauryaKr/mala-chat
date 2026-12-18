@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -85,10 +85,9 @@ export default function Calls() {
             <View style={styles.row}>
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={`Call ${item.name}`}
                 style={styles.open}
-                onPress={() =>
-                  router.push({ pathname: '/chat/[id]', params: { id: item.conversation_id, name: item.name } })
-                }>
+                onPress={() => startCall.start(item.conversation_id)}>
                 <Avatar path={item.avatar_path} name={item.name} />
                 <View style={styles.words}>
                   <Text style={[styles.name, label === 'Missed' && { color }]}>{item.name}</Text>
