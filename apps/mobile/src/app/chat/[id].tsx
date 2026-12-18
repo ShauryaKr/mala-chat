@@ -45,6 +45,8 @@ const Player = canRecord
 type Row = Message & { message_translations?: { language: string; body: string }[] };
 
 const EDIT_WINDOW_MS = 60 * 60 * 1000;
+// A message counts as "on screen" once it has been mostly visible for a moment. Fast scrolling past doesn't count.
+const VIEWABILITY = { itemVisiblePercentThreshold: 40, minimumViewTime: 250 };
 const EMPTY_CONTENT = { original_text: null, audio_path: null, media_path: null, media_name: null, media_size: null, duration_seconds: null };
 
 /** Newest first, without duplicates. */
@@ -69,7 +71,11 @@ export default function Chat() {
   const [attaching, setAttaching] = useState(false);
   const [pending, setPending] = useState<Attachment[]>([]);
   const [progress, setProgress] = useState('');
-  const [menu, setMenu] = useState<{ item: Message; confirm?: boolean } | null>(null);
+  const [menu, setMenu] = useState<{ item: Message; confirm?: boolean; note?: string } | null>(null);
+  const [visible, setVisible] = useState<Record<string, boolean>>({});
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: { key: string }[] }) => {
+    setVisible(Object.fromEntries(viewableItems.map((v) => [v.key, true])));
+  }, []);
   const [editing, setEditing] = useState<Message | null>(null);
   const [error, setError] = useState('');
   const [peer, setPeer] = useState<{ language: string }>();
@@ -148,23 +154,21 @@ export default function Chat() {
     supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));
   }, [id]);
 
-  // Same language, or only emoji and numbers: show as sent, without AI.
-  // A voice note in another language can be translated to text; photos, videos and files never are.
-  const needsTranslation = (m: Message) =>
-    m.sender_id !== me &&
-    m.original_language !== language &&
-    !m.deleted_at &&
-    (m.kind === 'voice' || /[\p{L}&]/u.test(m.original_text ?? ''));
+  // Received text, captions and voice notes can be translated. Only emoji and numbers, photos, videos and files can't.
+  const translatable = (m: Message) =>
+    m.sender_id !== me && !m.deleted_at && (m.kind === 'voice' || /[\p{L}&]/u.test(m.original_text ?? ''));
+  // In another language: gets the Translate button, and is translated by itself in automatic mode.
+  // In your own language it can still be translated from the hold menu, which then explains there is nothing to do.
+  const needsTranslation = (m: Message) => translatable(m) && m.original_language !== language;
   const auto = settings.auto_translate === true;
   const out = !!usage && usage.used >= usage.limit;
   // Ask once, the first time a message in another language arrives.
   const askConsent = settings.auto_translate === null && messages.some(needsTranslation);
 
-  // One request at a time. Automatic mode covers only the 10 newest messages,
-  // so opening an old chat doesn't use up the daily limit.
+  // One request at a time. Automatic mode covers only the messages on screen, and older ones as you scroll up to them,
+  // so opening a long chat doesn't use up the daily limit.
   const next = messages.find(
-    (m, index) =>
-      needsTranslation(m) && !translations[m.id] && !failed[m.id] && (wanted[m.id] || (auto && index < 10 && !out)),
+    (m) => needsTranslation(m) && !translations[m.id] && !failed[m.id] && (wanted[m.id] || (auto && visible[m.id] && !out)),
   )?.id;
 
   useEffect(() => {
@@ -303,6 +307,17 @@ export default function Chat() {
     if (message.media_path) supabase.storage.from('chat-media').remove([message.media_path]);
   }
 
+  /** Translate from the hold menu. A message already in your language has nothing to translate. */
+  function translateFromMenu(message: Message) {
+    if (message.original_language === language)
+      return setMenu({ item: message, note: 'This message is already in your language, so there is nothing to translate.' });
+    if (out) return setMenu({ item: message, note: 'You have used all of today’s translations.' });
+    setMenu(null);
+    setError('');
+    setFailed((c) => ({ ...c, [message.id]: false }));
+    setWanted((c) => ({ ...c, [message.id]: true }));
+  }
+
   const canEdit = (m: Message) =>
     m.sender_id === me && !m.deleted_at && m.kind !== 'voice' && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
   // Long-press on a phone, right-click on the website.
@@ -356,6 +371,16 @@ export default function Chat() {
               ) : (
                 <>
                   <Text style={styles.cardTitle}>Message</Text>
+                  {menu.note ? <Text style={styles.text}>{menu.note}</Text> : null}
+                  {translatable(menu.item) && !translations[menu.item.id] ? (
+                    <Button label="Translate" onPress={() => translateFromMenu(menu.item)} />
+                  ) : null}
+                  {menu.item.sender_id !== me && !menu.item.deleted_at ? (
+                    <Button
+                      label="Explain context"
+                      onPress={() => setMenu({ item: menu.item, note: 'Explain context is coming soon.' })}
+                    />
+                  ) : null}
                   {canEdit(menu.item) ? <Button label="Edit" onPress={() => startEdit(menu.item)} /> : null}
                   <Button label="Delete for me" onPress={() => remove(menu.item, false)} />
                   {menu.item.sender_id === me && !menu.item.deleted_at ? (
@@ -376,6 +401,8 @@ export default function Chat() {
           inverted
           data={messages}
           keyExtractor={(m) => m.id}
+          onViewableItemsChanged={onViewable}
+          viewabilityConfig={VIEWABILITY}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => {
             const mine = item.sender_id === me;
@@ -417,13 +444,18 @@ export default function Chat() {
                 {body ? <Text style={[styles.text, mine && styles.textMine]}>{body}</Text> : null}
                 {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
                 {translated && translated === item.original_text ? null : translated ? (
-                  text ? (
-                    <Pressable accessibilityRole="button" onPress={() => setOriginals((c) => ({ ...c, [item.id]: !original }))}>
-                      <Text style={noteStyle}>{original ? 'Show translation' : 'Translated · Show original'}</Text>
-                    </Pressable>
-                  ) : (
-                    <Text style={noteStyle}>Translated from voice</Text>
-                  )
+                  <>
+                    {text ? (
+                      <Pressable accessibilityRole="button" onPress={() => setOriginals((c) => ({ ...c, [item.id]: !original }))}>
+                        <Text style={noteStyle}>{original ? 'Show translation' : 'Show original'}</Text>
+                      </Pressable>
+                    ) : null}
+                    {text && original ? null : (
+                      <Text style={noteStyle}>
+                        {text ? 'Translated by AI · may not be exact' : 'Translated from voice by AI · may not be exact'}
+                      </Text>
+                    )}
+                  </>
                 ) : needs && failed[item.id] ? (
                   <Pressable accessibilityRole="button" onPress={() => { setFailed((c) => ({ ...c, [item.id]: false })); setWanted((c) => ({ ...c, [item.id]: true })); }}>
                     <Text style={noteStyle}>Couldn’t translate · Retry</Text>
@@ -439,9 +471,6 @@ export default function Chat() {
             );
           }}
         />
-        {messages.some((m) => m.sender_id !== me && translations[m.id] && translations[m.id] !== m.original_text) ? (
-          <Text style={styles.warning}>{TRANSLATION_WARNING}</Text>
-        ) : null}
         {progress ? <Text style={styles.warning}>{progress}</Text> : <ErrorText message={error} />}
         {pending.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.trayScroll} contentContainerStyle={styles.tray}>
