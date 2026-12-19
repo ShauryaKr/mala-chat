@@ -10,10 +10,14 @@ import { Countries } from '@/constants/countries';
 const flag = (code: string) =>
   String.fromCodePoint(...[...code].map((letter) => 127397 + letter.charCodeAt(0)));
 
-/** Full international number (for example +919876543210), or null if it isn't valid. */
+/**
+ * Full international number (for example +919876543210), or null if it can't be a phone number.
+ * Only the length is checked (not whether the area code is assigned), so test numbers work too.
+ * The SMS provider rejects numbers that don't really exist.
+ */
 export function toPhone(number: string, country: CountryCode) {
   const parsed = parsePhoneNumberFromString(number, country);
-  return parsed?.isValid() ? parsed.number : null;
+  return parsed?.isPossible() ? parsed.number : null;
 }
 
 export function PhoneInput({ country, number, onCountry, onNumber }: {
