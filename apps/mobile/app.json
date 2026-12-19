@@ -63,9 +63,12 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Mala.chat uses your location once to find your neighbourhood community. Your exact position is never stored."
+          "locationWhenInUsePermission": "Mala.chat uses your location to find your neighbourhood community. Only the area is sent, never your exact position.",
+          "locationAlwaysAndWhenInUsePermission": "Mala.chat checks your area about every 2 hours, even when closed, to keep your neighbourhood community up to date. Only the area is sent, never your exact position.",
+          "isAndroidBackgroundLocationEnabled": true
         }
-      ]
+      ],
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,

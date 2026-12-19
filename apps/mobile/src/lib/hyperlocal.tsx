@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 
 import { cellsToMultiPolygon, gridDisk, latLngToCell } from 'h3-js';
 
+import { disableBackgroundChecks, enableBackgroundChecks, ensureBackgroundChecks } from '@/lib/background-location';
 import { supabase } from '@/lib/supabase';
 
 /** Where the phone is, as far as Mala.chat cares: the neighbourhood, never the coordinates. */
@@ -194,6 +195,12 @@ export function HyperlocalProvider({ enabled, children }: { enabled: boolean; ch
         if (ask && permission.status === 'granted') throw explain({ code: 2 });
         if (ask) setState('denied');
         return;
+      }
+      if (Platform.OS !== 'web') {
+        // "All the time" also needs the phone's separate background permission, asked once at the refresh button.
+        if (ask && getConsent() === 'always') await enableBackgroundChecks();
+        else if (ask) await disableBackgroundChecks();
+        else await ensureBackgroundChecks();
       }
       setState('checking');
       setMessage('');

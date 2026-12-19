@@ -47,7 +47,7 @@ export function LocationConsent({ visible, onChoose, onCancel }: {
             </Pressable>
           ))}
           {choice === 'always' ? (
-            <Text style={styles.note}>Checking in the background starts with the next app update. Until then it works like “only while using the app”.</Text>
+            <Text style={styles.note}>On Android your phone will ask a second time: choose “Allow all the time”. It checks about every 2 hours, and your phone decides the exact times to save battery.</Text>
           ) : null}
           <Text style={styles.note}>Your phone will ask you next. You can change this any time in its settings.</Text>
           <Button label="Continue" onPress={() => onChoose(choice)} />
