@@ -1,9 +1,8 @@
-import 'leaflet/dist/leaflet.css';
-
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
+import { LEAFLET_CSS } from '@/components/leaflet-css';
 import { drawMap, MAP_CSS, type MapData } from '@/components/nearby-map-core';
 
 /** The community map on the website: Leaflet and OpenStreetMap. */
@@ -16,7 +15,7 @@ export function NearbyMap({ data, onAct }: { data: MapData; onAct: (what: 'join'
     if (!document.getElementById('mala-map-css')) {
       const style = document.createElement('style');
       style.id = 'mala-map-css';
-      style.textContent = MAP_CSS;
+      style.textContent = LEAFLET_CSS + MAP_CSS;
       document.head.append(style);
     }
     if (!box.current) return;
