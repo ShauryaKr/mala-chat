@@ -9,6 +9,7 @@ import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
+import { useHyperlocal } from '@/lib/hyperlocal';
 import { badgeText } from '@/lib/unread';
 
 type Community = {
@@ -19,6 +20,7 @@ type Community = {
   members: number;
   joined: boolean;
   unread: number;
+  hyperlocal: boolean;
 };
 
 const open = (item: Community) =>
@@ -29,6 +31,7 @@ export default function Communities() {
   const [found, setFound] = useState<{ query: string; list: Community[] }>();
   const [joining, setJoining] = useState('');
   const [error, setError] = useState('');
+  const { here } = useHyperlocal();
 
   const load = useCallback(async (text: string) => {
     const { data, error: failed } = await supabase.rpc('list_communities', { p_query: text.trim() || null });
@@ -84,16 +87,24 @@ export default function Communities() {
           contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 60 }}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
-            <View style={styles.hyper} accessibilityLabel="Hyperlocal communities, coming soon">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={here?.suggest ? `Hyperlocal. You are in ${here.name}. Join the neighbourhood.` : 'Hyperlocal, communities for your own area'}
+              style={styles.hyper}
+              onPress={() => router.push('/hyperlocal')}>
               <View style={styles.hyperIcon}>
                 <Ionicons name="location" size={22} color={Brand.saffron} />
               </View>
               <View style={styles.words}>
                 <Text style={styles.name}>Hyperlocal</Text>
-                <Text style={styles.muted}>Communities for your own area</Text>
+                {here?.suggest ? (
+                  <Text style={styles.suggest}>You are in {here.name}. Join your neighbours?</Text>
+                ) : (
+                  <Text style={styles.muted}>Anonymous chat for your own area</Text>
+                )}
               </View>
-              <Text style={styles.soon}>Coming soon</Text>
-            </View>
+              {here?.suggest ? <View style={styles.dot} /> : <Ionicons name="chevron-forward" size={20} color={Brand.gray} />}
+            </Pressable>
           }
           ListEmptyComponent={
             <Text style={styles.muted}>
@@ -112,7 +123,10 @@ export default function Communities() {
               onPress={() => (item.joined ? open(item) : undefined)}>
               <Avatar path={item.avatar_path} name={item.name} bucket="community-avatars" />
               <View style={styles.words}>
-                <Text style={[styles.name, item.unread > 0 && styles.unreadName]} numberOfLines={1}>{item.name}</Text>
+                <View style={styles.nameRow}>
+                  {item.hyperlocal ? <Ionicons name="location" size={14} color={Brand.saffron} /> : null}
+                  <Text style={[styles.name, styles.nameText, item.unread > 0 && styles.unreadName]} numberOfLines={1}>{item.name}</Text>
+                </View>
                 {item.description ? <Text style={styles.muted} numberOfLines={1}>{item.description}</Text> : null}
                 <Text style={styles.count}>{item.members} {item.members === 1 ? 'member' : 'members'}</Text>
               </View>
@@ -153,9 +167,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Brand.surface, borderRadius: 12, paddingHorizontal: 14, minHeight: 46, marginTop: 4, marginBottom: 8 },
   searchInput: { flex: 1, color: Brand.white, fontSize: 16, minHeight: 44 },
-  hyper: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, marginBottom: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface, opacity: 0.85 },
+  hyper: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, marginBottom: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   hyperIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
-  soon: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
+  suggest: { color: Brand.saffron, fontSize: 14, fontWeight: '600' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Brand.saffron },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  nameText: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   words: { flex: 1, gap: 2 },
   name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
