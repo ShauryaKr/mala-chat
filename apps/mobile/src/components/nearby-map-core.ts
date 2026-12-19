@@ -8,8 +8,8 @@ export type MapArea = {
   id: string;
   name: string;
   city: string;
-  lat: number;
-  lng: number;
+  /** The centre of each 3 km hexagon in the area: every one gets a dot. */
+  centres: [number, number][];
   members: number;
   joined: boolean;
   leaves: string;
@@ -20,28 +20,13 @@ export type MapArea = {
 
 export type MapData = { position: Position; areas: MapArea[] };
 
-/**
- * Where to put an area's pin: the centre of the area's own hexagon that is closest to the middle of the whole area.
- * (The plain middle of two merged hexagons falls on their border, or even outside the area.)
- */
-function pinSpot(area: Pick<Area, 'cells' | 'lat' | 'lng'>): [number, number] {
+/** The centre of every hexagon in an area. */
+function centresOf(area: Pick<Area, 'cells' | 'lat' | 'lng'>): [number, number][] {
   try {
-    if (area.cells.length === 0) return [area.lat, area.lng];
-    const centres = area.cells.map((cell) => cellToLatLng(cell));
-    const midLat = centres.reduce((sum, c) => sum + c[0], 0) / centres.length;
-    const midLng = centres.reduce((sum, c) => sum + c[1], 0) / centres.length;
-    let best = centres[0];
-    let bestDistance = Infinity;
-    for (const c of centres) {
-      const distance = (c[0] - midLat) ** 2 + (c[1] - midLng) ** 2;
-      if (distance < bestDistance) {
-        best = c;
-        bestDistance = distance;
-      }
-    }
-    return best;
+    const list = area.cells.map((cell) => cellToLatLng(cell) as [number, number]);
+    return list.length ? list : [[area.lat, area.lng]];
   } catch {
-    return [area.lat, area.lng];
+    return [[area.lat, area.lng]];
   }
 }
 
@@ -53,8 +38,7 @@ export function toMapData(position: Position, areas: Area[]): MapData {
       id: a.locality_id,
       name: a.name,
       city: a.city,
-      lat: pinSpot(a)[0],
-      lng: pinSpot(a)[1],
+      centres: centresOf(a),
       members: a.members,
       joined: a.joined,
       leaves: a.joined ? leavesText(a.leaves_at) : '',
@@ -70,7 +54,7 @@ export const MAP_CSS = `
 .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.15) contrast(.95) saturate(.7)}
 .mala-user{width:20px;height:20px;border-radius:50%;background:#3B82F6;border:3px solid #fff;box-shadow:0 0 0 7px rgba(59,130,246,.3),0 2px 8px rgba(0,0,0,.6)}
 .mala-you{white-space:nowrap;background:#3B82F6;color:#fff;font-weight:800;font-size:11px;padding:2px 8px;border-radius:10px;transform:translate(-50%,0);margin-top:16px;position:absolute;left:50%}
-.mala-dot{width:14px;height:14px;border-radius:50%;background:#FF9933;border:2px solid #0B0B0D;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mala-dot{width:16px;height:16px;margin:2px;border-radius:50%;background:#FF9933;border:2px solid #0B0B0D;box-shadow:0 1px 4px rgba(0,0,0,.6)}
 .mala-dot.joined{background:#2FBF71}
 .mala-pin{width:34px;height:34px;border-radius:50%;background:#FF9933;border:2px solid #0B0B0D;display:flex;align-items:center;justify-content:center;color:#0B0B0D;font-weight:800;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .mala-pin.joined{background:#2FBF71}
@@ -124,28 +108,31 @@ data.areas.forEach(function (area) {
     box.appendChild(button);
     return box;
   };
+  // Only the dots can be pressed: the hexagon outlines are just drawn.
   area.outline.forEach(function (polygon) {
-    L.polygon(polygon, style).addTo(map).bindPopup(popup);
+    L.polygon(polygon, Object.assign({ interactive: false }, style)).addTo(map);
   });
-  // Areas nobody has joined yet are a small dot, so numbers only show where there is someone.
-  var pin = L.marker([area.lat, area.lng], {
-    icon: area.members > 0
-      ? L.divIcon({
-          className: '',
-          html: '<div data-area="' + area.id + '" class="mala-pin' + (area.joined ? ' joined' : '') + '">' + (area.members > 99 ? '99+' : area.members) + '</div>',
-          iconSize: [34, 34],
-          iconAnchor: [17, 17]
-        })
-      : L.divIcon({
-          className: '',
-          html: '<div data-area="' + area.id + '" class="mala-dot' + (area.joined ? ' joined' : '') + '"></div>',
-          iconSize: [14, 14],
-          iconAnchor: [7, 7]
-        }),
-    title: area.name,
-    keyboard: true
-  }).addTo(map);
-  pin.bindPopup(popup);
+  // Every hexagon has a dot at its centre. Empty ones are small; ones with people show the number.
+  area.centres.forEach(function (centre) {
+    var pin = L.marker(centre, {
+      icon: area.members > 0
+        ? L.divIcon({
+            className: '',
+            html: '<div data-area="' + area.id + '" class="mala-pin' + (area.joined ? ' joined' : '') + '">' + (area.members > 99 ? '99+' : area.members) + '</div>',
+            iconSize: [34, 34],
+            iconAnchor: [17, 17]
+          })
+        : L.divIcon({
+            className: '',
+            html: '<div data-area="' + area.id + '" class="mala-dot' + (area.joined ? ' joined' : '') + '"></div>',
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+          }),
+      title: area.name,
+      keyboard: true
+    }).addTo(map);
+    pin.bindPopup(popup);
+  });
 });
 L.marker([data.position.lat, data.position.lng], {
   icon: L.divIcon({ className: '', html: '<div class="mala-user"></div><div class="mala-you">You are here</div>', iconSize: [20, 20], iconAnchor: [10, 10] }),

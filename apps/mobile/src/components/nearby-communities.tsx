@@ -63,7 +63,6 @@ export function NearbyCommunities({ joinedCount }: { joinedCount: number }) {
   }
 
   const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const users = areas.reduce((total, a) => total + a.members, 0);
   return (
     <View style={styles.card} accessibilityLabel="Nearby communities">
       <View style={styles.top}>
@@ -84,7 +83,6 @@ export function NearbyCommunities({ joinedCount }: { joinedCount: number }) {
           <NearbyMap data={data} onAct={act} />
           <View style={styles.tiles}>
             <Tile value={String(areas.length)} label="Nearby communities" />
-            <Tile value={String(users)} label="Total users" />
             <Tile value={`${joinedCount}/3`} label="Your communities" />
           </View>
           {here?.suggest ? (
