@@ -16,7 +16,7 @@ export function usernameProblem(username: string) {
   return '';
 }
 
-export type UsernameState = 'empty' | 'invalid' | 'checking' | 'available' | 'taken' | 'unknown';
+export type UsernameState = 'empty' | 'invalid' | 'checking' | 'available' | 'taken' | 'unknown' | 'own';
 
 /** Checks while the person types (after a short pause). `own` is their current username, which counts as free. */
 export function useUsernameCheck(raw: string, own?: string | null): { state: UsernameState; problem: string; value: string } {
@@ -39,7 +39,7 @@ export function useUsernameCheck(raw: string, own?: string | null): { state: Use
 
   const state: UsernameState = !value ? 'empty'
     : problem ? 'invalid'
-    : value === own ? 'available'
+    : value === own ? 'own'
     : result?.value === value ? result.state
     : 'checking';
   return { state, problem, value };

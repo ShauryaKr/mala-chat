@@ -38,23 +38,30 @@ export function Field(props: TextInputProps) {
   return <TextInput placeholderTextColor={Brand.gray} {...props} style={[styles.input, props.style]} />;
 }
 
-export function Button({ label, onPress, busy, disabled }: {
+/**
+ * Saffron = ready. Grey = can't be pressed yet. A spinner while working. Green with a tick when done.
+ * Pressing it makes it brighter and slightly smaller so you can feel the click.
+ */
+export function Button({ label, onPress, busy, disabled, done }: {
   label: string;
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
+  done?: boolean;
 }) {
-  const off = busy || disabled;
+  const blocked = !!(busy || disabled || done);
+  const idle = !!disabled && !busy && !done;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       onPress={onPress}
-      disabled={off}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed, off && styles.off]}>
+      disabled={blocked}
+      style={({ pressed }) => [styles.button, done && styles.done, idle && styles.idle, pressed && !blocked && styles.pressed]}>
       {busy ? (
         <ActivityIndicator color={Brand.onSaffron} />
       ) : (
-        <Text style={styles.buttonText}>{label}</Text>
+        <Text style={[styles.buttonText, idle && styles.idleText]}>{done ? `✓ ${label}` : label}</Text>
       )}
     </Pressable>
   );
@@ -105,8 +112,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { backgroundColor: Brand.saffronBright },
-  off: { opacity: 0.5 },
+  pressed: { backgroundColor: Brand.saffronBright, transform: [{ scale: 0.97 }] },
+  idle: { backgroundColor: Brand.raised },
+  idleText: { color: Brand.gray },
+  done: { backgroundColor: Brand.green },
   buttonText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '700' },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   linkText: { color: Brand.white, fontSize: 15 },

@@ -14,6 +14,7 @@ export function UsernameField({ value, onChangeText, check }: {
   const line =
     state === 'invalid' ? problem
     : state === 'checking' ? 'Checking…'
+    : state === 'own' ? 'This is your current username'
     : state === 'available' ? `@${check.value} is available`
     : state === 'taken' ? `@${check.value} isn’t available`
     : state === 'unknown' ? 'Couldn’t check. Check your internet.'

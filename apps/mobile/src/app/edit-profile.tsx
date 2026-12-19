@@ -25,7 +25,10 @@ export default function EditProfile() {
   const [language, setLanguage] = useState(profile!.language);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+
+  const changed = !!photo || name.trim() !== profile!.display_name || bio.trim() !== (profile!.bio ?? '') || language !== profile!.language || usernameChanged;
 
   async function save() {
     setBusy(true);
@@ -45,7 +48,9 @@ export default function EditProfile() {
       if (failed) return setError(failed.code === '23505' ? 'That username isn’t available.' : failed.message);
       if (photo && old) await supabase.storage.from('avatars').remove([old]);
       await reloadProfile();
-      router.back();
+      // Show the green tick for a moment, then go back to the profile.
+      setSaved(true);
+      setTimeout(() => router.back(), 900);
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -77,7 +82,7 @@ export default function EditProfile() {
         <LanguagePicker value={language} onChange={setLanguage} />
         <ErrorText message={error} />
         <View>
-          <Button label="Save" onPress={save} busy={busy} disabled={!name.trim() || (usernameChanged && check.state !== 'available')} />
+          <Button label={saved ? 'Saved' : 'Save'} onPress={save} busy={busy} done={saved} disabled={!changed || !name.trim() || (usernameChanged && check.state !== 'available')} />
         </View>
       </ScrollView>
     </Page>
