@@ -35,7 +35,7 @@ export function Screen({ title, subtitle, children }: {
 }
 
 export function Field(props: TextInputProps) {
-  return <TextInput placeholderTextColor={Brand.gray} style={styles.input} {...props} />;
+  return <TextInput placeholderTextColor={Brand.gray} {...props} style={[styles.input, props.style]} />;
 }
 
 export function Button({ label, onPress, busy, disabled }: {

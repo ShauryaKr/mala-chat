@@ -212,7 +212,9 @@ export default function Chat() {
   // The sender's profile language is only a hint: people also write in other languages. So every received message
   // gets a Translate button, and Gemini decides whether it needs translating. Automatic mode translates only messages
   // whose profile language differs from yours, so it doesn't spend the daily limit on every message.
-  const autoEligible = (m: Message) => translatable(m) && m.original_language !== language;
+  // Languages you also understand (set in Profile) count as yours.
+  const readable = (code: string) => code === language || settings.understood.includes(code);
+  const autoEligible = (m: Message) => translatable(m) && !readable(m.original_language);
   const auto = settings.auto_translate === true;
   const out = !!usage && usage.used >= usage.limit;
   // Ask once, the first time a message in another language arrives.
@@ -499,7 +501,7 @@ export default function Chat() {
             const original = originals[item.id];
             const needs = translatable(item);
             // Only a message in another language gets a visible link. In your own language, use the hold menu.
-            const differs = item.original_language !== language;
+            const differs = !readable(item.original_language);
             const waiting = item.id === next || wanted[item.id];
             const voice = item.kind === 'voice';
             // Text, and the caption of a photo, video or file. A voice note has only its translation.

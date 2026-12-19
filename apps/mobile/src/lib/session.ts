@@ -8,9 +8,11 @@ export type Profile = {
   display_name: string;
   language: LanguageCode;
   avatar_path: string | null;
+  bio: string | null;
 };
 /** Private to the user. auto_translate is null until they answer the pop-up. */
-export type Settings = { email: string | null; auto_translate: boolean | null };
+/** understood: other languages the person reads, so those messages aren't offered for translation. */
+export type Settings = { email: string | null; auto_translate: boolean | null; understood: string[] };
 
 export const SessionContext = createContext<{
   session: Session | null;
@@ -21,7 +23,7 @@ export const SessionContext = createContext<{
 }>({
   session: null,
   profile: null,
-  settings: { email: null, auto_translate: null },
+  settings: { email: null, auto_translate: null, understood: [] },
   saveSettings: async () => null,
   reloadProfile: async () => {},
 });

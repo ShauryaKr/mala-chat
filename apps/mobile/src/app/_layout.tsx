@@ -46,10 +46,13 @@ function AppLayout() {
   const reloadProfile = useCallback(async () => {
     if (!userId) return;
     setError('');
-    const [found, hidden] = await Promise.all([
-      supabase.from('profiles').select('id, display_name, language, avatar_path').eq('id', userId).maybeSingle(),
-      supabase.from('profile_private').select('email, auto_translate').eq('user_id', userId).maybeSingle(),
+    // Until the latest database update is applied, the bio column doesn't exist: fall back so the app still opens.
+    const columns = 'id, display_name, language, avatar_path';
+    const [first, hidden] = await Promise.all([
+      supabase.from('profiles').select(`${columns}, bio`).eq('id', userId).maybeSingle(),
+      supabase.from('profile_private').select('*').eq('user_id', userId).maybeSingle(),
     ]);
+    const found = first.error ? await supabase.from('profiles').select(columns).eq('id', userId).maybeSingle() : first;
     const failed = found.error ?? hidden.error;
     if (failed) return setError(failed.message);
     if (!found.data) {
@@ -59,8 +62,8 @@ function AppLayout() {
     }
     setLoaded({
       userId,
-      profile: found.data as Profile | null,
-      settings: (hidden.data as Settings | null) ?? { email: null, auto_translate: null },
+      profile: found.data ? ({ bio: null, ...found.data } as Profile) : null,
+      settings: { email: null, auto_translate: null, understood: [], ...(hidden.data as Partial<Settings> | null) },
     });
   }, [userId]);
 
@@ -72,7 +75,7 @@ function AppLayout() {
   const ready = session !== undefined && (!userId || (loaded?.userId === userId && others?.userId === userId));
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
 
-  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null };
+  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [] };
 
   const saveSettings = useCallback(
     async (changes: Partial<Settings> & { terms_accepted_at?: string }) => {
@@ -80,10 +83,10 @@ function AppLayout() {
       const { data, error: failed } = await supabase
         .from('profile_private')
         .upsert({ user_id: userId, ...changes })
-        .select('email, auto_translate')
+        .select('*')
         .single();
       if (failed) return failed.message;
-      setLoaded((current) => current && { ...current, settings: data as Settings });
+      setLoaded((current) => current && { ...current, settings: { ...(data as Settings), understood: (data as Settings).understood ?? [] } });
       return null;
     },
     [userId],
