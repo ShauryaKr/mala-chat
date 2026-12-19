@@ -11,7 +11,7 @@ import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
 type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: string };
-type Info = { name: string; description: string | null; avatar_path: string | null; locality_id: string | null };
+type Info = { name: string; description: string | null; avatar_path: string | null };
 
 export default function CommunityInfo() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
@@ -26,7 +26,7 @@ export default function CommunityInfo() {
 
   const load = useCallback(async () => {
     const [about, list] = await Promise.all([
-      supabase.from('conversations').select('name, description, avatar_path, locality_id').eq('id', id).maybeSingle(),
+      supabase.from('conversations').select('name, description, avatar_path').eq('id', id).maybeSingle(),
       supabase.rpc('community_members_list', { p_conversation: id }),
     ]);
     if (about.data) setInfo(about.data as Info);
@@ -91,7 +91,6 @@ export default function CommunityInfo() {
             <Avatar path={info?.avatar_path} name={title} size={88} bucket="community-avatars" />
             <Text style={styles.title}>{title}</Text>
             {info?.description ? <Text style={styles.about}>{info.description}</Text> : null}
-            {info?.locality_id ? <Text style={styles.about}>Everyone here is anonymous. Messages show “User-” and a number.</Text> : null}
             <Text style={styles.count}>{members.length} {members.length === 1 ? 'member' : 'members'}</Text>
             <ErrorText message={error} />
           </View>
