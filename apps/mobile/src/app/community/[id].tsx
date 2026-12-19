@@ -98,6 +98,12 @@ export default function CommunityInfo() {
         }
         renderItem={({ item }) => (
           <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${item.display_name}’s profile`}
+              disabled={!!info?.locality_id || item.user_id === profile!.id}
+              style={styles.who}
+              onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.user_id } })}>
             <Avatar path={item.avatar_path} name={item.display_name} />
             <View style={styles.words}>
               <Text style={styles.name} numberOfLines={1}>
@@ -105,6 +111,7 @@ export default function CommunityInfo() {
               </Text>
               <Text style={styles.muted}>{item.role === 'owner' ? 'Creator · ' : ''}{languageName(item.language)}</Text>
             </View>
+            </Pressable>
             {owner && item.user_id !== profile!.id ? (
               <Pressable
                 accessibilityRole="button"
@@ -150,6 +157,7 @@ const styles = StyleSheet.create({
   count: { color: Brand.gray, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   words: { flex: 1, gap: 2 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { color: Brand.white, fontSize: 16, fontWeight: '600' },
   muted: { color: Brand.gray, fontSize: 13 },
   remove: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },

@@ -100,6 +100,7 @@ export default function Chat() {
   const [editing, setEditing] = useState<Message | null>(null);
   const [error, setError] = useState('');
   const [peer, setPeer] = useState<{ language: string }>();
+  const [personId, setPersonId] = useState<string>();
   const [members, setMembers] = useState<Member[]>([]);
   const [reporting, setReporting] = useState<Message | null>(null);
   const [notice, setNotice] = useState('');
@@ -176,7 +177,10 @@ export default function Chat() {
   }, [id, messages.length, refreshBadges]);
 
   useEffect(() => {
-    if (!isCommunity) supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));
+    if (!isCommunity) {
+      supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));
+      supabase.rpc('chat_person', { p_conversation: id }).then(({ data }) => setPersonId((data as string | null) ?? undefined));
+    }
   }, [id, isCommunity]);
 
   const loadMembers = useCallback(async () => {
@@ -397,6 +401,7 @@ export default function Chat() {
           : peer ? `Speaks ${languageName(peer.language)}` : undefined
       }
       back
+      onTitlePress={!isCommunity && personId ? () => router.push({ pathname: '/person/[id]', params: { id: personId } }) : undefined}
       action={[
         { label: auto ? 'Auto: On' : 'Auto: Off', onPress: () => choose(!auto) },
         isCommunity

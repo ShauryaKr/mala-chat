@@ -8,12 +8,14 @@ import { Brand } from '@/constants/brand';
 
 type Action = { label: string; icon?: keyof typeof Ionicons.glyphMap; onPress: () => void };
 
-export function Page({ title, subtitle, back, action, children }: {
+export function Page({ title, subtitle, back, action, onTitlePress, children }: {
   title: string;
   subtitle?: string;
   back?: boolean;
   /** Buttons on the right. With an icon, the label is only read out by screen readers. */
   action?: Action | Action[];
+  /** Makes the title a button (for example, to open the other person's profile). */
+  onTitlePress?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -29,10 +31,10 @@ export function Page({ title, subtitle, back, action, children }: {
               <Text style={styles.back}>‹</Text>
             </Pressable>
           ) : null}
-          <View style={styles.titles}>
+          <Pressable style={styles.titles} disabled={!onTitlePress} onPress={onTitlePress} accessibilityRole={onTitlePress ? 'button' : undefined} accessibilityLabel={onTitlePress ? `${title}, open profile` : undefined}>
             <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
             {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
-          </View>
+          </Pressable>
           {[action ?? []].flat().map((item) => (
             <Pressable
               key={item.label}

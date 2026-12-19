@@ -63,7 +63,7 @@ function AppLayout() {
     setLoaded({
       userId,
       profile: found.data ? ({ bio: null, ...found.data } as Profile) : null,
-      settings: { email: null, auto_translate: null, understood: [], ...(hidden.data as Partial<Settings> | null) },
+      settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', ...(hidden.data as Partial<Settings> | null) },
     });
   }, [userId]);
 
@@ -75,7 +75,7 @@ function AppLayout() {
   const ready = session !== undefined && (!userId || (loaded?.userId === userId && others?.userId === userId));
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
 
-  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [] };
+  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone' };
 
   const saveSettings = useCallback(
     async (changes: Partial<Settings> & { terms_accepted_at?: string }) => {
@@ -131,6 +131,9 @@ function AppLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="new" />
             <Stack.Screen name="chat/[id]" />
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="edit-profile" />
+            <Stack.Screen name="person/[id]" />
             <Stack.Screen name="community/new" />
             <Stack.Screen name="community/[id]" />
             <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
