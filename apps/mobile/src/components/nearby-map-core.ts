@@ -1,5 +1,5 @@
 import type { Area, Position } from '@/lib/hyperlocal';
-import { cellToLatLng, latLngToCell } from 'h3-js';
+import { cellToBoundary, cellToLatLng, latLngToCell } from 'h3-js';
 
 import { areaOutline, leavesText } from '@/lib/hyperlocal';
 
@@ -16,6 +16,8 @@ export type MapArea = {
   /** The area you are standing in. */
   here: boolean;
   outline: [number, number][][][];
+  /** The border of each 3 km hexagon, so every hexagon can be seen even inside a merged area. */
+  hexes: [number, number][][];
 };
 
 export type MapData = { position: Position; areas: MapArea[] };
@@ -27,6 +29,14 @@ function centresOf(area: Pick<Area, 'cells' | 'lat' | 'lng'>): [number, number][
     return list.length ? list : [[area.lat, area.lng]];
   } catch {
     return [[area.lat, area.lng]];
+  }
+}
+
+function hexesOf(area: Pick<Area, 'cells'>): [number, number][][] {
+  try {
+    return area.cells.map((cell) => cellToBoundary(cell) as [number, number][]);
+  } catch {
+    return [];
   }
 }
 
@@ -44,6 +54,7 @@ export function toMapData(position: Position, areas: Area[]): MapData {
       leaves: a.joined ? leavesText(a.leaves_at) : '',
       here: a.cells.includes(own),
       outline: areaOutline(a),
+      hexes: hexesOf(a),
     })),
   };
 }
@@ -86,8 +97,11 @@ data.areas.forEach(function (area) {
   var colour = area.joined ? '#2FBF71' : '#FF9933';
   // The area you stand in gets a thick, brighter outline so it is clear which one is yours.
   var style = area.here
-    ? { color: '#FFFFFF', weight: 4, fillColor: colour, fillOpacity: 0.3, dashArray: null }
-    : { color: colour, weight: 2, fillColor: colour, fillOpacity: 0.14 };
+    ? { color: '#FFFFFF', weight: 5, fillColor: colour, fillOpacity: 0.28 }
+    : { color: colour, weight: 4, fillColor: colour, fillOpacity: 0.16 };
+  // Each hexagon has its own clear border, even inside a merged area.
+  var hexStyle = { color: colour, weight: 2, opacity: 0.9, fill: false, interactive: false };
+  area.hexes.forEach(function (hex) { L.polygon(hex, hexStyle).addTo(map); });
   var popup = function () {
     var box = document.createElement('div');
     box.className = 'mala-pop';
@@ -158,7 +172,9 @@ new Locate({ position: 'topright' }).addTo(map);
 // changes, and is centred on you again the first time the box has a real size.
 var centre = [data.position.lat, data.position.lng];
 var placed = false;
+var gone = false;
 var place = function () {
+  if (gone) return;
   map.invalidateSize();
   if (!placed && element.clientHeight > 0 && element.clientWidth > 0) {
     map.setView(centre, 12, { animate: false });
@@ -169,7 +185,15 @@ map.setView(centre, 12, { animate: false });
 place();
 window.setTimeout(place, 50);
 window.setTimeout(place, 400);
-if (typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(element);
+var watcher = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(place) : null;
+if (watcher) watcher.observe(element);
+// When the map is taken away, stop watching, so nothing runs on a map that no longer exists.
+var removeMap = map.remove.bind(map);
+map.remove = function () {
+  gone = true;
+  if (watcher) watcher.disconnect();
+  return removeMap();
+};
 return map;
 `;
 
