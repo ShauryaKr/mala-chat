@@ -12,6 +12,7 @@ import { Brand } from '@/constants/brand';
 import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { useSessionWatch } from '@/lib/session-watch';
+import { HyperlocalProvider } from '@/lib/hyperlocal';
 import { UnreadProvider } from '@/lib/unread';
 import { supabase } from '@/lib/supabase';
 
@@ -113,6 +114,7 @@ function AppLayout() {
   return (
     <SessionContext.Provider value={{ session, profile, settings, saveSettings, reloadProfile }}>
       <UnreadProvider enabled={!!profile}>
+      <HyperlocalProvider enabled={!!profile}>
       <ThemeProvider value={DarkTheme}>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.black } }}>
@@ -128,11 +130,13 @@ function AppLayout() {
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="community/new" />
             <Stack.Screen name="community/[id]" />
+            <Stack.Screen name="hyperlocal" />
             <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
           </Stack.Protected>
         </Stack>
         {profile ? <IncomingCalls /> : null}
       </ThemeProvider>
+      </HyperlocalProvider>
       </UnreadProvider>
     </SessionContext.Provider>
   );
