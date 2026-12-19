@@ -11,7 +11,7 @@ import { Brand } from '@/constants/brand';
 import { getConsent, HYPERLOCAL_DAYS, setConsent, useHyperlocal, type Consent } from '@/lib/hyperlocal';
 
 /** Communities tab, top section: a map of the community areas around you, with a refresh that spins while it looks. */
-export function NearbyCommunities({ joinedCount }: { joinedCount: number }) {
+export function NearbyCommunities() {
   const { here, position, areas, state, message, check, join, dismiss } = useHyperlocal();
   const [popup, setPopup] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -81,10 +81,6 @@ export function NearbyCommunities({ joinedCount }: { joinedCount: number }) {
       {data ? (
         <>
           <NearbyMap data={data} onAct={act} />
-          <View style={styles.tiles}>
-            <Tile value={String(areas.length)} label="Nearby communities" />
-            <Tile value={`${joinedCount}/3`} label="Your communities" />
-          </View>
           {here?.suggest ? (
             <View style={styles.suggestBox}>
               <Text style={styles.suggest}>You have been around {here.name} for a while. Join your neighbours?</Text>
@@ -141,15 +137,6 @@ export function NearbyCommunities({ joinedCount }: { joinedCount: number }) {
   );
 }
 
-function Tile({ value, label }: { value: string; label: string }) {
-  return (
-    <View style={styles.tile}>
-      <Text style={styles.tileValue}>{value}</Text>
-      <Text style={styles.tileLabel}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 12, gap: 10, marginBottom: 12 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -157,10 +144,6 @@ const styles = StyleSheet.create({
   refresh: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: Brand.raised, marginVertical: -4 },
   refreshText: { color: Brand.white, fontSize: 14, fontWeight: '700' },
   refreshBusy: { color: Brand.saffron },
-  tiles: { flexDirection: 'row', gap: 8 },
-  tile: { flex: 1, backgroundColor: Brand.raised, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 8, alignItems: 'center', gap: 2 },
-  tileValue: { color: Brand.saffron, fontSize: 22, fontWeight: '800' },
-  tileLabel: { color: Brand.silver, fontSize: 11, textAlign: 'center' },
   muted: { color: Brand.silver, fontSize: 14 },
   suggestBox: { gap: 4 },
   suggest: { color: Brand.saffron, fontSize: 14, fontWeight: '600' },
