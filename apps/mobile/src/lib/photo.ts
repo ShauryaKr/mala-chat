@@ -17,10 +17,10 @@ export async function pickPhoto(): Promise<Photo | null> {
 }
 
 /** Uploads to <user id>/<time> and returns the stored path. */
-export async function uploadPhoto(userId: string, photo: Photo) {
+export async function uploadPhoto(userId: string, photo: Photo, bucket: 'avatars' | 'community-avatars' = 'avatars') {
   const file = await (await fetch(photo.uri)).arrayBuffer();
   const path = `${userId}/${Date.now()}`;
-  const { error } = await supabase.storage.from('avatars').upload(path, file, { contentType: photo.type });
-  if (error) throw new Error('Could not upload the photo. Use a JPG, PNG or WebP under 5 MB.');
+  const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: photo.type });
+  if (error) throw new Error('Could not upload the photo. Use a JPG, PNG or WebP under ' + (bucket === 'avatars' ? '5' : '2') + ' MB.');
   return path;
 }

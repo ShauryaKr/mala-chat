@@ -33,7 +33,7 @@ const glass = loadGlass();
 type Meta = { label: string; icon: keyof typeof Ionicons.glyphMap };
 const TABS: Record<string, Meta> = {
   index: { label: 'Chats', icon: 'chatbubbles' },
-  calls: { label: 'Calls', icon: 'call' },
+  communities: { label: 'Communities', icon: 'people' },
   profile: { label: 'Profile', icon: 'person-circle' },
 };
 
@@ -57,7 +57,8 @@ export function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
     }).start();
   }, [active, cell, slide]);
 
-  const badges: Record<string, number> = { index: unread.messages, calls: unread.missedCalls };
+  // Missed calls count on Chats too, since Calls now sits inside it.
+  const badges: Record<string, number> = { index: unread.messages + unread.missedCalls };
 
   const pill: ViewStyle[] = [styles.pill, glass ? styles.pillGlass : styles.pillFlat];
   const body = (

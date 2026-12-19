@@ -5,7 +5,6 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
 import { clock, type Call } from '@/lib/calls';
@@ -21,7 +20,7 @@ function describe(call: Call) {
   return call.outgoing ? { label: 'Dialled', color: Brand.silver } : { label: 'Received', color: Brand.green };
 }
 
-export default function Calls() {
+export function CallsList() {
   const [calls, setCalls] = useState<Call[]>();
   const [error, setError] = useState('');
   const startCall = useStartCall(setError);
@@ -57,7 +56,7 @@ export default function Calls() {
   );
 
   return (
-    <Page title="Calls">
+    <>
       <ErrorText message={error} />
       {free ? (
         <View style={styles.free}>
@@ -113,7 +112,7 @@ export default function Calls() {
         }}
       />
       {startCall.modal}
-    </Page>
+    </>
   );
 }
 

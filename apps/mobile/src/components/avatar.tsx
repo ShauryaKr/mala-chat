@@ -6,8 +6,10 @@ import { Brand } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
 
 /** Shows the photo, or the first letter of the name. `uri` previews a photo not yet uploaded. */
-export function Avatar({ path, uri, name, size = 44 }: {
+export function Avatar({ path, uri, name, size = 44, bucket = 'avatars' }: {
   path?: string | null;
+  /** Storage bucket: people use 'avatars', communities use 'community-avatars'. */
+  bucket?: 'avatars' | 'community-avatars';
   uri?: string;
   name: string;
   size?: number;
@@ -16,10 +18,10 @@ export function Avatar({ path, uri, name, size = 44 }: {
 
   useEffect(() => {
     if (!path) return;
-    supabase.storage.from('avatars').createSignedUrl(path, 3600).then(({ data }) => {
+    supabase.storage.from(bucket).createSignedUrl(path, 3600).then(({ data }) => {
       if (data) setSigned({ path, url: data.signedUrl });
     });
-  }, [path]);
+  }, [path, bucket]);
 
   const source = uri ?? (path && signed?.path === path ? signed.url : undefined);
   const round = { width: size, height: size, borderRadius: size / 2 };

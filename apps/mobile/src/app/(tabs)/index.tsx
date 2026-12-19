@@ -8,7 +8,8 @@ import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
-import { badgeText } from '@/lib/unread';
+import { CallsList } from '@/components/calls-list';
+import { badgeText, useUnread } from '@/lib/unread';
 
 type Chat = {
   conversation_id: string;
@@ -18,7 +19,7 @@ type Chat = {
   unread: number;
 };
 
-export default function Chats() {
+function ChatsList() {
   const [chats, setChats] = useState<Chat[]>();
   const [error, setError] = useState('');
 
@@ -42,9 +43,7 @@ export default function Chats() {
   );
 
   return (
-    <Page
-      title="Chats"
-      action={{ label: 'New chat', onPress: () => router.push('/new') }}>
+    <>
       <ErrorText message={error} />
       <FlatList
         data={chats ?? []}
@@ -75,11 +74,49 @@ export default function Chats() {
           </Pressable>
         )}
       />
+    </>
+  );
+}
+
+/** Chats and Calls share the first tab, with a switch at the top. */
+export default function Chats() {
+  const [mode, setMode] = useState<'chats' | 'calls'>('chats');
+  const unread = useUnread();
+  return (
+    <Page title="Chats" action={mode === 'chats' ? { label: 'New chat', onPress: () => router.push('/new') } : undefined}>
+      <View style={styles.switch} accessibilityRole="tablist">
+        {(['chats', 'calls'] as const).map((value) => {
+          const count = value === 'chats' ? unread.messages : unread.missedCalls;
+          const on = mode === value;
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={count > 0 ? `${value === 'chats' ? 'Chats' : 'Calls'}, ${count} unread` : undefined}
+              style={[styles.option, on && styles.optionOn]}
+              onPress={() => setMode(value)}>
+              <Text style={[styles.optionText, on && styles.optionTextOn]}>{value === 'chats' ? 'Chats' : 'Calls'}</Text>
+              {count > 0 ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{badgeText(count)}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      {mode === 'chats' ? <ChatsList /> : <CallsList />}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  switch: { flexDirection: 'row', backgroundColor: Brand.surface, borderRadius: 12, padding: 3, marginTop: 4, marginBottom: 8 },
+  option: { flex: 1, minHeight: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  optionOn: { backgroundColor: Brand.raised },
+  optionText: { color: Brand.silver, fontSize: 15, fontWeight: '600' },
+  optionTextOn: { color: Brand.saffron },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Brand.surface, gap: 12 },
   words: { flex: 1, gap: 4 },
   name: { color: Brand.white, fontSize: 17, fontWeight: '600' },

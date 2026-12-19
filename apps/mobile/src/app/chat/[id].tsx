@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -45,6 +45,14 @@ const Player = canRecord
 type Row = Message & { message_translations?: { language: string; body: string }[] };
 
 const EDIT_WINDOW_MS = 60 * 60 * 1000;
+type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: string };
+const REPORT_REASONS: [string, string][] = [
+  ['spam', 'Spam'],
+  ['abuse', 'Abuse or harassment'],
+  ['sexual', 'Sexual content'],
+  ['violence', 'Violence or threats'],
+  ['other', 'Something else'],
+];
 // A message counts as "on screen" once it has been mostly visible for a moment. Fast scrolling past doesn't count.
 const VIEWABILITY = { itemVisiblePercentThreshold: 40, minimumViewTime: 250 };
 const EMPTY_CONTENT = { original_text: null, audio_path: null, media_path: null, media_name: null, media_size: null, duration_seconds: null };
@@ -67,7 +75,9 @@ function merge(current: Message[], incoming: Message[]) {
 }
 
 export default function Chat() {
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name, community } = useLocalSearchParams<{ id: string; name?: string; community?: string }>();
+  // A community is a group chat. Everything else works as in a one-to-one chat.
+  const isCommunity = community === '1';
   const { profile, settings, saveSettings } = useSession();
   const insets = useSafeAreaInsets();
   const { usage, refresh, reset } = useUsage();
@@ -90,6 +100,10 @@ export default function Chat() {
   const [editing, setEditing] = useState<Message | null>(null);
   const [error, setError] = useState('');
   const [peer, setPeer] = useState<{ language: string }>();
+  const [members, setMembers] = useState<Member[]>([]);
+  const [reporting, setReporting] = useState<Message | null>(null);
+  const [notice, setNotice] = useState('');
+  const triedMembers = useRef('');
   const startCall = useStartCall(setError);
   const me = profile!.id;
   const language = profile!.language;
@@ -158,12 +172,39 @@ export default function Chat() {
   const unread = useUnread();
   const { refresh: refreshBadges } = unread;
   useEffect(() => {
-    supabase.rpc('mark_chat_seen', { p_conversation: id }).then(() => refreshBadges());
-  }, [id, messages.length, refreshBadges]);
+    if (!isCommunity) supabase.rpc('mark_chat_seen', { p_conversation: id }).then(() => refreshBadges());
+  }, [id, isCommunity, messages.length, refreshBadges]);
 
   useEffect(() => {
-    supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));
+    if (!isCommunity) supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));
+  }, [id, isCommunity]);
+
+  const loadMembers = useCallback(async () => {
+    const { data } = await supabase.rpc('community_members_list', { p_conversation: id });
+    if (data) setMembers(data as Member[]);
   }, [id]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (isCommunity) loadMembers();
+  }, [isCommunity, loadMembers]);
+  // Someone joined since the list was loaded: ask again, once for each new set of unknown senders.
+  useEffect(() => {
+    if (!isCommunity || members.length === 0) return;
+    const known = new Set(members.map((m) => m.user_id));
+    const unknown = [...new Set(messages.map((m) => m.sender_id))].filter((u) => !known.has(u)).sort().join(',');
+    if (unknown && unknown !== triedMembers.current) {
+      triedMembers.current = unknown;
+      loadMembers();
+    }
+  }, [isCommunity, members, messages, loadMembers]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const memberName = (userId: string) =>
+    members.find((m) => m.user_id === userId)?.display_name ?? (members.length ? 'Former member' : '');
+  const isOwner = members.find((m) => m.user_id === me)?.role === 'owner';
 
   // Received text, captions and voice notes can be translated. Only emoji and numbers, photos, videos and files can't.
   const translatable = (m: Message) =>
@@ -320,6 +361,14 @@ export default function Chat() {
     if (message.media_path) supabase.storage.from('chat-media').remove([message.media_path]);
   }
 
+  async function report(message: Message, reason: string) {
+    setReporting(null);
+    setError('');
+    const { error: problem } = await supabase.rpc('report_message', { p_message: message.id, p_reason: reason });
+    if (problem) return setError(problem.message);
+    setNotice('Thanks. We’ll review it.');
+  }
+
   /** Translate from the hold menu. */
   function translateFromMenu(message: Message) {
     if (out) return setMenu({ item: message, note: 'You have used all of today’s translations.' });
@@ -339,12 +388,22 @@ export default function Chat() {
 
   return (
     <Page
-      title={name ?? 'Chat'}
-      subtitle={peer ? `Speaks ${languageName(peer.language)}` : undefined}
+      title={name ?? (isCommunity ? 'Community' : 'Chat')}
+      subtitle={
+        isCommunity
+          ? members.length ? `${members.length} ${members.length === 1 ? 'member' : 'members'}` : undefined
+          : peer ? `Speaks ${languageName(peer.language)}` : undefined
+      }
       back
       action={[
         { label: auto ? 'Auto: On' : 'Auto: Off', onPress: () => choose(!auto) },
-        { label: 'Voice call', icon: 'call-outline', onPress: () => startCall.start(id) },
+        isCommunity
+          ? {
+              label: 'Community info',
+              icon: 'information-circle-outline' as const,
+              onPress: () => router.push({ pathname: '/community/[id]', params: { id, name: name ?? '' } }),
+            }
+          : { label: 'Voice call', icon: 'call-outline' as const, onPress: () => startCall.start(id) },
       ]}>
       <UsageBar usage={usage} onReset={reset} />
       <Modal visible={askConsent} transparent animationType="fade" onRequestClose={() => choose(false)}>
@@ -369,6 +428,20 @@ export default function Chat() {
           </View>
         </Pressable>
       </Modal>
+      <Modal visible={!!reporting} transparent animationType="fade" onRequestClose={() => setReporting(null)}>
+        <Pressable style={styles.shade} onPress={() => setReporting(null)}>
+          {reporting ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Report message</Text>
+              <Text style={styles.text}>Why are you reporting it?</Text>
+              {REPORT_REASONS.map(([value, label]) => (
+                <Button key={value} label={label} onPress={() => report(reporting, value)} />
+              ))}
+              <LinkButton label="Cancel" onPress={() => setReporting(null)} />
+            </View>
+          ) : null}
+        </Pressable>
+      </Modal>
       <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
         <Pressable style={styles.shade} onPress={() => setMenu(null)}>
           {menu ? (
@@ -376,7 +449,9 @@ export default function Chat() {
               {menu.confirm ? (
                 <>
                   <Text style={styles.cardTitle}>Delete for everyone?</Text>
-                  <Text style={styles.text}>This erases the message for both of you. It can’t be undone.</Text>
+                  <Text style={styles.text}>
+                    {isCommunity ? 'This erases the message for everyone.' : 'This erases the message for both of you.'} It can’t be undone.
+                  </Text>
                   <Button label="Delete for everyone" onPress={() => remove(menu.item, true)} />
                 </>
               ) : (
@@ -393,8 +468,11 @@ export default function Chat() {
                     />
                   ) : null}
                   {canEdit(menu.item) ? <Button label="Edit" onPress={() => startEdit(menu.item)} /> : null}
+                  {menu.item.sender_id !== me && !menu.item.deleted_at ? (
+                    <Button label="Report" onPress={() => { setMenu(null); setReporting(menu.item); }} />
+                  ) : null}
                   <Button label="Delete for me" onPress={() => remove(menu.item, false)} />
-                  {menu.item.sender_id === me && !menu.item.deleted_at ? (
+                  {(menu.item.sender_id === me || (isCommunity && isOwner)) && !menu.item.deleted_at ? (
                     <Button label="Delete for everyone" onPress={() => setMenu({ item: menu.item, confirm: true })} />
                   ) : null}
                 </>
@@ -451,6 +529,9 @@ export default function Chat() {
                 delayLongPress={350}
                 {...menuProps(item)}
                 style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+                {isCommunity && !mine && memberName(item.sender_id) ? (
+                  <Text style={styles.sender}>{memberName(item.sender_id)}</Text>
+                ) : null}
                 {voice ? (
                   Player && item.audio_path ? (
                     <Player path={item.audio_path} seconds={item.duration_seconds} mine={mine} />
@@ -485,6 +566,7 @@ export default function Chat() {
             );
           }}
         />
+        {notice ? <Text style={styles.warning}>{notice}</Text> : null}
         {progress ? <Text style={styles.warning}>{progress}</Text> : <ErrorText message={error} />}
         {pending.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.trayScroll} contentContainerStyle={styles.tray}>
@@ -574,6 +656,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
   list: { gap: 8, paddingVertical: 8 },
   warning: { color: Brand.gray, fontSize: 12, textAlign: 'center' },
+  sender: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
   theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },
