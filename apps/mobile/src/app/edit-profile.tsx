@@ -5,17 +5,22 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field } from '@/components/form';
 import { LanguagePicker } from '@/components/language-picker';
+import { UsernameField } from '@/components/username-field';
 import { Page } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { pickPhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
+import { useUsernameCheck } from '@/lib/username';
 
 const BIO_MAX = 150;
 
 export default function EditProfile() {
   const { profile, settings, saveSettings, reloadProfile } = useSession();
   const [name, setName] = useState(profile!.display_name);
+  const [username, setUsername] = useState(profile!.username ?? '');
+  const check = useUsernameCheck(username, profile!.username);
+  const usernameChanged = check.value !== (profile!.username ?? '');
   const [bio, setBio] = useState(profile!.bio ?? '');
   const [language, setLanguage] = useState(profile!.language);
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -35,9 +40,9 @@ export default function EditProfile() {
       const avatar_path = photo ? await uploadPhoto(profile!.id, photo) : old;
       const { error: failed } = await supabase
         .from('profiles')
-        .update({ display_name: name.trim(), language, avatar_path, ...(bio.trim() !== (profile!.bio ?? '') && { bio: bio.trim() || null }) })
+        .update({ display_name: name.trim(), language, avatar_path, ...(bio.trim() !== (profile!.bio ?? '') && { bio: bio.trim() || null }), ...(usernameChanged && { username: check.value }) })
         .eq('id', profile!.id);
-      if (failed) return setError(failed.message);
+      if (failed) return setError(failed.code === '23505' ? 'That username isn’t available.' : failed.message);
       if (photo && old) await supabase.storage.from('avatars').remove([old]);
       await reloadProfile();
       router.back();
@@ -56,6 +61,8 @@ export default function EditProfile() {
           <Text style={styles.link}>Change photo</Text>
         </Pressable>
         <Field value={name} onChangeText={setName} placeholder="Your name" maxLength={50} accessibilityLabel="Your name" />
+        <UsernameField value={username} onChangeText={setUsername} check={check} />
+        {profile!.username ? <Text style={styles.count}>You can change your username once every 30 days.</Text> : null}
         <Field
           value={bio}
           onChangeText={setBio}
@@ -70,7 +77,7 @@ export default function EditProfile() {
         <LanguagePicker value={language} onChange={setLanguage} />
         <ErrorText message={error} />
         <View>
-          <Button label="Save" onPress={save} busy={busy} disabled={!name.trim()} />
+          <Button label="Save" onPress={save} busy={busy} disabled={!name.trim() || (usernameChanged && check.state !== 'available')} />
         </View>
       </ScrollView>
     </Page>

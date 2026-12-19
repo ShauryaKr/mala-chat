@@ -4,14 +4,18 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field, LinkButton, Screen } from '@/components/form';
 import { LanguagePicker } from '@/components/language-picker';
+import { UsernameField } from '@/components/username-field';
 import { Brand, type LanguageCode } from '@/constants/brand';
 import { pickPhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
+import { useUsernameCheck } from '@/lib/username';
 
 export default function Setup() {
   const { session, saveSettings, reloadProfile } = useSession();
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const check = useUsernameCheck(username);
   const [email, setEmail] = useState('');
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [language, setLanguage] = useState<LanguageCode>('en');
@@ -32,8 +36,10 @@ export default function Setup() {
       const avatar_path = photo ? await uploadPhoto(session.user.id, photo) : null;
       const { error: failed } = await supabase
         .from('profiles')
-        .insert({ id: session.user.id, display_name: name.trim(), language, avatar_path });
+        .insert({ id: session.user.id, display_name: name.trim(), username: check.value, language, avatar_path });
       // 23505 = profile already exists, so just load it
+      // 23505 is also a taken or reserved username: someone may have taken it a moment ago.
+      if (failed?.code === '23505' && failed.message.includes('username')) return setError('That username was just taken. Choose another.');
       if (failed && failed.code !== '23505') return setError(failed.message);
       await reloadProfile();
     } catch (caught) {
@@ -44,12 +50,13 @@ export default function Setup() {
   }
 
   return (
-    <Screen title="Create your account" subtitle="Name and language are required.">
+    <Screen title="Create your account" subtitle="Name, username and language are required.">
       <Pressable accessibilityRole="button" style={styles.photo} onPress={async () => setPhoto((await pickPhoto()) ?? photo)}>
         <Avatar uri={photo?.uri} name={name} size={88} />
         <Text style={styles.hint}>{photo ? 'Change photo' : 'Add photo (optional)'}</Text>
       </Pressable>
       <Field value={name} onChangeText={setName} placeholder="Your name" maxLength={50} autoComplete="name" accessibilityLabel="Your name" />
+      <UsernameField value={username} onChangeText={setUsername} check={check} />
       <Field value={email} onChangeText={setEmail} placeholder="Email (optional)" keyboardType="email-address" autoCapitalize="none" autoComplete="email" accessibilityLabel="Email" />
       <Text style={styles.hint}>Your language</Text>
       <LanguagePicker value={language} onChange={setLanguage} />
@@ -65,7 +72,7 @@ export default function Setup() {
         <Text style={styles.agree}>I’m 18 or older and accept the Terms and Privacy Policy.</Text>
       </Pressable>
       <ErrorText message={error} />
-      <Button label="Create account" onPress={save} busy={busy} disabled={!name.trim() || !agreed} />
+      <Button label="Create account" onPress={save} busy={busy} disabled={!name.trim() || !agreed || check.state !== 'available'} />
       <LinkButton label="Sign out" onPress={() => supabase.auth.signOut({ scope: 'local' })} />
     </Screen>
   );

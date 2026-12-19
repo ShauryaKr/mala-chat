@@ -200,7 +200,16 @@ export default function SettingsScreen() {
             text="Community members see your first letter instead"
             onPress={async () => setError((await saveSettings({ photo_visibility: 'chats' })) ?? '')}
           />
-          <Text style={styles.hint}>Your phone number is never shown to anyone.</Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Let people find me by my phone number</Text>
+            <Switch
+              accessibilityLabel="Let people find me by my phone number"
+              value={settings.find_by_number}
+              onValueChange={async (on) => setError((await saveSettings({ find_by_number: on })) ?? '')}
+              trackColor={{ true: Brand.saffron }} thumbColor={Brand.white} {...({ activeThumbColor: Brand.white } as object)}
+            />
+          </View>
+          <Text style={styles.hint}>If this is off, people can find you only by your username. Your phone number is never shown to anyone.</Text>
         </Section>
 
         <Section title="Location">

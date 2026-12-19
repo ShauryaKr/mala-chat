@@ -7,6 +7,7 @@ import { Page } from '@/components/page';
 import { Brand, Languages } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { PressableLabel } from '@/components/pressable-label';
+import { Stats } from '@/components/stats';
 
 /** Your profile as others see it. Everything about the app itself lives in Settings (gear, top right). */
 export default function ProfileScreen() {
@@ -17,14 +18,16 @@ export default function ProfileScreen() {
     <Page title="Profile" action={{ label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.top}>
-          <Avatar path={profile!.avatar_path} name={profile!.display_name} size={96} />
-          <View style={styles.words}>
-            <Text style={styles.name} numberOfLines={2}>{profile!.display_name}</Text>
-            <View style={styles.chips}>
-              {spoken.map((code) => (
-                <View key={code} style={styles.chip}><Text style={styles.chipText}>{name(code)}</Text></View>
-              ))}
-            </View>
+          <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} />
+          <Stats />
+        </View>
+        <View style={styles.who}>
+          <Text style={styles.name} numberOfLines={2}>{profile!.display_name}</Text>
+          {profile!.username ? <Text style={styles.username}>@{profile!.username}</Text> : null}
+          <View style={styles.chips}>
+            {spoken.map((code) => (
+              <View key={code} style={styles.chip}><Text style={styles.chipText}>{name(code)}</Text></View>
+            ))}
           </View>
         </View>
         {profile!.bio ? <Text style={styles.bio}>{profile!.bio}</Text> : null}
@@ -41,8 +44,9 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   content: { gap: 16, paddingTop: 16, paddingBottom: TAB_BAR_SPACE },
   top: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  words: { flex: 1, gap: 8 },
-  name: { color: Brand.white, fontSize: 22, fontWeight: '700' },
+  who: { gap: 6 },
+  name: { color: Brand.white, fontSize: 20, fontWeight: '700' },
+  username: { color: Brand.silver, fontSize: 15 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { backgroundColor: Brand.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { color: Brand.silver, fontSize: 13 },

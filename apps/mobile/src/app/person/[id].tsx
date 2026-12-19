@@ -5,13 +5,14 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText } from '@/components/form';
 import { Page } from '@/components/page';
+import { Stats } from '@/components/stats';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
 
-type Person = { id: string; display_name: string; language: string; bio: string | null; avatar_path: string | null; conversation_id: string | null };
+type Person = { id: string; display_name: string; username: string | null; language: string; bio: string | null; avatar_path: string | null; conversation_id: string | null };
 
 /** Another person's profile: photo (if they allow it), name, language and bio. */
 export default function PersonScreen() {
@@ -64,11 +65,13 @@ export default function PersonScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.top}>
-            <Avatar path={person.avatar_path} name={person.display_name} size={96} />
-            <View style={styles.words}>
-              <Text style={styles.name} numberOfLines={2}>{person.display_name}</Text>
-              <View style={styles.chip}><Text style={styles.chipText}>Speaks {languageName(person.language)}</Text></View>
-            </View>
+            <Avatar path={person.avatar_path} name={person.display_name} size={88} />
+            <Stats />
+          </View>
+          <View style={styles.words}>
+            <Text style={styles.name} numberOfLines={2}>{person.display_name}</Text>
+            {person.username ? <Text style={styles.username}>@{person.username}</Text> : null}
+            <View style={styles.chip}><Text style={styles.chipText}>Speaks {languageName(person.language)}</Text></View>
           </View>
           {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
           <ErrorText message={error} />
@@ -92,8 +95,9 @@ const styles = StyleSheet.create({
   wait: { marginTop: 48 },
   content: { gap: 16, paddingTop: 16, paddingBottom: 48 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  words: { flex: 1, gap: 8 },
-  name: { color: Brand.white, fontSize: 22, fontWeight: '700' },
+  words: { gap: 6 },
+  username: { color: Brand.silver, fontSize: 15 },
+  name: { color: Brand.white, fontSize: 20, fontWeight: '700' },
   chip: { alignSelf: 'flex-start', backgroundColor: Brand.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { color: Brand.silver, fontSize: 13 },
   bio: { color: Brand.white, fontSize: 16, lineHeight: 22 },
