@@ -167,7 +167,22 @@ var Locate = L.Control.extend({
 });
 new Locate({ position: 'topright' }).addTo(map);
 // Start on you, wide enough to see your whole area and its neighbours. Zoom out to see the rest.
-map.setView([data.position.lat, data.position.lng], 12);
+// The box may not have its final size yet when the map is made, so the map is told whenever the size
+// changes, and is centred on you again the first time the box has a real size.
+var centre = [data.position.lat, data.position.lng];
+var placed = false;
+var place = function () {
+  map.invalidateSize();
+  if (!placed && element.clientHeight > 0 && element.clientWidth > 0) {
+    map.setView(centre, 12, { animate: false });
+    placed = true;
+  }
+};
+map.setView(centre, 12, { animate: false });
+place();
+window.setTimeout(place, 50);
+window.setTimeout(place, 400);
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(element);
 return map;
 `;
 
