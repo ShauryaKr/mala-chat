@@ -61,6 +61,7 @@ export const DRAW_SOURCE = `
 var map = L.map(element, { zoomControl: true, attributionControl: true });
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
+  referrerPolicy: 'origin',
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
 var bounds = L.latLngBounds([[data.position.lat, data.position.lng]]);
