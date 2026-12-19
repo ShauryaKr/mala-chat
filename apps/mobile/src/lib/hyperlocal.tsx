@@ -64,6 +64,22 @@ async function readPosition(L: Location, fresh: boolean): Promise<Fix> {
   return { lat: now.coords.latitude, lng: now.coords.longitude, at: Date.now() };
 }
 
+/** What went wrong, in plain words. Browsers reject with a plain object that has a numeric code. */
+function explain(problem: unknown): { denied: boolean; text: string } {
+  const code = (problem as { code?: unknown } | null)?.code;
+  if (code === 1) return { denied: true, text: '' };
+  if (code === 2)
+    return {
+      denied: false,
+      text:
+        Platform.OS === 'web'
+          ? 'Your computer could not work out where it is. On a Mac, open System Settings, Privacy & Security, Location Services, and turn on your browser. Also check that Wi-Fi is on, then try again.'
+          : 'Your phone could not work out where it is. Turn on Location in its settings, go near a window, and try again.',
+    };
+  if (code === 3) return { denied: false, text: 'Finding your location took too long. Try again.' };
+  return { denied: false, text: problem instanceof Error ? problem.message : 'Could not find your location. Try again.' };
+}
+
 const HyperlocalContext = createContext<Hyperlocal>({
   here: undefined,
   state: 'idle',
@@ -100,6 +116,8 @@ export function HyperlocalProvider({ enabled, children }: { enabled: boolean; ch
       let permission = await L.getForegroundPermissionsAsync();
       if (!permission.granted && ask) permission = await L.requestForegroundPermissionsAsync();
       if (!permission.granted) {
+        // On the web, "granted" without a position means the device itself could not find one.
+        if (ask && permission.status === 'granted') throw explain({ code: 2 });
         if (ask) setState('denied');
         return;
       }
@@ -113,8 +131,14 @@ export function HyperlocalProvider({ enabled, children }: { enabled: boolean; ch
       setHere(((data as Here[] | null) ?? [])[0] ?? null);
       setState('idle');
     } catch (problem) {
-      setMessage(problem instanceof Error ? problem.message : 'Something went wrong.');
-      setState('error');
+      if (problem && typeof problem === 'object' && 'text' in problem && 'denied' in problem) {
+        setMessage((problem as { text: string }).text);
+        setState('error');
+      } else {
+        const why = explain(problem);
+        setMessage(why.text);
+        setState(why.denied ? 'denied' : 'error');
+      }
     } finally {
       running.current = false;
     }
@@ -125,7 +149,11 @@ export function HyperlocalProvider({ enabled, children }: { enabled: boolean; ch
     if (!L) throw new Error('Update the app to use Hyperlocal.');
     let position = fix.current;
     if (!position || Date.now() - position.at > FIX_FRESH_MS) {
-      position = await readPosition(L, true);
+      try {
+        position = await readPosition(L, true);
+      } catch (problem) {
+        throw new Error(explain(problem).text || 'Location is off for Mala.chat. Allow it and try again.');
+      }
       fix.current = position;
     }
     const { data, error } = await supabase.rpc('hyperlocal_join', { p_lat: position.lat, p_lng: position.lng });
