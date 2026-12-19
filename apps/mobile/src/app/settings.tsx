@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
+import { BlockedPeople } from '@/components/blocked-people';
 import { Page } from '@/components/page';
 import { Section } from '@/components/section';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
@@ -201,15 +202,16 @@ export default function SettingsScreen() {
             onPress={async () => setError((await saveSettings({ photo_visibility: 'chats' })) ?? '')}
           />
           <View style={styles.row}>
-            <Text style={styles.label}>Let people find me by my phone number</Text>
+            <Text style={styles.label}>Only people who have my number can find me</Text>
             <Switch
-              accessibilityLabel="Let people find me by my phone number"
-              value={settings.find_by_number}
-              onValueChange={async (on) => setError((await saveSettings({ find_by_number: on })) ?? '')}
+              accessibilityLabel="Only people who have my number can find me"
+              value={settings.number_only}
+              onValueChange={async (on) => setError((await saveSettings({ number_only: on })) ?? '')}
               trackColor={{ true: Brand.saffron }} thumbColor={Brand.white} {...({ activeThumbColor: Brand.white } as object)}
             />
           </View>
-          <Text style={styles.hint}>If this is off, people can find you only by your username. Your phone number is never shown to anyone.</Text>
+          <Text style={styles.hint}>If this is on, you never appear when people search usernames. Only someone who types your phone number can find you. Your number is never shown to anyone.</Text>
+          <BlockedPeople />
         </Section>
 
         <Section title="Location">

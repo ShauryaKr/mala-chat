@@ -1,10 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { Button, ErrorText } from '@/components/form';
+import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
+import { PressableLabel } from '@/components/pressable-label';
 import { Stats } from '@/components/stats';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
@@ -14,13 +15,22 @@ import { supabase } from '@/lib/supabase';
 
 type Person = { id: string; display_name: string; username: string | null; language: string; bio: string | null; avatar_path: string | null; conversation_id: string | null };
 
-/** Another person's profile: photo (if they allow it), name, language and bio. */
+type Relation = {
+  followers: number; following: number; i_follow: boolean; follows_me: boolean;
+  chat_status: 'active' | 'request' | 'declined' | null; requested_by_me: boolean; direct_ok: boolean;
+};
+
+/** Another person's profile: photo (if they allow it), name, language and bio, with Follow and Message. */
 export default function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile } = useSession();
   const [person, setPerson] = useState<Person | null>();
   const [error, setError] = useState('');
   const call = useStartCall(setError);
+  const [relation, setRelation] = useState<Relation>();
+  const [following, setFollowing] = useState(false);
+  const [unfollowAsk, setUnfollowAsk] = useState(false);
+  const [blockAsk, setBlockAsk] = useState(false);
 
   useEffect(() => {
     supabase.rpc('person_profile', { p_user: id }).then(({ data, error: failed }) => {
@@ -28,6 +38,33 @@ export default function PersonScreen() {
       setPerson((data as Person[] | null)?.[0] ?? null);
     });
   }, [id]);
+
+  const loadRelation = useCallback(() => {
+    supabase.rpc('person_relation', { p_user: id }).then(({ data }) => {
+      const row = (data as Relation[] | null)?.[0];
+      if (row) setRelation(row);
+    });
+  }, [id]);
+  useFocusEffect(loadRelation);
+
+  async function toggleFollow() {
+    if (!relation) return;
+    if (relation.i_follow && !unfollowAsk) return setUnfollowAsk(true);
+    setFollowing(true);
+    setError('');
+    const result = await supabase.rpc(relation.i_follow ? 'unfollow_user' : 'follow_user', { p_user: id });
+    setFollowing(false);
+    setUnfollowAsk(false);
+    if (result.error) return setError('Couldn’t do that. Check your internet and try again.');
+    loadRelation();
+  }
+
+  async function block() {
+    if (!blockAsk) return setBlockAsk(true);
+    const result = await supabase.rpc('block_user', { p_user: id });
+    if (result.error) return setError('Couldn’t block. Try again.');
+    router.back();
+  }
 
   // A chat exists once either person has started one. Messaging or calling creates it if needed.
   async function conversation() {
@@ -39,6 +76,11 @@ export default function PersonScreen() {
   async function message() {
     setError('');
     try {
+      // If this person sent me a request, messaging them back accepts it.
+      if (relation && relation.chat_status && relation.chat_status !== 'active' && !relation.requested_by_me && person?.conversation_id) {
+        const accepted = await supabase.rpc('respond_request', { p_conversation: person.conversation_id, p_action: 'accept' });
+        if (accepted.error) throw new Error(accepted.error.message);
+      }
       router.push({ pathname: '/chat/[id]', params: { id: await conversation(), name: person!.display_name } });
     } catch (caught) {
       setError((caught as Error).message);
@@ -66,7 +108,7 @@ export default function PersonScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.top}>
             <Avatar path={person.avatar_path} name={person.display_name} size={88} />
-            <Stats />
+            <Stats followers={relation?.followers ?? 0} following={relation?.following ?? 0} />
           </View>
           <View style={styles.words}>
             <Text style={styles.name} numberOfLines={2}>{person.display_name}</Text>
@@ -77,13 +119,31 @@ export default function PersonScreen() {
           <ErrorText message={error} />
           {person.id !== profile!.id ? (
             <View style={styles.buttons}>
-              <View style={styles.flex}><Button label="Message" onPress={message} /></View>
-              <View style={styles.flex}><Button label="Voice call" onPress={voice} /></View>
+              <View style={styles.flex}>
+                {relation?.i_follow ? (
+                  <PressableLabel label={unfollowAsk ? 'Tap again to unfollow' : 'Following'} onPress={toggleFollow} />
+                ) : (
+                  <Button label={relation?.follows_me ? 'Follow back' : 'Follow'} onPress={toggleFollow} busy={following} disabled={!relation} />
+                )}
+              </View>
+              <View style={styles.flex}><PressableLabel label="Message" onPress={message} /></View>
             </View>
+          ) : null}
+          {person.id !== profile!.id && (relation?.chat_status === 'active' || relation?.direct_ok) ? (
+            <PressableLabel label="Voice call" onPress={voice} />
+          ) : null}
+          {person.id !== profile!.id && relation && relation.chat_status && relation.chat_status !== 'active' && relation.requested_by_me ? (
+            <Text style={styles.note}>Your message request was sent. They’ll see your messages when they accept. You can call after that.</Text>
+          ) : null}
+          {person.id !== profile!.id && relation && !relation.direct_ok && relation.chat_status !== 'active' && !relation.chat_status ? (
+            <Text style={styles.note}>If you don’t follow each other, your first message goes to their message requests.</Text>
           ) : null}
           <View style={styles.soon}>
             <Text style={styles.soonText}>Posts and reels will appear here.</Text>
           </View>
+          {person.id !== profile!.id ? (
+            <LinkButton label={blockAsk ? 'Tap again to block. They won’t be told.' : 'Block this person'} onPress={block} />
+          ) : null}
         </ScrollView>
       )}
       {call.modal}
@@ -102,6 +162,7 @@ const styles = StyleSheet.create({
   chipText: { color: Brand.silver, fontSize: 13 },
   bio: { color: Brand.white, fontSize: 16, lineHeight: 22 },
   buttons: { flexDirection: 'row', gap: 12 },
+  note: { color: Brand.gray, fontSize: 14 },
   flex: { flex: 1 },
   soon: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, alignItems: 'center' },
   soonText: { color: Brand.gray, fontSize: 14 },

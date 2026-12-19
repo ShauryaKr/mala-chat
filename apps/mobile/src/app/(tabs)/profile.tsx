@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
@@ -8,10 +9,20 @@ import { Brand, Languages } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { PressableLabel } from '@/components/pressable-label';
 import { Stats } from '@/components/stats';
+import { supabase } from '@/lib/supabase';
 
 /** Your profile as others see it. Everything about the app itself lives in Settings (gear, top right). */
 export default function ProfileScreen() {
   const { profile, settings } = useSession();
+  const [counts, setCounts] = useState({ followers: 0, following: 0 });
+  useFocusEffect(
+    useCallback(() => {
+      supabase.rpc('my_counts').then(({ data }) => {
+        const row = (data as { followers: number; following: number }[] | null)?.[0];
+        if (row) setCounts({ followers: row.followers, following: row.following });
+      });
+    }, []),
+  );
   const name = (code: string) => Languages.find((language) => language.code === code)?.label ?? code;
   const spoken = [profile!.language, ...settings.understood.filter((code) => code !== profile!.language)];
   return (
@@ -19,7 +30,7 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.top}>
           <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} />
-          <Stats />
+          <Stats followers={counts.followers} following={counts.following} />
         </View>
         <View style={styles.who}>
           <Text style={styles.name} numberOfLines={2}>{profile!.display_name}</Text>

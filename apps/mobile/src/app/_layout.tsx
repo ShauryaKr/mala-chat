@@ -63,7 +63,7 @@ function AppLayout() {
     setLoaded({
       userId,
       profile: found.data ? ({ bio: null, username: null, ...found.data } as Profile) : null,
-      settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', find_by_number: true, ...(hidden.data as Partial<Settings> | null) },
+      settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, ...(hidden.data as Partial<Settings> | null) },
     });
   }, [userId]);
 
@@ -75,7 +75,7 @@ function AppLayout() {
   const ready = session !== undefined && (!userId || (loaded?.userId === userId && others?.userId === userId));
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
 
-  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', find_by_number: true };
+  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false };
 
   const saveSettings = useCallback(
     async (changes: Partial<Settings> & { terms_accepted_at?: string }) => {
@@ -86,7 +86,7 @@ function AppLayout() {
         .select('*')
         .single();
       if (failed) return failed.message;
-      setLoaded((current) => current && { ...current, settings: { photo_visibility: 'everyone', find_by_number: true, understood: [], ...(data as Partial<Settings>) } as Settings });
+      setLoaded((current) => current && { ...current, settings: { photo_visibility: 'everyone', number_only: false, understood: [], ...(data as Partial<Settings>) } as Settings });
       return null;
     },
     [userId],
@@ -130,6 +130,7 @@ function AppLayout() {
           <Stack.Protected guard={!!session && !!profile}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="new" />
+            <Stack.Screen name="requests" />
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="settings" />
             <Stack.Screen name="edit-profile" />

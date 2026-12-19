@@ -101,6 +101,8 @@ export default function Chat() {
   const [error, setError] = useState('');
   const [peer, setPeer] = useState<{ language: string }>();
   const [personId, setPersonId] = useState<string>();
+  // 'request' or 'declined' = not a normal chat yet (a message request).
+  const [chatState, setChatState] = useState<{ status: string; requested_by: string | null }>();
   const [members, setMembers] = useState<Member[]>([]);
   const [reporting, setReporting] = useState<Message | null>(null);
   const [notice, setNotice] = useState('');
@@ -175,6 +177,23 @@ export default function Chat() {
   useEffect(() => {
     supabase.rpc('mark_chat_seen', { p_conversation: id }).then(() => refreshBadges());
   }, [id, messages.length, refreshBadges]);
+
+  const loadState = useCallback(() => {
+    supabase.from('conversations').select('status, requested_by').eq('id', id).maybeSingle().then(({ data }) => {
+      if (data && typeof (data as { status?: unknown }).status === 'string') setChatState(data as { status: string; requested_by: string | null });
+    });
+  }, [id]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!isCommunity) loadState();
+  }, [isCommunity, loadState]);
+  const notActive = !isCommunity && !!chatState && chatState.status !== 'active';
+  const iAsked = notActive && chatState?.requested_by === me;
+  async function acceptRequest() {
+    const { error: problem } = await supabase.rpc('respond_request', { p_conversation: id, p_action: 'accept' });
+    if (problem) return setError('Couldn’t accept. Try again.');
+    loadState();
+  }
 
   useEffect(() => {
     if (!isCommunity) {
@@ -265,7 +284,8 @@ export default function Chat() {
     try {
       await job();
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not send.');
+      const text = problem instanceof Error ? problem.message : 'Could not send.';
+      setError(iAsked && /row-level security/i.test(text) ? 'You can send more messages after they accept your request.' : text);
     }
     setProgress('');
     setSending(false);
@@ -574,6 +594,13 @@ export default function Chat() {
           }}
         />
         {notice ? <Text style={styles.warning}>{notice}</Text> : null}
+        {iAsked ? <Text style={styles.warning}>Message request sent. They’ll see your messages if they accept. You can send up to 3 until then.</Text> : null}
+        {notActive && !iAsked ? (
+          <View style={styles.card}>
+            <Text style={styles.text}>This person isn’t in your chats yet. Accept to reply.</Text>
+            <Button label="Accept" onPress={acceptRequest} />
+          </View>
+        ) : null}
         {progress ? <Text style={styles.warning}>{progress}</Text> : <ErrorText message={error} />}
         {pending.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.trayScroll} contentContainerStyle={styles.tray}>

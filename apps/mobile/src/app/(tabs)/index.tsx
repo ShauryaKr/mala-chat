@@ -22,12 +22,15 @@ type Chat = {
 
 function ChatsList() {
   const [chats, setChats] = useState<Chat[]>();
+  const [requests, setRequests] = useState(0);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     const { data, error: failed } = await supabase.rpc('chat_list');
     setError(failed?.message ?? '');
     if (!failed) setChats(data as Chat[]);
+    const asked = await supabase.rpc('message_requests');
+    if (!asked.error) setRequests((asked.data as unknown[] | null)?.length ?? 0);
   }, []);
 
   useFocusEffect(
@@ -50,6 +53,15 @@ function ChatsList() {
         data={chats ?? []}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
         keyExtractor={(chat) => chat.conversation_id}
+        ListHeaderComponent={
+          requests > 0 ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Message requests, ${requests}`} style={styles.requests} onPress={() => router.push('/requests')}>
+              <Ionicons name="mail-unread-outline" size={22} color={Brand.saffron} />
+              <Text style={styles.requestsText}>Message requests</Text>
+              <View style={styles.badge}><Text style={styles.badgeText}>{badgeText(requests)}</Text></View>
+            </Pressable>
+          ) : undefined
+        }
         ListEmptyComponent={
           <Text style={styles.muted}>{chats ? 'No chats yet. Tap New chat.' : 'Loading…'}</Text>
         }
@@ -120,6 +132,8 @@ export default function Chats() {
 
 const styles = StyleSheet.create({
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
+  requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface },
+  requestsText: { flex: 1, color: Brand.white, fontSize: 16, fontWeight: '600' },
   newChatText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
   switch: { flexDirection: 'row', backgroundColor: Brand.surface, borderRadius: 12, padding: 3, marginTop: 4, marginBottom: 8 },
   option: { flex: 1, minHeight: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
