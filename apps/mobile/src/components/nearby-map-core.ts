@@ -1,5 +1,5 @@
 import type { Area, Position } from '@/lib/hyperlocal';
-import { latLngToCell } from 'h3-js';
+import { cellToLatLng, latLngToCell } from 'h3-js';
 
 import { areaOutline, leavesText } from '@/lib/hyperlocal';
 
@@ -20,6 +20,31 @@ export type MapArea = {
 
 export type MapData = { position: Position; areas: MapArea[] };
 
+/**
+ * Where to put an area's pin: the centre of the area's own hexagon that is closest to the middle of the whole area.
+ * (The plain middle of two merged hexagons falls on their border, or even outside the area.)
+ */
+function pinSpot(area: Pick<Area, 'cells' | 'lat' | 'lng'>): [number, number] {
+  try {
+    if (area.cells.length === 0) return [area.lat, area.lng];
+    const centres = area.cells.map((cell) => cellToLatLng(cell));
+    const midLat = centres.reduce((sum, c) => sum + c[0], 0) / centres.length;
+    const midLng = centres.reduce((sum, c) => sum + c[1], 0) / centres.length;
+    let best = centres[0];
+    let bestDistance = Infinity;
+    for (const c of centres) {
+      const distance = (c[0] - midLat) ** 2 + (c[1] - midLng) ** 2;
+      if (distance < bestDistance) {
+        best = c;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  } catch {
+    return [area.lat, area.lng];
+  }
+}
+
 export function toMapData(position: Position, areas: Area[]): MapData {
   const own = latLngToCell(position.lat, position.lng, 6);
   return {
@@ -28,8 +53,8 @@ export function toMapData(position: Position, areas: Area[]): MapData {
       id: a.locality_id,
       name: a.name,
       city: a.city,
-      lat: a.lat,
-      lng: a.lng,
+      lat: pinSpot(a)[0],
+      lng: pinSpot(a)[1],
       members: a.members,
       joined: a.joined,
       leaves: a.joined ? leavesText(a.leaves_at) : '',
