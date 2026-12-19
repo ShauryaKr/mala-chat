@@ -15,7 +15,37 @@ export type Here = {
   joined: boolean;
   /** Been around here for 6 hours or more and not joined yet. */
   suggest: boolean;
+  /** When the community removes you (15 days after joining), or null if you have not joined. */
+  leaves_at: string | null;
 };
+
+export const HYPERLOCAL_DAYS = 15;
+
+/** "Leaves in 3 days", "Leaves today" or "" when not joined. */
+export function leavesText(leavesAt: string | null | undefined) {
+  if (!leavesAt) return '';
+  const days = Math.ceil((Date.parse(leavesAt) - Date.now()) / 86400000);
+  return days <= 0 ? 'Leaves today' : `Leaves in ${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+/** What the person agreed to in our own popup, before the phone's own permission prompt. */
+export type Consent = 'always' | 'while';
+const CONSENT_KEY = 'mala-location-consent';
+export function getConsent(): Consent | null {
+  try {
+    const value = localStorage.getItem(CONSENT_KEY);
+    return value === 'always' || value === 'while' ? value : null;
+  } catch {
+    return null;
+  }
+}
+export function setConsent(value: Consent) {
+  try {
+    localStorage.setItem(CONSENT_KEY, value);
+  } catch {
+    // Not being able to remember the choice only means we ask again.
+  }
+}
 
 export type HyperlocalState = 'idle' | 'checking' | 'denied' | 'unavailable' | 'error';
 
@@ -160,7 +190,14 @@ export function HyperlocalProvider({ enabled, children }: { enabled: boolean; ch
     if (error) throw new Error(error.message);
     const id = data as string;
     setHere((current) =>
-      current && { ...current, conversation_id: id, joined: true, suggest: false, members: current.joined ? current.members : current.members + 1 },
+      current && {
+        ...current,
+        conversation_id: id,
+        joined: true,
+        suggest: false,
+        members: current.joined ? current.members : current.members + 1,
+        leaves_at: new Date(Date.now() + HYPERLOCAL_DAYS * 86400000).toISOString(),
+      },
     );
     return id;
   }, []);

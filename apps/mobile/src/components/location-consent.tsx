@@ -1,0 +1,74 @@
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Button, LinkButton } from '@/components/form';
+import { Brand } from '@/constants/brand';
+import type { Consent } from '@/lib/hyperlocal';
+
+const CHOICES: { value: Consent; title: string; text: string }[] = [
+  {
+    value: 'always',
+    title: 'All the time',
+    text: 'Mala.chat checks about every 2 hours, even when the app is closed, so your neighbourhood stays up to date. Uses a little more battery.',
+  },
+  {
+    value: 'while',
+    title: 'Only while using the app',
+    text: 'Mala.chat checks when you open the app or tap the refresh button. Nothing runs in the background.',
+  },
+];
+
+/** Our own explanation, shown before the phone's location prompt. */
+export function LocationConsent({ visible, onChoose, onCancel }: {
+  visible: boolean;
+  onChoose: (choice: Consent) => void;
+  onCancel: () => void;
+}) {
+  const [choice, setChoice] = useState<Consent>('while');
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.backdrop}>
+        <View style={styles.card} accessibilityViewIsModal>
+          <Text style={styles.title} accessibilityRole="header">Use your location?</Text>
+          <Text style={styles.lead}>It is only used to find your neighbourhood. Your position is never saved, and nobody sees it.</Text>
+          {CHOICES.map((item) => (
+            <Pressable
+              key={item.value}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: choice === item.value }}
+              accessibilityLabel={item.title}
+              style={[styles.choice, choice === item.value && styles.chosen]}
+              onPress={() => setChoice(item.value)}>
+              <View style={[styles.radio, choice === item.value && styles.radioOn]} />
+              <View style={styles.words}>
+                <Text style={styles.choiceTitle}>{item.title}</Text>
+                <Text style={styles.choiceText}>{item.text}</Text>
+              </View>
+            </Pressable>
+          ))}
+          {choice === 'always' ? (
+            <Text style={styles.note}>Checking in the background starts with the next app update. Until then it works like “only while using the app”.</Text>
+          ) : null}
+          <Text style={styles.note}>Your phone will ask you next. You can change this any time in its settings.</Text>
+          <Button label="Continue" onPress={() => onChoose(choice)} />
+          <LinkButton label="Not now" onPress={onCancel} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { width: '100%', maxWidth: 440, backgroundColor: Brand.surface, borderRadius: 20, padding: 20, gap: 12 },
+  title: { color: Brand.white, fontSize: 22, fontWeight: '800' },
+  lead: { color: Brand.silver, fontSize: 15 },
+  choice: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1.5, borderColor: Brand.raised, backgroundColor: Brand.raised },
+  chosen: { borderColor: Brand.saffron },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: Brand.gray, marginTop: 2 },
+  radioOn: { borderColor: Brand.saffron, backgroundColor: Brand.saffron },
+  words: { flex: 1, gap: 2 },
+  choiceTitle: { color: Brand.white, fontSize: 16, fontWeight: '700' },
+  choiceText: { color: Brand.silver, fontSize: 13 },
+  note: { color: Brand.gray, fontSize: 12 },
+});

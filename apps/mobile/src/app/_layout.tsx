@@ -130,7 +130,6 @@ function AppLayout() {
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="community/new" />
             <Stack.Screen name="community/[id]" />
-            <Stack.Screen name="hyperlocal" />
             <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
           </Stack.Protected>
         </Stack>
