@@ -70,7 +70,7 @@ export function NearbyMap({ data, onAct }: { data: MapData; onAct: (what: 'join'
 }
 
 const styles = StyleSheet.create({
-  map: { height: 320, borderRadius: 16, overflow: 'hidden', backgroundColor: Brand.surface },
+  map: { height: 380, borderRadius: 16, overflow: 'hidden', backgroundColor: Brand.surface },
   list: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Brand.surface, borderRadius: 12, padding: 12, minHeight: 48 },
   name: { flex: 1, color: Brand.white, fontSize: 15, fontWeight: '700' },

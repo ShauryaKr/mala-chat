@@ -1,4 +1,6 @@
 import type { Area, Position } from '@/lib/hyperlocal';
+import { latLngToCell } from 'h3-js';
+
 import { areaOutline, leavesText } from '@/lib/hyperlocal';
 
 /** What the map needs about one area. Plain data, so it can also be sent into the phone's web view. */
@@ -11,12 +13,15 @@ export type MapArea = {
   members: number;
   joined: boolean;
   leaves: string;
+  /** The area you are standing in. */
+  here: boolean;
   outline: [number, number][][][];
 };
 
 export type MapData = { position: Position; areas: MapArea[] };
 
 export function toMapData(position: Position, areas: Area[]): MapData {
+  const own = latLngToCell(position.lat, position.lng, 6);
   return {
     position,
     areas: areas.map((a) => ({
@@ -28,6 +33,7 @@ export function toMapData(position: Position, areas: Area[]): MapData {
       members: a.members,
       joined: a.joined,
       leaves: a.joined ? leavesText(a.leaves_at) : '',
+      here: a.cells.includes(own),
       outline: areaOutline(a),
     })),
   };
@@ -36,8 +42,11 @@ export function toMapData(position: Position, areas: Area[]): MapData {
 /** The map's own look. Dark tiles are plain OpenStreetMap tiles turned dark with a filter. */
 export const MAP_CSS = `
 .leaflet-container{background:#0B0B0D;font-family:-apple-system,system-ui,Roboto,sans-serif}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
-.mala-user{width:18px;height:18px;border-radius:50%;background:#3B82F6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.25)}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(1.15) contrast(.95) saturate(.7)}
+.mala-user{width:20px;height:20px;border-radius:50%;background:#3B82F6;border:3px solid #fff;box-shadow:0 0 0 7px rgba(59,130,246,.3),0 2px 8px rgba(0,0,0,.6)}
+.mala-you{white-space:nowrap;background:#3B82F6;color:#fff;font-weight:800;font-size:11px;padding:2px 8px;border-radius:10px;transform:translate(-50%,0);margin-top:16px;position:absolute;left:50%}
+.mala-dot{width:14px;height:14px;border-radius:50%;background:#FF9933;border:2px solid #0B0B0D;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.mala-dot.joined{background:#2FBF71}
 .mala-pin{width:34px;height:34px;border-radius:50%;background:#FF9933;border:2px solid #0B0B0D;display:flex;align-items:center;justify-content:center;color:#0B0B0D;font-weight:800;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 .mala-pin.joined{background:#2FBF71}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#151518;color:#fff}
@@ -64,11 +73,12 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   referrerPolicy: 'origin',
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
-var bounds = L.latLngBounds([[data.position.lat, data.position.lng]]);
 data.areas.forEach(function (area) {
-  var style = area.joined
-    ? { color: '#2FBF71', weight: 2, fillColor: '#2FBF71', fillOpacity: 0.18 }
-    : { color: '#FF9933', weight: 2, fillColor: '#FF9933', fillOpacity: 0.14 };
+  var colour = area.joined ? '#2FBF71' : '#FF9933';
+  // The area you stand in gets a thick, brighter outline so it is clear which one is yours.
+  var style = area.here
+    ? { color: '#FFFFFF', weight: 4, fillColor: colour, fillOpacity: 0.3, dashArray: null }
+    : { color: colour, weight: 2, fillColor: colour, fillOpacity: 0.14 };
   var popup = function () {
     var box = document.createElement('div');
     box.className = 'mala-pop';
@@ -90,24 +100,30 @@ data.areas.forEach(function (area) {
     return box;
   };
   area.outline.forEach(function (polygon) {
-    var layer = L.polygon(polygon, style).addTo(map).bindPopup(popup);
-    bounds.extend(layer.getBounds());
+    L.polygon(polygon, style).addTo(map).bindPopup(popup);
   });
+  // Areas nobody has joined yet are a small dot, so numbers only show where there is someone.
   var pin = L.marker([area.lat, area.lng], {
-    icon: L.divIcon({
-      className: '',
-      html: '<div class="mala-pin' + (area.joined ? ' joined' : '') + '">' + (area.members > 99 ? '99+' : area.members) + '</div>',
-      iconSize: [34, 34],
-      iconAnchor: [17, 17]
-    }),
+    icon: area.members > 0
+      ? L.divIcon({
+          className: '',
+          html: '<div data-area="' + area.id + '" class="mala-pin' + (area.joined ? ' joined' : '') + '">' + (area.members > 99 ? '99+' : area.members) + '</div>',
+          iconSize: [34, 34],
+          iconAnchor: [17, 17]
+        })
+      : L.divIcon({
+          className: '',
+          html: '<div data-area="' + area.id + '" class="mala-dot' + (area.joined ? ' joined' : '') + '"></div>',
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        }),
     title: area.name,
     keyboard: true
   }).addTo(map);
   pin.bindPopup(popup);
-  bounds.extend([area.lat, area.lng]);
 });
 L.marker([data.position.lat, data.position.lng], {
-  icon: L.divIcon({ className: '', html: '<div class="mala-user"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }),
+  icon: L.divIcon({ className: '', html: '<div class="mala-user"></div><div class="mala-you">You are here</div>', iconSize: [20, 20], iconAnchor: [10, 10] }),
   title: 'You are here',
   interactive: false,
   keyboard: false
@@ -120,12 +136,13 @@ var Locate = L.Control.extend({
     button.setAttribute('aria-label', 'Go to my location');
     button.textContent = '\\u25CE';
     L.DomEvent.disableClickPropagation(button);
-    button.onclick = function () { map.flyTo([data.position.lat, data.position.lng], 14); };
+    button.onclick = function () { map.flyTo([data.position.lat, data.position.lng], 12); };
     return button;
   }
 });
 new Locate({ position: 'topright' }).addTo(map);
-map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
+// Start on you, wide enough to see your whole area and its neighbours. Zoom out to see the rest.
+map.setView([data.position.lat, data.position.lng], 12);
 return map;
 `;
 
