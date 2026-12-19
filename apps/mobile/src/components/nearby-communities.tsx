@@ -69,12 +69,14 @@ export function NearbyCommunities({ joinedCount }: { joinedCount: number }) {
       <View style={styles.top}>
         <Ionicons name="location" size={18} color={Brand.saffron} />
         <Text style={styles.label}>Nearby communities</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Refresh my location" disabled={checking} style={styles.refresh} onPress={find}>
-          <Text style={[styles.refreshText, checking && styles.refreshBusy]}>{checking ? 'Looking…' : 'Refresh'}</Text>
-          <Animated.View style={{ transform: [{ rotate }] }}>
-            <Ionicons name="refresh" size={20} color={checking ? Brand.saffron : Brand.white} />
-          </Animated.View>
-        </Pressable>
+        {data ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Refresh my location" disabled={checking} style={styles.refresh} onPress={find}>
+            <Text style={[styles.refreshText, checking && styles.refreshBusy]}>{checking ? 'Looking…' : 'Refresh'}</Text>
+            <Animated.View style={{ transform: [{ rotate }] }}>
+              <Ionicons name="refresh" size={20} color={checking ? Brand.saffron : Brand.white} />
+            </Animated.View>
+          </Pressable>
+        ) : null}
       </View>
 
       {data ? (
@@ -107,7 +109,7 @@ export function NearbyCommunities({ joinedCount }: { joinedCount: number }) {
           </Text>
         </>
       ) : checking ? (
-        <Text style={styles.muted}>Looking for communities near you…</Text>
+        <Text style={styles.muted}>Searching for communities near you…</Text>
       ) : (
         <>
           <Text style={styles.muted}>See the communities around you on a map and join the ones for your neighbourhood. Your position is only used to look them up and is never saved.</Text>
@@ -131,7 +133,7 @@ export function NearbyCommunities({ joinedCount }: { joinedCount: number }) {
           {state === 'error' ? <ErrorText message={message} /> : null}
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" style={styles.primary} onPress={find}>
-              <Text style={styles.primaryText}>Find my area</Text>
+              <Text style={styles.primaryText}>Search my area</Text>
             </Pressable>
           </View>
         </>
