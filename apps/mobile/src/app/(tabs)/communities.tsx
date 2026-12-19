@@ -9,7 +9,7 @@ import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
-import { NearYou } from '@/components/near-you';
+import { NearbyCommunities } from '@/components/nearby-communities';
 import { leavesText, useHyperlocal } from '@/lib/hyperlocal';
 import { badgeText } from '@/lib/unread';
 
@@ -35,11 +35,16 @@ export default function Communities() {
   const [error, setError] = useState('');
   const { check } = useHyperlocal();
   const [pulling, setPulling] = useState(false);
+  // Counted from the full list, so searching does not change the "Your communities" tile.
+  const [joinedHyper, setJoinedHyper] = useState(0);
 
   const load = useCallback(async (text: string) => {
     const { data, error: failed } = await supabase.rpc('list_communities', { p_query: text.trim() || null });
     setError(failed?.message ?? '');
-    if (!failed) setFound({ query: text, list: data as Community[] });
+    if (!failed) {
+      setFound({ query: text, list: data as Community[] });
+      if (!text.trim()) setJoinedHyper((data as Community[]).filter((c) => c.hyperlocal && c.joined).length);
+    }
   }, []);
 
   // Reload when the tab comes into view, and a moment after typing stops.
@@ -89,7 +94,7 @@ export default function Communities() {
           keyExtractor={(item) => item.conversation_id}
           contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 60 }}
           keyboardShouldPersistTaps="handled"
-          ListHeaderComponent={<NearYou />}
+          ListHeaderComponent={<NearbyCommunities joinedCount={joinedHyper} />}
           refreshing={pulling}
           onRefresh={async () => {
             setPulling(true);
