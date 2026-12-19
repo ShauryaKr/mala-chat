@@ -15,7 +15,7 @@ export default function ProfileScreen() {
   const name = (code: string) => Languages.find((language) => language.code === code)?.label ?? code;
   const spoken = [profile!.language, ...settings.understood.filter((code) => code !== profile!.language)];
   return (
-    <Page title="Profile" action={{ label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }}>
+    <Page title={profile!.username ? `@${profile!.username}` : profile!.display_name} action={{ label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.top}>
           <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} />
@@ -23,7 +23,6 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.who}>
           <Text style={styles.name} numberOfLines={2}>{profile!.display_name}</Text>
-          {profile!.username ? <Text style={styles.username}>@{profile!.username}</Text> : null}
           <View style={styles.chips}>
             {spoken.map((code) => (
               <View key={code} style={styles.chip}><Text style={styles.chipText}>{name(code)}</Text></View>
@@ -46,7 +45,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   who: { gap: 6 },
   name: { color: Brand.white, fontSize: 20, fontWeight: '700' },
-  username: { color: Brand.silver, fontSize: 15 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { backgroundColor: Brand.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { color: Brand.silver, fontSize: 13 },

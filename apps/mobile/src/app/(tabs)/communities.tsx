@@ -90,7 +90,7 @@ export default function Communities() {
   const list = found?.list ?? [];
   const rows = withHeadings(list);
   return (
-    <Page title="Communities">
+    <Page title="">
       <View style={styles.flex}>
         <View style={styles.search}>
           <Ionicons name="search" size={18} color={Brand.gray} />

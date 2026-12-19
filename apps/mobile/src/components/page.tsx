@@ -21,6 +21,7 @@ export function Page({ title, subtitle, back, action, onTitlePress, children }: 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.column}>
+        {title || back || action ? (
         <View style={styles.header}>
           {back ? (
             <Pressable
@@ -50,6 +51,7 @@ export function Page({ title, subtitle, back, action, onTitlePress, children }: 
             </Pressable>
           ))}
         </View>
+        ) : null}
         {children}
       </View>
     </SafeAreaView>
