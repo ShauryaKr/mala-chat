@@ -26,7 +26,7 @@ export function NearbyMap({ data, onAct }: { data: MapData; onAct: (what: 'join'
   }, [data]);
 
   return (
-    <View style={{ height: 380, borderRadius: 16, overflow: 'hidden' }} accessibilityLabel="Map of nearby communities">
+    <View style={{ height: 240, borderRadius: 16, overflow: 'hidden' }} accessibilityLabel="Map of nearby communities">
       <div ref={box} style={{ width: '100%', height: '100%' }} />
     </View>
   );

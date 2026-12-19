@@ -8,7 +8,7 @@ import { LocationConsent } from '@/components/location-consent';
 import { toMapData } from '@/components/nearby-map-core';
 import { NearbyMap } from '@/components/nearby-map';
 import { Brand } from '@/constants/brand';
-import { getConsent, HYPERLOCAL_DAYS, setConsent, useHyperlocal, type Consent } from '@/lib/hyperlocal';
+import { getConsent, getMapHidden, HYPERLOCAL_DAYS, setConsent, setMapHidden, useHyperlocal, type Consent } from '@/lib/hyperlocal';
 
 /** Communities tab, top section: a map of the community areas around you, with a refresh that spins while it looks. */
 export function NearbyCommunities() {
@@ -16,6 +16,7 @@ export function NearbyCommunities() {
   const [popup, setPopup] = useState(false);
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState('');
+  const [hidden, setHidden] = useState(getMapHidden);
   const spin = useRef(new Animated.Value(0)).current;
   const checking = state === 'checking';
 
@@ -69,6 +70,18 @@ export function NearbyCommunities() {
         <Ionicons name="location" size={18} color={Brand.saffron} />
         <Text style={styles.label}>Nearby communities</Text>
         {data ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Show map' : 'Hide map'}
+            style={styles.toggle}
+            onPress={() => {
+              setHidden(!hidden);
+              setMapHidden(!hidden);
+            }}>
+            <Ionicons name={hidden ? 'chevron-down' : 'chevron-up'} size={20} color={Brand.white} />
+          </Pressable>
+        ) : null}
+        {data ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Refresh my location" disabled={checking} style={styles.refresh} onPress={find}>
             <Text style={[styles.refreshText, checking && styles.refreshBusy]}>{checking ? 'Looking…' : 'Refresh'}</Text>
             <Animated.View style={{ transform: [{ rotate }] }}>
@@ -80,7 +93,7 @@ export function NearbyCommunities() {
 
       {data ? (
         <>
-          <NearbyMap data={data} onAct={act} />
+          {hidden ? null : <NearbyMap data={data} onAct={act} />}
           {here?.suggest ? (
             <View style={styles.suggestBox}>
               <Text style={styles.suggest}>You have been around {here.name} for a while. Join your neighbours?</Text>
@@ -98,9 +111,11 @@ export function NearbyCommunities() {
             <Text style={styles.muted}>No community areas here yet. More places are coming.</Text>
           ) : null}
           <ErrorText message={error || (state === 'error' ? message : '')} />
+          {hidden ? null : (
           <Text style={styles.note}>
             Map shows community areas, not individual user locations. Everyone in a neighbourhood community is anonymous (“User-” and a number), and you leave after {HYPERLOCAL_DAYS} days.
           </Text>
+          )}
         </>
       ) : checking ? (
         <Text style={styles.muted}>Searching for communities near you…</Text>
@@ -141,6 +156,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 12, gap: 10, marginBottom: 12 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   label: { flex: 1, color: Brand.white, fontSize: 17, fontWeight: '800' },
+  toggle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.raised, marginVertical: -4 },
   refresh: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: Brand.raised, marginVertical: -4 },
   refreshText: { color: Brand.white, fontSize: 14, fontWeight: '700' },
   refreshBusy: { color: Brand.saffron },

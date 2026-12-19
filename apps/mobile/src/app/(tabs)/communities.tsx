@@ -25,6 +25,27 @@ type Community = {
   leaves_at: string | null;
 };
 
+type Row = { kind: 'header'; key: string; title: string; text: string } | { kind: 'item'; key: string; item: Community };
+
+/** Neighbourhood communities first, then everything else, each under its own heading. */
+function withHeadings(list: Community[]): Row[] {
+  const near = list.filter((c) => c.hyperlocal);
+  const rest = list.filter((c) => !c.hyperlocal);
+  const rows: Row[] = [];
+  const add = (items: Community[]) => items.forEach((item) => rows.push({ kind: 'item', key: item.conversation_id, item }));
+  if (near.length === 0) {
+    add(rest);
+    return rows;
+  }
+  rows.push({ kind: 'header', key: 'h-near', title: 'Neighbourhood', text: 'Anonymous · you leave after 15 days' });
+  add(near);
+  if (rest.length > 0) {
+    rows.push({ kind: 'header', key: 'h-rest', title: 'Communities', text: 'Public and created by people' });
+    add(rest);
+  }
+  return rows;
+}
+
 const open = (item: Community) =>
   router.push({ pathname: '/chat/[id]', params: { id: item.conversation_id, name: item.name, community: '1' } });
 
@@ -67,6 +88,7 @@ export default function Communities() {
   }
 
   const list = found?.list ?? [];
+  const rows = withHeadings(list);
   return (
     <Page title="Communities">
       <View style={styles.flex}>
@@ -85,8 +107,8 @@ export default function Communities() {
         </View>
         <ErrorText message={error} />
         <FlatList
-          data={list}
-          keyExtractor={(item) => item.conversation_id}
+          data={rows}
+          keyExtractor={(row) => row.key}
           contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 60 }}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={<NearbyCommunities />}
@@ -105,7 +127,16 @@ export default function Communities() {
                   : 'No communities yet. Tap the + button to create the first one.'}
             </Text>
           }
-          renderItem={({ item }) => (
+          renderItem={({ item: row }) => {
+            if (row.kind === 'header')
+              return (
+                <View style={styles.heading} accessibilityRole="header">
+                  <Text style={styles.headingTitle}>{row.title}</Text>
+                  <Text style={styles.headingText}>{row.text}</Text>
+                </View>
+              );
+            const item = row.item;
+            return (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={item.joined ? `Open ${item.name}${item.unread > 0 ? `, ${item.unread} unread` : ''}` : `${item.name}, not joined`}
@@ -142,7 +173,8 @@ export default function Communities() {
                 </Pressable>
               )}
             </Pressable>
-          )}
+            );
+          }}
         />
         <Pressable
           accessibilityRole="button"
@@ -158,6 +190,9 @@ export default function Communities() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  heading: { paddingTop: 16, paddingBottom: 6, borderBottomWidth: 2, borderBottomColor: Brand.saffron, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  headingTitle: { color: Brand.white, fontSize: 15, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  headingText: { flex: 1, color: Brand.gray, fontSize: 12 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Brand.surface, borderRadius: 12, paddingHorizontal: 14, minHeight: 46, marginTop: 4, marginBottom: 8 },
   searchInput: { flex: 1, color: Brand.white, fontSize: 16, minHeight: 44 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

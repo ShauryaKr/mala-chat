@@ -83,6 +83,23 @@ export function setConsent(value: Consent) {
   }
 }
 
+const MAP_KEY = 'mala-map-hidden';
+/** Whether the person chose to fold the map away to save room. Remembered on this device. */
+export function getMapHidden() {
+  try {
+    return localStorage.getItem(MAP_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function setMapHidden(hidden: boolean) {
+  try {
+    localStorage.setItem(MAP_KEY, hidden ? '1' : '0');
+  } catch {
+    // Not remembering only means the map is open next time.
+  }
+}
+
 export type HyperlocalState = 'idle' | 'checking' | 'denied' | 'unavailable' | 'error';
 
 type Hyperlocal = {

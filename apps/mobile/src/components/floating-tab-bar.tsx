@@ -46,7 +46,8 @@ export function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
 
   const routes = state.routes.filter((route) => TABS[route.name]);
   const active = Math.max(0, routes.findIndex((route) => route.key === state.routes[state.index]?.key));
-  const cell = width > 0 ? (width - PADDING * 2) / routes.length : 0;
+  // `width` is already the inside of the pill (the padding is outside it), so no padding is taken off again.
+  const cell = width > 0 ? width / routes.length : 0;
 
   useEffect(() => {
     Animated.timing(slide, {
