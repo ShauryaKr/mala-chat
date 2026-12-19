@@ -172,8 +172,8 @@ export default function Chat() {
   const unread = useUnread();
   const { refresh: refreshBadges } = unread;
   useEffect(() => {
-    if (!isCommunity) supabase.rpc('mark_chat_seen', { p_conversation: id }).then(() => refreshBadges());
-  }, [id, isCommunity, messages.length, refreshBadges]);
+    supabase.rpc('mark_chat_seen', { p_conversation: id }).then(() => refreshBadges());
+  }, [id, messages.length, refreshBadges]);
 
   useEffect(() => {
     if (!isCommunity) supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));

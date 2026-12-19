@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
@@ -10,40 +10,71 @@ import { pickPhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
-export default function NewCommunity() {
+/** Creates a community. With an `id` it edits that community instead (creator only). */
+export default function CommunityForm() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const editing = !!id;
   const { profile } = useSession();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [photo, setPhoto] = useState<Photo>();
+  const [current, setCurrent] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(!editing);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const clean = name.trim();
 
-  async function create() {
+  useEffect(() => {
+    if (!id) return;
+    supabase.from('conversations').select('name, description, avatar_path').eq('id', id).maybeSingle().then(({ data, error: failed }) => {
+      if (failed) return setError(failed.message);
+      if (data) {
+        setName(data.name ?? '');
+        setDescription(data.description ?? '');
+        setCurrent(data.avatar_path);
+      }
+      setLoaded(true);
+    });
+  }, [id]);
+
+  async function save() {
     setBusy(true);
     setError('');
+    let path: string | null = null;
     try {
-      const path = photo ? await uploadPhoto(profile!.id, photo, 'community-avatars') : null;
-      const { data, error: failed } = await supabase.rpc('create_community', {
-        p_name: clean,
-        p_description: description.trim(),
-        p_avatar_path: path,
-      });
+      path = photo ? await uploadPhoto(profile!.id, photo, 'community-avatars') : null;
+      const { data, error: failed } = id
+        ? await supabase.rpc('edit_community', {
+            p_conversation: id,
+            p_name: clean,
+            p_description: description.trim(),
+            p_avatar_path: path,
+          })
+        : await supabase.rpc('create_community', {
+            p_name: clean,
+            p_description: description.trim(),
+            p_avatar_path: path,
+          });
       if (failed) {
-        // The photo is no use if the community was not made.
+        // The new photo is no use if nothing was saved.
         if (path) supabase.storage.from('community-avatars').remove([path]);
         return setError(failed.message);
       }
+      if (id) {
+        // The old photo is replaced, so remove it (this only works for the person who uploaded it).
+        if (path && current) supabase.storage.from('community-avatars').remove([current]);
+        return router.back();
+      }
       router.replace({ pathname: '/chat/[id]', params: { id: data as string, name: clean, community: '1' } });
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not create the community.');
+      setError(problem instanceof Error ? problem.message : 'Could not save the community.');
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Page title="New community" back>
+    <Page title={editing ? 'Edit community' : 'New community'} back>
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"
@@ -56,8 +87,8 @@ export default function NewCommunity() {
               setError('Could not open your photos.');
             }
           }}>
-          <Avatar uri={photo?.uri} name={clean || '+'} size={96} />
-          <Text style={styles.link}>{photo ? 'Change photo' : 'Add a photo (optional)'}</Text>
+          <Avatar uri={photo?.uri} path={photo ? undefined : current} bucket="community-avatars" name={clean || '+'} size={96} />
+          <Text style={styles.link}>{photo || current ? 'Change photo' : 'Add a photo (optional)'}</Text>
         </Pressable>
         <View style={styles.field}>
           <Text style={styles.label}>Name</Text>
@@ -76,9 +107,11 @@ export default function NewCommunity() {
           />
           <Text style={styles.count}>{description.length}/300</Text>
         </View>
-        <Text style={styles.note}>Anyone can find and join it. You can remove members and delete messages as its creator.</Text>
+        {editing ? null : (
+          <Text style={styles.note}>Anyone can find and join it. You can remove members and delete messages as its creator.</Text>
+        )}
         <ErrorText message={error} />
-        <Button label="Create community" onPress={create} busy={busy} disabled={clean.length < 2} />
+        <Button label={editing ? 'Save changes' : 'Create community'} onPress={save} busy={busy} disabled={clean.length < 2 || !loaded} />
       </ScrollView>
     </Page>
   );

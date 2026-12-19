@@ -9,6 +9,7 @@ import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
+import { badgeText } from '@/lib/unread';
 
 type Community = {
   conversation_id: string;
@@ -17,6 +18,7 @@ type Community = {
   avatar_path: string | null;
   members: number;
   joined: boolean;
+  unread: number;
 };
 
 const open = (item: Community) =>
@@ -53,7 +55,7 @@ export default function Communities() {
     setJoining('');
     if (failed) return setError(failed.message);
     setFound((current) =>
-      current && { ...current, list: current.list.map((c) => (c === item ? { ...c, joined: true, members: c.members + 1 } : c)) },
+      current && { ...current, list: current.list.map((c) => (c === item ? { ...c, joined: true, members: c.members + 1, unread: 0 } : c)) },
     );
     open(item);
   }
@@ -105,17 +107,23 @@ export default function Communities() {
           renderItem={({ item }) => (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={item.joined ? `Open ${item.name}` : `${item.name}, not joined`}
+              accessibilityLabel={item.joined ? `Open ${item.name}${item.unread > 0 ? `, ${item.unread} unread` : ''}` : `${item.name}, not joined`}
               style={styles.row}
               onPress={() => (item.joined ? open(item) : undefined)}>
               <Avatar path={item.avatar_path} name={item.name} bucket="community-avatars" />
               <View style={styles.words}>
-                <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+                <Text style={[styles.name, item.unread > 0 && styles.unreadName]} numberOfLines={1}>{item.name}</Text>
                 {item.description ? <Text style={styles.muted} numberOfLines={1}>{item.description}</Text> : null}
                 <Text style={styles.count}>{item.members} {item.members === 1 ? 'member' : 'members'}</Text>
               </View>
               {item.joined ? (
-                <Ionicons name="chevron-forward" size={20} color={Brand.gray} />
+                item.unread > 0 ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{badgeText(item.unread)}</Text>
+                  </View>
+                ) : (
+                  <Ionicons name="chevron-forward" size={20} color={Brand.gray} />
+                )
               ) : (
                 <Pressable
                   accessibilityRole="button"
@@ -151,6 +159,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   words: { flex: 1, gap: 2 },
   name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
+  unreadName: { fontWeight: '800' },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: Brand.green, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: Brand.onSaffron, fontSize: 12, fontWeight: '800' },
   muted: { color: Brand.gray, fontSize: 14 },
   count: { color: Brand.silver, fontSize: 12 },
   join: { minHeight: 40, minWidth: 64, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },

@@ -6,13 +6,15 @@ import { supabase } from '@/lib/supabase';
 type Unread = {
   /** Unread messages, for the badge on Chats. */
   messages: number;
+  /** Unread messages in communities, for the badge on Communities. */
+  communities: number;
   /** Missed calls not yet looked at, for the badge on Calls. */
   missedCalls: number;
   /** Ask for fresh numbers (waits a moment, so a message you are reading is not counted). */
   refresh: () => void;
 };
 
-const UnreadContext = createContext<Unread>({ messages: 0, missedCalls: 0, refresh: () => {} });
+const UnreadContext = createContext<Unread>({ messages: 0, communities: 0, missedCalls: 0, refresh: () => {} });
 export const useUnread = () => useContext(UnreadContext);
 
 /** "7", or "99+" when there are a lot. */
@@ -24,14 +26,20 @@ const POLL_SECONDS = 30;
 
 /** Keeps the badge numbers up to date while the person is signed in. */
 export function UnreadProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  const [counts, setCounts] = useState({ messages: 0, missedCalls: 0 });
+  const [counts, setCounts] = useState({ messages: 0, communities: 0, missedCalls: 0 });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc('unread_counts');
+    const [chats, groups] = await Promise.all([supabase.rpc('unread_counts'), supabase.rpc('community_unread_total')]);
     // A failed check keeps the old numbers; a badge that is a little late is fine.
-    const row = (data as { messages: number; missed_calls: number }[] | null)?.[0];
-    if (!error && row) setCounts({ messages: row.messages, missedCalls: row.missed_calls });
+    const row = (chats.data as { messages: number; missed_calls: number }[] | null)?.[0];
+    if (!chats.error && row) {
+      setCounts((current) => ({
+        messages: row.messages,
+        missedCalls: row.missed_calls,
+        communities: groups.error ? current.communities : ((groups.data as number | null) ?? 0),
+      }));
+    }
   }, []);
 
   const refresh = useCallback(() => {
@@ -64,6 +72,7 @@ export function UnreadProvider({ enabled, children }: { enabled: boolean; childr
     <UnreadContext.Provider
       value={{
         messages: enabled ? counts.messages : 0,
+        communities: enabled ? counts.communities : 0,
         missedCalls: enabled ? counts.missedCalls : 0,
         refresh,
       }}>

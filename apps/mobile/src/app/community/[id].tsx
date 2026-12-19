@@ -118,6 +118,14 @@ export default function CommunityInfo() {
         )}
         ListFooterComponent={
           <View style={styles.actions}>
+            {owner ? (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.neutral}
+                onPress={() => router.push({ pathname: '/community/new', params: { id } })}>
+                <Text style={styles.neutralText}>Edit community</Text>
+              </Pressable>
+            ) : null}
             <Pressable accessibilityRole="button" disabled={busy} style={styles.danger} onPress={leave}>
               <Text style={styles.dangerText}>{confirm === 'leave' ? 'Tap again to leave' : 'Leave community'}</Text>
             </Pressable>
@@ -147,5 +155,7 @@ const styles = StyleSheet.create({
   removeText: { color: Brand.danger, fontSize: 14, fontWeight: '600' },
   actions: { gap: 12, paddingTop: 24 },
   danger: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: Brand.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  neutral: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: Brand.saffron, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  neutralText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
   dangerText: { color: Brand.danger, fontSize: 16, fontWeight: '600' },
 });

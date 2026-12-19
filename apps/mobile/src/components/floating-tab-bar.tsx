@@ -58,7 +58,7 @@ export function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
   }, [active, cell, slide]);
 
   // Missed calls count on Chats too, since Calls now sits inside it.
-  const badges: Record<string, number> = { index: unread.messages + unread.missedCalls };
+  const badges: Record<string, number> = { index: unread.messages + unread.missedCalls, communities: unread.communities };
 
   const pill: ViewStyle[] = [styles.pill, glass ? styles.pillGlass : styles.pillFlat];
   const body = (
