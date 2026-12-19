@@ -77,7 +77,13 @@ export default function Hyperlocal() {
             </View>
             {state === 'denied' ? (
               <>
-                <ErrorText message="Location is off for Mala.chat. Turn it on in your phone's settings, then try again." />
+                <ErrorText
+                  message={
+                    Platform.OS === 'web'
+                      ? 'Location is blocked. Click the icon at the left of the address bar, allow Location for this site, then try again. On a Mac, Chrome also needs Location Services turned on in System Settings.'
+                      : "Location is off for Mala.chat. Turn it on in your phone's settings, then try again."
+                  }
+                />
                 {Platform.OS !== 'web' ? <LinkButton label="Open settings" onPress={() => Linking.openSettings()} /> : null}
               </>
             ) : null}
