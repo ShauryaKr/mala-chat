@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -83,7 +84,7 @@ export default function Chats() {
   const [mode, setMode] = useState<'chats' | 'calls'>('chats');
   const unread = useUnread();
   return (
-    <Page title="Chats" action={mode === 'chats' ? { label: 'New chat', onPress: () => router.push('/new') } : undefined}>
+    <Page title="">
       <View style={styles.switch} accessibilityRole="tablist">
         {(['chats', 'calls'] as const).map((value) => {
           const count = value === 'chats' ? unread.messages : unread.missedCalls;
@@ -106,12 +107,20 @@ export default function Chats() {
           );
         })}
       </View>
+      {mode === 'chats' ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="New chat" style={styles.newChat} onPress={() => router.push('/new')}>
+          <Ionicons name="add" size={22} color={Brand.saffron} />
+          <Text style={styles.newChatText}>New chat</Text>
+        </Pressable>
+      ) : null}
       {mode === 'chats' ? <ChatsList /> : <CallsList />}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  newChat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
+  newChatText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
   switch: { flexDirection: 'row', backgroundColor: Brand.surface, borderRadius: 12, padding: 3, marginTop: 4, marginBottom: 8 },
   option: { flex: 1, minHeight: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   optionOn: { backgroundColor: Brand.raised },
