@@ -59,6 +59,12 @@
           "photosPermission": "Mala.chat needs your photos so you can choose a profile picture.",
           "microphonePermission": "Mala.chat uses the microphone for voice calls."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mala.chat uses your location once to find your neighbourhood community. Your exact position is never stored."
+        }
       ]
     ],
     "experiments": {
