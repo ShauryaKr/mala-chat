@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -25,10 +24,14 @@ export default function EditProfile() {
   const [language, setLanguage] = useState(profile!.language);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  // What the form held when it was last saved: the green tick shows only while nothing has changed since.
+  const [saved, setSaved] = useState<string>();
   const [error, setError] = useState('');
 
   const changed = !!photo || name.trim() !== profile!.display_name || bio.trim() !== (profile!.bio ?? '') || language !== profile!.language || usernameChanged;
+
+  const form = JSON.stringify([name.trim(), bio.trim(), language, check.value]);
+  const done = saved === form;
 
   async function save() {
     setBusy(true);
@@ -48,9 +51,10 @@ export default function EditProfile() {
       if (failed) return setError(failed.code === '23505' ? 'That username isn’t available.' : failed.message);
       if (photo && old) await supabase.storage.from('avatars').remove([old]);
       await reloadProfile();
-      // Show the green tick for a moment, then go back to the profile.
-      setSaved(true);
-      setTimeout(() => router.back(), 900);
+      // Stay on the page: show the green tick for a moment, and let the next change be saved again.
+      setPhoto(null);
+      setSaved(form);
+      setTimeout(() => setSaved(undefined), 2500);
     } catch (caught) {
       setError((caught as Error).message);
     } finally {
@@ -82,7 +86,7 @@ export default function EditProfile() {
         <LanguagePicker value={language} onChange={setLanguage} />
         <ErrorText message={error} />
         <View>
-          <Button label={saved ? 'Saved' : 'Save'} onPress={save} busy={busy} done={saved} disabled={!changed || !name.trim() || (usernameChanged && check.state !== 'available')} />
+          <Button label={done ? 'Saved' : 'Save'} onPress={save} busy={busy} done={done} disabled={!changed || !name.trim() || (usernameChanged && check.state !== 'available')} />
         </View>
       </ScrollView>
     </Page>
