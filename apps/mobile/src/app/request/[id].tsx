@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { BlockSheet, type BlockKind } from '@/components/block-sheet';
 import { ErrorText } from '@/components/form';
 import { Page } from '@/components/page';
 import { PressableLabel } from '@/components/pressable-label';
@@ -31,7 +32,7 @@ export default function RequestScreen() {
   const [lines, setLines] = useState<Line[]>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
-  const [blockAsk, setBlockAsk] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -55,13 +56,14 @@ export default function RequestScreen() {
     };
   }, [id]);
 
-  async function respond(action: 'accept' | 'decline' | 'block') {
-    if (action === 'block' && !blockAsk) return setBlockAsk(true);
+  async function respond(action: 'accept' | 'decline' | 'block', kind: BlockKind = 'personal') {
+    setBlockOpen(false);
     setBusy(action);
     setError('');
     const { error: failed } = await supabase.rpc('respond_request', { p_conversation: id, p_action: action === 'decline' ? 'decline' : action });
     setBusy('');
     if (failed) return setError('Couldn’t do that. Check your internet and try again.');
+    if (action === 'block' && kind === 'complete' && request) await supabase.rpc('block_user', { p_user: request.user_id, p_kind: 'complete' });
     if (action === 'accept' && request) router.replace({ pathname: '/chat/[id]', params: { id, name: request.display_name } });
     else router.back();
   }
@@ -105,8 +107,8 @@ export default function RequestScreen() {
         <Text style={styles.warn}>If you accept, they will also be able to call you, and their messages will be translated for you.</Text>
         <ErrorText message={error} />
         <View style={styles.buttons}>
-          <Pressable accessibilityRole="button" style={styles.red} disabled={!!busy} onPress={() => respond('block')}>
-            <Text style={styles.redText}>{blockAsk ? 'Tap again to block' : 'Block'}</Text>
+          <Pressable accessibilityRole="button" style={styles.red} disabled={!!busy} onPress={() => setBlockOpen(true)}>
+            <Text style={styles.redText}>Block</Text>
           </Pressable>
           <Pressable accessibilityRole="button" style={styles.red} disabled={!!busy} onPress={() => respond('decline')}>
             <Text style={styles.redText}>Delete</Text>
@@ -114,6 +116,7 @@ export default function RequestScreen() {
           <SmallButton label="Accept" disabled={!!busy} onPress={() => respond('accept')} />
         </View>
       </View>
+      <BlockSheet visible={blockOpen} name={name} onClose={() => setBlockOpen(false)} onChoose={(kind) => respond('block', kind)} />
     </Page>
   );
 }

@@ -1,3 +1,5 @@
+import { BlockSheet, type BlockKind } from '@/components/block-sheet';
+import { ReportSheet } from '@/components/report-sheet';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,7 +37,9 @@ export default function PersonScreen() {
   const [answering, setAnswering] = useState(false);
   const [following, setFollowing] = useState(false);
   const [unfollowAsk, setUnfollowAsk] = useState(false);
-  const [blockAsk, setBlockAsk] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reported, setReported] = useState(false);
 
   useEffect(() => {
     supabase.rpc('person_profile', { p_user: id }).then(({ data, error: failed }) => {
@@ -65,11 +69,18 @@ export default function PersonScreen() {
     loadRelation();
   }
 
-  async function block() {
-    if (!blockAsk) return setBlockAsk(true);
-    const result = await supabase.rpc('block_user', { p_user: id });
+  async function block(kind: BlockKind) {
+    setBlockOpen(false);
+    const result = await supabase.rpc('block_user', { p_user: id, p_kind: kind });
     if (result.error) return setError('Couldn’t block. Try again.');
     router.back();
+  }
+  async function reportPerson(reason: string) {
+    setReportOpen(false);
+    setError('');
+    const result = await supabase.rpc('report_person', { p_user: id, p_reason: reason });
+    if (result.error) return setError(result.error.message);
+    setReported(true);
   }
 
   // A chat exists once either person has started one. Messaging or calling creates it if needed.
@@ -182,10 +193,15 @@ export default function PersonScreen() {
             </View>
           )}
           {person.id !== profile!.id ? (
-            <LinkButton label={blockAsk ? 'Tap again to block. They won’t be told.' : 'Block this person'} onPress={block} />
+            <>
+              <LinkButton label="Block this person" onPress={() => setBlockOpen(true)} />
+              <LinkButton label={reported ? 'Reported. Thanks, we’ll review it.' : 'Report this person'} disabled={reported} onPress={() => setReportOpen(true)} />
+            </>
           ) : null}
         </ScrollView>
       )}
+      <BlockSheet visible={blockOpen} name={person?.display_name ?? 'this person'} onClose={() => setBlockOpen(false)} onChoose={block} />
+      <ReportSheet visible={reportOpen} title="Report this person" onClose={() => setReportOpen(false)} onPick={reportPerson} />
       {call.modal}
     </Page>
   );

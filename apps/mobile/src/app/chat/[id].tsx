@@ -6,6 +6,7 @@ import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, Scro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMedia } from '@/components/chat-media';
+import { ReportSheet } from '@/components/report-sheet';
 import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
@@ -54,13 +55,6 @@ const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 type Reaction = { message_id: string; user_id: string; emoji: string };
 const EDIT_WINDOW_MS = 60 * 60 * 1000;
 type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: string };
-const REPORT_REASONS: [string, string][] = [
-  ['spam', 'Spam'],
-  ['abuse', 'Abuse or harassment'],
-  ['sexual', 'Sexual content'],
-  ['violence', 'Violence or threats'],
-  ['other', 'Something else'],
-];
 // A message counts as "on screen" once it has been mostly visible for a moment. Fast scrolling past doesn't count.
 const VIEWABILITY = { itemVisiblePercentThreshold: 40, minimumViewTime: 250 };
 const EMPTY_CONTENT = { original_text: null, audio_path: null, media_path: null, media_name: null, media_size: null, duration_seconds: null };
@@ -617,20 +611,7 @@ export default function Chat() {
           </View>
         </Pressable>
       </Modal>
-      <Modal visible={!!reporting} transparent animationType="fade" onRequestClose={() => setReporting(null)}>
-        <Pressable style={styles.shade} onPress={() => setReporting(null)}>
-          {reporting ? (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Report message</Text>
-              <Text style={styles.text}>Why are you reporting it?</Text>
-              {REPORT_REASONS.map(([value, label]) => (
-                <Button key={value} label={label} onPress={() => report(reporting, value)} />
-              ))}
-              <LinkButton label="Cancel" onPress={() => setReporting(null)} />
-            </View>
-          ) : null}
-        </Pressable>
-      </Modal>
+      <ReportSheet visible={!!reporting} title="Report message" onClose={() => setReporting(null)} onPick={(reason) => reporting && report(reporting, reason)} />
       <GlassModal visible={forwardOpen} onClose={() => setForwardOpen(false)}>
         <GlassPanel style={styles.sendPanel}>
           <View style={styles.sendHead}>

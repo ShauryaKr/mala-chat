@@ -5,7 +5,7 @@ import { Brand } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
-type Blocked = { user_id: string; display_name: string; username: string | null };
+type Blocked = { user_id: string; display_name: string; username: string | null; kind: 'personal' | 'complete' };
 
 /** The people I blocked, with an Unblock button. Shown in Settings under Privacy. */
 export function BlockedPeople() {
@@ -32,6 +32,15 @@ export function BlockedPeople() {
     setPeople((current) => current?.filter((p) => p.user_id !== person.user_id));
   }
 
+  async function switchKind(person: Blocked) {
+    const next = person.kind === 'personal' ? 'complete' : 'personal';
+    setBusy(person.user_id);
+    const { error } = await supabase.rpc('block_user', { p_user: person.user_id, p_kind: next });
+    setBusy('');
+    if (error) return setNote('Couldn’t change the block. Try again.');
+    setPeople((current) => current?.map((p) => (p.user_id === person.user_id ? { ...p, kind: next } : p)));
+  }
+
   return (
     <View style={styles.box}>
       <Text style={styles.title}>Blocked people</Text>
@@ -45,7 +54,16 @@ export function BlockedPeople() {
             <View style={styles.words}>
               <Text style={styles.name} numberOfLines={1}>{person.display_name}</Text>
               {person.username ? <Text style={styles.hint} numberOfLines={1}>@{person.username}</Text> : null}
+              <Text style={styles.hint}>{person.kind === 'complete' ? 'Complete block' : 'Personal block'}</Text>
             </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Switch ${person.display_name} to ${person.kind === 'personal' ? 'complete' : 'personal'} block`}
+              disabled={busy === person.user_id}
+              style={styles.tap}
+              onPress={() => switchKind(person)}>
+              <Text style={styles.action}>{person.kind === 'personal' ? 'Make complete' : 'Make personal'}</Text>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Unblock ${person.display_name}`}
