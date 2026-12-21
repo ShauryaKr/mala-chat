@@ -10,9 +10,9 @@ export function installWebFocusStyle() {
   style.id = 'mala-focus';
   style.textContent = `
     input:focus, textarea:focus, input:focus-visible, textarea:focus-visible { outline: none !important; }
-    input:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 1.5px #FF9933; }
+    input:focus-visible, textarea:focus-visible { box-shadow: inset 0 0 0 1.5px #FF9933; }
     input[data-testid="pill-input"]:focus-visible { box-shadow: none; }
-    div:has(> input[data-testid="pill-input"]:focus-visible) { box-shadow: 0 0 0 1.5px #FF9933; }
+    div:has(> input[data-testid="pill-input"]:focus-visible) { box-shadow: inset 0 0 0 1.5px #FF9933; }
   `;
   document.head.appendChild(style);
 }
