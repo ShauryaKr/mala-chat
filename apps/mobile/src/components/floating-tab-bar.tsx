@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
 import { Brand } from '@/constants/brand';
+import { useDesktop } from '@/lib/layout';
 import { useSession } from '@/lib/session';
 import { badgeText, useUnread } from '@/lib/unread';
 
@@ -38,7 +39,65 @@ const TABS: Record<string, Meta> = {
   profile: { label: 'Profile', icon: 'person-circle' },
 };
 
-export function FloatingTabBar({ state, navigateToTab }: BottomTabBarProps) {
+/** The menu on wide screens: a slim column on the left, with the Mala.chat beads on top. */
+function SideMenu({ state, navigateToTab }: BottomTabBarProps) {
+  const { profile } = useSession();
+  const unread = useUnread();
+  const routes = state.routes.filter((route) => TABS[route.name]);
+  const activeKey = state.routes[state.index]?.key;
+  const badges: Record<string, number> = { chats: unread.messages + unread.missedCalls, communities: unread.communities };
+  return (
+    <View style={side.rail} accessibilityRole="tablist">
+      <View style={side.beads} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {[7, 10, 13, 10, 7].map((size, index) => (
+          <View key={index} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: Brand.saffron, opacity: 0.45 + index * 0.1 }} />
+        ))}
+      </View>
+      <View style={side.items}>
+        {routes.map((route) => {
+          const meta = TABS[route.name];
+          const focused = route.key === activeKey;
+          const color = focused ? Brand.saffron : Brand.silver;
+          const count = badges[route.name] ?? 0;
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={count > 0 ? `${meta.label}, ${count} unread` : meta.label}
+              style={[side.item, focused && side.itemOn]}
+              onPress={() => {
+                if (!focused) navigateToTab(route.key);
+              }}>
+              <View>
+                {route.name === 'profile' && profile ? (
+                  <View style={[styles.photo, focused && styles.photoOn]}>
+                    <Avatar path={profile.avatar_path} name={profile.display_name} size={24} />
+                  </View>
+                ) : (
+                  <Ionicons name={focused ? meta.icon : (`${meta.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={26} color={color} />
+                )}
+                {count > 0 ? (
+                  <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <Text style={styles.badgeText}>{badgeText(count)}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={[styles.label, { color }]}>{meta.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export function FloatingTabBar(props: BottomTabBarProps) {
+  const desktop = useDesktop();
+  return desktop ? <SideMenu {...props} /> : <PhoneTabBar {...props} />;
+}
+
+function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { profile } = useSession();
   const unread = useUnread();
@@ -158,4 +217,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { color: Brand.onSaffron, fontSize: 12, fontWeight: '800' },
+});
+
+const side = StyleSheet.create({
+  rail: { width: 96, backgroundColor: Brand.black, borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.08)', alignItems: 'center', paddingTop: 28, paddingBottom: 20 },
+  beads: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 24, marginBottom: 28 },
+  items: { gap: 8, alignItems: 'center' },
+  item: { width: 76, paddingVertical: 10, borderRadius: 18, alignItems: 'center', gap: 4 },
+  itemOn: { backgroundColor: 'rgba(255,255,255,0.10)' },
 });
