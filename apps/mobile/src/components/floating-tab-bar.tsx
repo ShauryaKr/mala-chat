@@ -14,7 +14,7 @@ import { badgeText, useUnread } from '@/lib/unread';
 export const TAB_BAR_SPACE = 120;
 
 const MAX_WIDTH = 360;
-const HEIGHT = 64;
+const HEIGHT = 58;
 const PADDING = 6;
 
 // Real "liquid glass" exists only on iPhones with iOS 26 or newer, and only in apps built
@@ -146,13 +146,13 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
             onPress={() => {
               if (!focused) navigateToTab(route.key);
             }}>
-            <View>
+            <View style={styles.iconBox}>
               {route.name === 'profile' && profile ? (
-                <View style={[styles.photo, focused && styles.photoOn]}>
-                  <Avatar path={profile.avatar_path} name={profile.display_name} size={24} circle />
+                <View style={[styles.phonePhoto, focused && styles.photoOn]}>
+                  <Avatar path={profile.avatar_path} name={profile.display_name} size={26} circle />
                 </View>
               ) : (
-                <Ionicons name={focused ? meta.icon : (`${meta.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={25} color={color} />
+                <Ionicons name={focused ? meta.icon : (`${meta.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={27} color={color} />
               )}
               {count > 0 ? (
                 <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -160,7 +160,6 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
                 </View>
               ) : null}
             </View>
-            <Text style={[styles.label, { color }]}>{meta.label}</Text>
           </Pressable>
         );
       })}
@@ -203,7 +202,9 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 44 },
   label: { fontSize: 11, fontWeight: '700' },
+  iconBox: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   photo: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  phonePhoto: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
   photoOn: { borderColor: Brand.saffron },
   badge: {
     position: 'absolute',

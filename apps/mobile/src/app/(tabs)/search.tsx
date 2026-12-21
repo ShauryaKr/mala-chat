@@ -189,7 +189,7 @@ export default function SearchTab() {
   }
 
   async function invite() {
-    const message = 'Join me on Mala.chat, the chat app that translates for you: https://mala.chat';
+    const message = 'Join me on Mala.chat, multi-lingual social app: https://mala.chat';
     try {
       await Share.share({ message });
     } catch {
