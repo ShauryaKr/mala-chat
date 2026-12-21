@@ -7,6 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
 import { PressableLabel } from '@/components/pressable-label';
+import { SmallButton } from '@/components/small-button';
 import { Stats } from '@/components/stats';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
@@ -20,7 +21,7 @@ type Person = { id: string; display_name: string; username: string | null; langu
 type Relation = {
   followers: number; following: number; i_follow: boolean; follows_me: boolean;
   chat_status: 'active' | 'request' | 'declined' | null; requested_by_me: boolean; direct_ok: boolean;
-  requested: boolean; is_private: boolean; can_message: boolean;
+  requested: boolean; is_private: boolean; can_message: boolean; asked_me?: boolean;
 };
 
 /** Another person's profile: photo (if they allow it), name, language and bio, with Follow and Message. */
@@ -31,6 +32,7 @@ export default function PersonScreen() {
   const [error, setError] = useState('');
   const call = useStartCall(setError);
   const [relation, setRelation] = useState<Relation>();
+  const [answering, setAnswering] = useState(false);
   const [following, setFollowing] = useState(false);
   const [unfollowAsk, setUnfollowAsk] = useState(false);
   const [blockAsk, setBlockAsk] = useState(false);
@@ -99,6 +101,16 @@ export default function PersonScreen() {
     }
   }
 
+  async function answerRequest(action: 'confirm' | 'delete') {
+    if (!person) return;
+    setAnswering(true);
+    setError('');
+    const { error: failed } = await supabase.rpc('respond_follow_requests', { p_requesters: [person.id], p_action: action });
+    setAnswering(false);
+    if (failed) return setError('Couldn’t do that. Check your internet and try again.');
+    loadRelation();
+  }
+
   // A private account's posts are hidden until they approve you.
   const locked = !!relation && relation.is_private && !relation.i_follow && person?.id !== profile?.id;
 
@@ -113,6 +125,17 @@ export default function PersonScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
+          {relation?.asked_me && person.id !== profile!.id ? (
+            <View style={styles.asked} accessibilityLabel={`${person.display_name} requested to follow you`}>
+              <Text style={styles.askedText}>
+                <Text style={styles.askedName}>{person.username ?? person.display_name}</Text> requested to follow you.
+              </Text>
+              <View style={styles.askedButtons}>
+                <SmallButton label="Confirm" accessibilityLabel={`Confirm ${person.display_name}`} disabled={answering} onPress={() => answerRequest('confirm')} />
+                <SmallButton quiet label="Delete" accessibilityLabel={`Delete request from ${person.display_name}`} disabled={answering} onPress={() => answerRequest('delete')} />
+              </View>
+            </View>
+          ) : null}
           <View style={styles.top}>
             <Avatar path={person.avatar_path} name={person.display_name} size={88} />
             <Stats followers={relation?.followers ?? 0} following={relation?.following ?? 0} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'following' } })} />
@@ -182,6 +205,10 @@ const styles = StyleSheet.create({
   note: { color: Brand.gray, fontSize: 14 },
   flex: { flex: 1 },
   soon: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, alignItems: 'center' },
+  asked: { backgroundColor: Brand.surface, borderRadius: 14, padding: 14, gap: 10 },
+  askedText: { color: Brand.silver, fontSize: 14 },
+  askedName: { color: Brand.white, fontWeight: '800' },
+  askedButtons: { flexDirection: 'row', gap: 10 },
   soonText: { color: Brand.gray, fontSize: 14, textAlign: 'center' },
   lock: { alignItems: 'center', gap: 10, paddingVertical: 28 },
   lockRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: Brand.white, alignItems: 'center', justifyContent: 'center' },
