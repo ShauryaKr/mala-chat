@@ -13,7 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { dayGroup, shortAgo } from '@/lib/time';
 
 export type Item = {
-  kind: 'request' | 'follow';
+  kind: 'request' | 'follow' | 'accepted';
   user_id: string;
   display_name: string;
   username: string | null;
@@ -110,7 +110,7 @@ export default function Notifications() {
                         <Avatar path={item.avatar_path} name={item.display_name} size={48} />
                         <Text style={styles.text}>
                           <Text style={styles.bold}>{item.username ?? item.display_name}</Text>
-                          {item.kind === 'request' ? ' requested to follow you. ' : ' started following you. '}
+                          {item.kind === 'request' ? ' requested to follow you. ' : item.kind === 'accepted' ? ' accepted your follow request. ' : ' started following you. '}
                           <Text style={styles.time}>{shortAgo(item.created_at)}</Text>
                         </Text>
                       </Pressable>
