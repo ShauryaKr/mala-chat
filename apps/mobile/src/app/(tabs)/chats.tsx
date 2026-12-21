@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { ErrorText } from '@/components/form';
+import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
@@ -19,12 +19,14 @@ type Chat = {
   avatar_path: string | null;
   last_message: string | null;
   unread: number;
+  muted: boolean;
 };
 
 function ChatsList() {
   const [chats, setChats] = useState<Chat[]>();
   const [requests, setRequests] = useState(0);
   const [error, setError] = useState('');
+  const [options, setOptions] = useState<{ chat: Chat; step: 'menu' | 'mute' | 'delete' } | null>(null);
 
   const load = useCallback(async () => {
     const { data, error: failed } = await supabase.rpc('chat_list');
@@ -35,6 +37,30 @@ function ChatsList() {
   }, []);
 
   useLiveReload(load);
+
+  async function mute(chat: Chat, hours: number | null) {
+    setOptions(null);
+    const { error: problem } = await supabase.rpc('mute_chat', { p_conversation: chat.conversation_id, p_hours: hours });
+    if (problem) return setError('Couldn’t mute. Try again.');
+    load();
+  }
+  async function unmute(chat: Chat) {
+    setOptions(null);
+    const { error: problem } = await supabase.rpc('unmute_chat', { p_conversation: chat.conversation_id });
+    if (problem) return setError('Couldn’t unmute. Try again.');
+    load();
+  }
+  async function deleteChat(chat: Chat) {
+    setOptions(null);
+    const { error: problem } = await supabase.rpc('delete_chat', { p_conversation: chat.conversation_id });
+    if (problem) return setError('Couldn’t delete the chat. Try again.');
+    setChats((current) => current?.filter((c) => c.conversation_id !== chat.conversation_id));
+    load();
+  }
+  const webMenu = (chat: Chat) =>
+    (Platform.OS === 'web'
+      ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); setOptions({ chat, step: 'menu' }); } }
+      : {}) as object;
   useFocusEffect(
     useCallback(() => {
       load();
@@ -51,6 +77,42 @@ function ChatsList() {
   return (
     <>
       <ErrorText message={error} />
+      <Modal visible={!!options} transparent animationType="fade" onRequestClose={() => setOptions(null)}>
+        <Pressable style={styles.shade} onPress={() => setOptions(null)}>
+          {options ? (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>{options.chat.name}</Text>
+              {options.step === 'menu' ? (
+                <>
+                  {options.chat.muted ? (
+                    <Button label="Unmute" onPress={() => unmute(options.chat)} />
+                  ) : (
+                    <Button label="Mute" onPress={() => setOptions({ chat: options.chat, step: 'mute' })} />
+                  )}
+                  <Button label="Delete chat" onPress={() => setOptions({ chat: options.chat, step: 'delete' })} />
+                </>
+              ) : null}
+              {options.step === 'mute' ? (
+                <>
+                  <Text style={styles.cardText}>You won’t see a number for new messages while it’s muted.</Text>
+                  <Button label="8 hours" onPress={() => mute(options.chat, 8)} />
+                  <Button label="1 week" onPress={() => mute(options.chat, 168)} />
+                  <Button label="Always" onPress={() => mute(options.chat, null)} />
+                </>
+              ) : null}
+              {options.step === 'delete' ? (
+                <>
+                  <Text style={styles.cardText}>
+                    This clears the chat for you only. They keep theirs. If they message you again, the chat comes back with only the new messages.
+                  </Text>
+                  <Button label="Delete chat" onPress={() => deleteChat(options.chat)} />
+                </>
+              ) : null}
+              <LinkButton label="Cancel" onPress={() => setOptions(null)} />
+            </View>
+          ) : null}
+        </Pressable>
+      </Modal>
       <FlatList
         data={chats ?? []}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
@@ -71,6 +133,9 @@ function ChatsList() {
           <Pressable
             accessibilityRole="button"
             style={styles.row}
+            onLongPress={() => setOptions({ chat: item, step: 'menu' })}
+            delayLongPress={350}
+            {...webMenu(item)}
             onPress={() =>
               router.push({ pathname: '/chat/[id]', params: { id: item.conversation_id, name: item.name } })
             }>
@@ -81,6 +146,7 @@ function ChatsList() {
                 {item.last_message ?? 'Say hello'}
               </Text>
             </View>
+            {item.muted ? <Ionicons name="notifications-off-outline" size={18} color={Brand.gray} accessibilityLabel="Muted" /> : null}
             {item.unread > 0 ? (
               <View style={styles.badge} accessibilityLabel={`${item.unread} unread`}>
                 <Text style={styles.badgeText}>{badgeText(item.unread)}</Text>
@@ -133,6 +199,10 @@ export default function Chats() {
 }
 
 const styles = StyleSheet.create({
+  shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
+  card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
+  cardText: { color: Brand.silver, fontSize: 14 },
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
   requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   requestsText: { flex: 1, color: Brand.white, fontSize: 16, fontWeight: '600' },

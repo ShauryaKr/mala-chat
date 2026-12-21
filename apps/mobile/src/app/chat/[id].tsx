@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -31,10 +32,12 @@ type Message = {
   duration_seconds: number | null;
   edited_at: string | null;
   deleted_at: string | null;
+  reply_to: string | null;
+  forwarded: boolean;
   created_at: string;
 };
 const COLUMNS =
-  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_size, duration_seconds, edited_at, deleted_at, created_at';
+  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, created_at';
 
 // The recorder and the player need expo-audio, which an older phone app may not have.
 const Recorder = canRecord
@@ -45,6 +48,8 @@ const Player = canRecord
   : undefined;
 type Row = Message & { message_translations?: { language: string; body: string }[] };
 
+const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+type Reaction = { message_id: string; user_id: string; emoji: string };
 const EDIT_WINDOW_MS = 60 * 60 * 1000;
 type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: string };
 const REPORT_REASONS: [string, string][] = [
@@ -106,6 +111,12 @@ export default function Chat() {
   const [chatState, setChatState] = useState<{ status: string; requested_by: string | null }>();
   const [members, setMembers] = useState<Member[]>([]);
   const [reporting, setReporting] = useState<Message | null>(null);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [quotes, setQuotes] = useState<Record<string, Message | null>>({});
+  const [forwarding, setForwarding] = useState<Message | null>(null);
+  const [forwardList, setForwardList] = useState<{ conversation_id: string; name: string }[]>();
+  const listRef = useRef<FlatList<Message>>(null);
   const [notice, setNotice] = useState('');
   const triedMembers = useRef('');
   const startCall = useStartCall(setError);
@@ -131,6 +142,28 @@ export default function Chat() {
       return next;
     });
   }, [id, language]);
+
+  const loadReactions = useCallback(async () => {
+    const { data } = await supabase.rpc('chat_reactions', { p_conversation: id });
+    if (data) setReactions(data as Reaction[]);
+  }, [id]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadReactions();
+  }, [loadReactions, messages.length]);
+  useLiveReload(loadReactions);
+
+  // A reply may point at an older message that isn't loaded yet. Fetch the missing ones once.
+  useEffect(() => {
+    const missing = [...new Set(messages.map((m) => m.reply_to).filter((r): r is string => !!r))].filter(
+      (r) => !messages.some((m) => m.id === r) && !(r in quotes),
+    );
+    if (!missing.length) return;
+    setQuotes((current) => ({ ...current, ...Object.fromEntries(missing.map((r) => [r, null])) }));
+    supabase.from('messages').select(COLUMNS).in('id', missing).then(({ data }) => {
+      if (data) setQuotes((current) => ({ ...current, ...Object.fromEntries((data as Message[]).map((m) => [m.id, m])) }));
+    });
+  }, [messages, quotes]);
 
   useEffect(() => {
     const channel = supabase
@@ -273,11 +306,12 @@ export default function Chat() {
   async function insert(fields: Record<string, unknown>) {
     const { data, error: problem } = await supabase
       .from('messages')
-      .insert({ conversation_id: id, sender_id: me, original_language: language, ...fields })
+      .insert({ conversation_id: id, sender_id: me, original_language: language, ...(replyTo ? { reply_to: replyTo.id } : {}), ...fields })
       .select(COLUMNS)
       .single();
     if (problem) throw new Error(problem.message);
     setMessages((current) => merge(current, [data as Message]));
+    setReplyTo(null);
   }
 
   /** Runs one send, with the busy flag and a readable error. */
@@ -408,6 +442,75 @@ export default function Chat() {
     setWanted((c) => ({ ...c, [message.id]: true }));
   }
 
+  const find = (messageId: string) => messages.find((m) => m.id === messageId) ?? quotes[messageId] ?? undefined;
+  const senderName = (m: Message) => (m.sender_id === me ? 'You' : isCommunity ? memberName(m.sender_id) || 'Member' : (name ?? 'Them'));
+  const preview = (m: Message) =>
+    m.deleted_at ? 'This message was deleted'
+    : m.kind === 'voice' ? 'Voice message'
+    : m.original_text ? (translations[m.id] ?? m.original_text)
+    : m.kind === 'image' ? 'Photo' : m.kind === 'video' ? 'Video' : 'File';
+
+  function startReply(message: Message) {
+    setMenu(null);
+    setEditing(null);
+    setReplyTo(message);
+  }
+
+  async function copyText(message: Message) {
+    setMenu(null);
+    const shown = translations[message.id] && !originals[message.id] && message.sender_id !== me ? translations[message.id] : message.original_text;
+    if (!shown) return;
+    try {
+      await Clipboard.setStringAsync(shown);
+      setNotice('Copied');
+    } catch {
+      setError('Couldn’t copy.');
+    }
+  }
+
+  async function react(message: Message, emoji: string) {
+    setMenu(null);
+    setError('');
+    const mineNow = reactions.find((r) => r.message_id === message.id && r.user_id === me);
+    setReactions((current) => {
+      const rest = current.filter((r) => !(r.message_id === message.id && r.user_id === me));
+      return mineNow?.emoji === emoji ? rest : [...rest, { message_id: message.id, user_id: me, emoji }];
+    });
+    const { error: problem } = await supabase.rpc('react_message', { p_message: message.id, p_emoji: emoji });
+    if (problem) setError('Couldn’t add that reaction.');
+    loadReactions();
+  }
+
+  async function openForward(message: Message) {
+    setMenu(null);
+    setForwarding(message);
+    setForwardList(undefined);
+    const { data } = await supabase.rpc('chat_list');
+    setForwardList(((data as { conversation_id: string; name: string }[] | null) ?? []).filter((c) => c.conversation_id !== id));
+  }
+
+  async function forwardTo(target: string) {
+    const message = forwarding;
+    setForwarding(null);
+    if (!message?.original_text) return;
+    const { error: problem } = await supabase.from('messages').insert({
+      conversation_id: target,
+      sender_id: me,
+      kind: 'text',
+      original_text: message.original_text,
+      original_language: message.original_language,
+      forwarded: true,
+    });
+    if (problem) return setError(/row-level security/i.test(problem.message) ? 'You can’t send to that chat right now.' : problem.message);
+    setNotice('Forwarded');
+  }
+
+  function jumpTo(messageId: string) {
+    const index = messages.findIndex((m) => m.id === messageId);
+    if (index < 0) return setNotice('That message is further up.');
+    listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+  }
+
   const canEdit = (m: Message) =>
     m.sender_id === me && !m.deleted_at && m.kind !== 'voice' && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
   // Long-press on a phone, right-click on the website.
@@ -473,6 +576,23 @@ export default function Chat() {
           ) : null}
         </Pressable>
       </Modal>
+      <Modal visible={!!forwarding} transparent animationType="fade" onRequestClose={() => setForwarding(null)}>
+        <Pressable style={styles.shade} onPress={() => setForwarding(null)}>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Forward to…</Text>
+            {!forwardList ? <Text style={styles.text}>Loading…</Text> : null}
+            {forwardList && forwardList.length === 0 ? <Text style={styles.text}>You have no other chats yet.</Text> : null}
+            <ScrollView style={styles.forwardScroll}>
+              {(forwardList ?? []).map((c) => (
+                <Pressable key={c.conversation_id} accessibilityRole="button" style={styles.forwardRow} onPress={() => forwardTo(c.conversation_id)}>
+                  <Text style={styles.text}>{c.name}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <LinkButton label="Cancel" onPress={() => setForwarding(null)} />
+          </View>
+        </Pressable>
+      </Modal>
       <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
         <Pressable style={styles.shade} onPress={() => setMenu(null)}>
           {menu ? (
@@ -489,6 +609,23 @@ export default function Chat() {
                 <>
                   <Text style={styles.cardTitle}>Message</Text>
                   {menu.note ? <Text style={styles.text}>{menu.note}</Text> : null}
+                  {!menu.item.deleted_at ? (
+                    <View style={styles.emojiRow}>
+                      {REACTIONS.map((emoji) => {
+                        const on = reactions.some((r) => r.message_id === menu.item.id && r.user_id === me && r.emoji === emoji);
+                        return (
+                          <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`React ${emoji}`} onPress={() => react(menu.item, emoji)} style={[styles.emojiBtn, on && styles.emojiOn]}>
+                            <Text style={styles.emoji}>{emoji}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                  {!menu.item.deleted_at ? <Button label="Reply" onPress={() => startReply(menu.item)} /> : null}
+                  {menu.item.original_text && !menu.item.deleted_at ? <Button label="Copy" onPress={() => copyText(menu.item)} /> : null}
+                  {menu.item.kind === 'text' && menu.item.original_text && !menu.item.deleted_at ? (
+                    <Button label="Forward" onPress={() => openForward(menu.item)} />
+                  ) : null}
                   {translatable(menu.item) && !translations[menu.item.id] ? (
                     <Button label="Translate" onPress={() => translateFromMenu(menu.item)} />
                   ) : null}
@@ -518,8 +655,10 @@ export default function Chat() {
         behavior={Platform.OS === 'web' ? undefined : 'padding'}
         keyboardVerticalOffset={insets.top}>
         <FlatList
+          ref={listRef}
           inverted
           data={messages}
+          onScrollToIndexFailed={() => setNotice('That message is further up.')}
           keyExtractor={(m) => m.id}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={VIEWABILITY}
@@ -563,6 +702,19 @@ export default function Chat() {
                 {isCommunity && !mine && memberName(item.sender_id) ? (
                   <Text style={styles.sender}>{memberName(item.sender_id)}</Text>
                 ) : null}
+                {item.forwarded ? <Text style={noteStyle}>↪ Forwarded</Text> : null}
+                {item.reply_to ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Go to the original message" onPress={() => jumpTo(item.reply_to!)} style={[styles.quote, mine && styles.quoteMine]}>
+                    {find(item.reply_to) ? (
+                      <>
+                        <Text style={[styles.quoteName, mine && styles.textMine]} numberOfLines={1}>{senderName(find(item.reply_to)!)}</Text>
+                        <Text style={[styles.quoteText, mine && styles.textMine]} numberOfLines={2}>{preview(find(item.reply_to)!)}</Text>
+                      </>
+                    ) : (
+                      <Text style={[styles.quoteText, mine && styles.textMine]}>Original message unavailable</Text>
+                    )}
+                  </Pressable>
+                ) : null}
                 {voice ? (
                   Player && item.audio_path ? (
                     <Player path={item.audio_path} seconds={item.duration_seconds} mine={mine} />
@@ -593,6 +745,23 @@ export default function Chat() {
                   </Text>
                 ) : null}
                 {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
+                {(() => {
+                  const mine_ = reactions.filter((r) => r.message_id === item.id);
+                  if (!mine_.length) return null;
+                  const groups = REACTIONS.map((e) => [e, mine_.filter((r) => r.emoji === e)] as const).filter(([, list]) => list.length);
+                  return (
+                    <View style={styles.chips}>
+                      {groups.map(([emoji, list]) => {
+                        const own = list.some((r) => r.user_id === me);
+                        return (
+                          <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`${emoji} ${list.length}`} onPress={() => (own ? react(item, emoji) : undefined)} style={[styles.chip, own && styles.chipOwn]}>
+                            <Text style={styles.chipText}>{emoji}{list.length > 1 ? ` ${list.length}` : ''}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  );
+                })()}
               </Pressable>
             );
           }}
@@ -636,6 +805,17 @@ export default function Chat() {
               </Pressable>
             ) : null}
           </ScrollView>
+        ) : null}
+        {replyTo ? (
+          <View style={styles.banner}>
+            <View style={styles.replyWords}>
+              <Text style={styles.quoteNameBar} numberOfLines={1}>Replying to {senderName(replyTo)}</Text>
+              <Text style={styles.bannerText} numberOfLines={1}>{preview(replyTo)}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" onPress={() => setReplyTo(null)} hitSlop={8}>
+              <Ionicons name="close" size={20} color={Brand.silver} />
+            </Pressable>
+          </View>
         ) : null}
         {editing ? (
           <View style={styles.banner}>
@@ -711,6 +891,22 @@ const styles = StyleSheet.create({
   remove: { position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: Brand.dangerFill, alignItems: 'center', justifyContent: 'center' },
   banner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, minHeight: 36, backgroundColor: Brand.surface, borderRadius: 12 },
   bannerText: { color: Brand.silver, fontSize: 14 },
+  emojiRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  emojiBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  emojiOn: { backgroundColor: Brand.raised },
+  emoji: { fontSize: 26 },
+  forwardScroll: { maxHeight: 320 },
+  forwardRow: { minHeight: 48, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: Brand.raised },
+  quote: { borderLeftWidth: 3, borderLeftColor: Brand.saffron, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, gap: 2 },
+  quoteMine: { borderLeftColor: Brand.onSaffron, backgroundColor: 'rgba(0,0,0,0.12)' },
+  quoteName: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
+  quoteNameBar: { color: Brand.saffron, fontSize: 13, fontWeight: '700' },
+  quoteText: { color: Brand.silver, fontSize: 13 },
+  replyWords: { flex: 1, paddingVertical: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 2 },
+  chip: { borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: 'rgba(255,255,255,0.14)' },
+  chipOwn: { borderWidth: 1, borderColor: Brand.saffron },
+  chipText: { color: Brand.white, fontSize: 14 },
   text: { color: Brand.white, fontSize: 16 },
   textMine: { color: Brand.onSaffron },
   note: { color: Brand.white, opacity: 0.6, fontSize: 12 },
