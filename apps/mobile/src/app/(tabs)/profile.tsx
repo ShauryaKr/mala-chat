@@ -29,7 +29,7 @@ export default function ProfileScreen() {
     <Page title={profile!.username ? `@${profile!.username}` : profile!.display_name} action={{ label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.top}>
-          <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} />
+          <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} circle />
           <Stats followers={counts.followers} following={counts.following} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'following' } })} />
         </View>
         <View style={styles.who}>

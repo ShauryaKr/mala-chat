@@ -6,13 +6,15 @@ import { Brand } from '@/constants/brand';
 import { supabase } from '@/lib/supabase';
 
 /** Shows the photo, or the first letter of the name. `uri` previews a photo not yet uploaded. */
-export function Avatar({ path, uri, name, size = 44, bucket = 'avatars' }: {
+export function Avatar({ path, uri, name, size = 44, bucket = 'avatars', circle }: {
   path?: string | null;
   /** Storage bucket: people use 'avatars', communities use 'community-avatars'. */
   bucket?: 'avatars' | 'community-avatars';
   uri?: string;
   name: string;
   size?: number;
+  /** A full circle, for profile photos. Everywhere else photos are rounded squares. */
+  circle?: boolean;
 }) {
   const [signed, setSigned] = useState<{ path: string; url: string }>();
 
@@ -25,7 +27,7 @@ export function Avatar({ path, uri, name, size = 44, bucket = 'avatars' }: {
 
   const source = uri ?? (path && signed?.path === path ? signed.url : undefined);
   // Rounded squares, not circles: the Mala.chat look.
-  const round = { width: size, height: size, borderRadius: Math.round(size * 0.3) };
+  const round = { width: size, height: size, borderRadius: circle ? size / 2 : Math.round(size * 0.3) };
   return source ? (
     <Image source={{ uri: source }} style={round} contentFit="cover" />
   ) : (

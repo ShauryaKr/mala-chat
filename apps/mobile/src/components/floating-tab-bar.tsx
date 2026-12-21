@@ -72,7 +72,7 @@ function SideMenu({ state, navigateToTab }: BottomTabBarProps) {
               <View>
                 {route.name === 'profile' && profile ? (
                   <View style={[styles.photo, focused && styles.photoOn]}>
-                    <Avatar path={profile.avatar_path} name={profile.display_name} size={24} />
+                    <Avatar path={profile.avatar_path} name={profile.display_name} size={24} circle />
                   </View>
                 ) : (
                   <Ionicons name={focused ? meta.icon : (`${meta.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={26} color={color} />
@@ -148,7 +148,7 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
             <View>
               {route.name === 'profile' && profile ? (
                 <View style={[styles.photo, focused && styles.photoOn]}>
-                  <Avatar path={profile.avatar_path} name={profile.display_name} size={24} />
+                  <Avatar path={profile.avatar_path} name={profile.display_name} size={24} circle />
                 </View>
               ) : (
                 <Ionicons name={focused ? meta.icon : (`${meta.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={25} color={color} />

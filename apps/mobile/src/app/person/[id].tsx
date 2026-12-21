@@ -137,7 +137,7 @@ export default function PersonScreen() {
             </View>
           ) : null}
           <View style={styles.top}>
-            <Avatar path={person.avatar_path} name={person.display_name} size={88} />
+            <Avatar path={person.avatar_path} name={person.display_name} size={88} circle />
             <Stats followers={relation?.followers ?? 0} following={relation?.following ?? 0} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'following' } })} />
           </View>
           <View style={styles.words}>
