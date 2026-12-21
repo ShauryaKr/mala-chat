@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
@@ -7,6 +7,7 @@ import { ErrorText } from '@/components/form';
 import { Page } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
 type Person = { user_id: string; display_name: string; username: string | null; language: string; avatar_path: string | null };
@@ -18,12 +19,17 @@ export default function FollowList() {
   const [people, setPeople] = useState<Person[]>();
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = useCallback(() => {
     supabase.rpc('follow_list', { p_user: id, p_kind: which }).then(({ data, error: failed }) => {
       if (failed) return setError('Couldn’t load this list. Check your internet.');
+      setError('');
       setPeople(data as Person[]);
     });
   }, [id, which]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useLiveReload(load);
 
   return (
     <Page title={which === 'followers' ? 'Followers' : 'Following'} back>

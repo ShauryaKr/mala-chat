@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
 type Blocked = { user_id: string; display_name: string; username: string | null };
@@ -21,6 +22,7 @@ export function BlockedPeople() {
   useEffect(() => {
     load();
   }, [load]);
+  useLiveReload(load);
 
   async function unblock(person: Blocked) {
     setBusy(person.user_id);

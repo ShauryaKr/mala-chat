@@ -8,6 +8,7 @@ import { ErrorText } from '@/components/form';
 import { Page } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
 import { Brand } from '@/constants/brand';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { shortAgo } from '@/lib/time';
 
@@ -47,6 +48,7 @@ export default function Requests() {
       load();
     }, [load]),
   );
+  useLiveReload(load);
 
   const list = (requests ?? []).filter((request) => request.known === (tab === 'known'));
 

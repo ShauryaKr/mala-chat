@@ -8,6 +8,7 @@ import { ErrorText } from '@/components/form';
 import { Page } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
 import { Brand } from '@/constants/brand';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { dayGroup, shortAgo } from '@/lib/time';
 
@@ -42,6 +43,7 @@ export default function Notifications() {
       load();
     }, [load]),
   );
+  useLiveReload(load);
 
   async function act(item: Item, run: () => PromiseLike<{ error: unknown }>) {
     setBusy(item.user_id);

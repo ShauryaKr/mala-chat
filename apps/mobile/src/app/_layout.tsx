@@ -13,6 +13,7 @@ import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { useSessionWatch } from '@/lib/session-watch';
 import { HyperlocalProvider } from '@/lib/hyperlocal';
+import { LiveProvider } from '@/lib/live';
 import { UnreadProvider } from '@/lib/unread';
 import { supabase } from '@/lib/supabase';
 
@@ -116,6 +117,7 @@ function AppLayout() {
 
   return (
     <SessionContext.Provider value={{ session, profile, settings, saveSettings, reloadProfile }}>
+      <LiveProvider userId={profile?.id}>
       <UnreadProvider enabled={!!profile}>
       <HyperlocalProvider enabled={!!profile}>
       <ThemeProvider value={DarkTheme}>
@@ -148,6 +150,7 @@ function AppLayout() {
       </ThemeProvider>
       </HyperlocalProvider>
       </UnreadProvider>
+      </LiveProvider>
     </SessionContext.Provider>
   );
 }

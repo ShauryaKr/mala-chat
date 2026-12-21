@@ -11,6 +11,7 @@ import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
 type Person = { id: string; display_name: string; username: string | null; language: string; bio: string | null; avatar_path: string | null; conversation_id: string | null };
@@ -47,6 +48,7 @@ export default function PersonScreen() {
     });
   }, [id]);
   useFocusEffect(loadRelation);
+  useLiveReload(loadRelation);
 
   async function toggleFollow() {
     if (!relation) return;

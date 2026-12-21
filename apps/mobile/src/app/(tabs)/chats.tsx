@@ -8,6 +8,7 @@ import { ErrorText } from '@/components/form';
 import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { CallsList } from '@/components/calls-list';
 import { badgeText, useUnread } from '@/lib/unread';
@@ -33,6 +34,7 @@ function ChatsList() {
     if (!asked.error) setRequests((asked.data as unknown[] | null)?.length ?? 0);
   }, []);
 
+  useLiveReload(load);
   useFocusEffect(
     useCallback(() => {
       load();

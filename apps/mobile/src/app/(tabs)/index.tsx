@@ -7,6 +7,7 @@ import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { badgeText } from '@/lib/unread';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
 // DEMO: the people, stories and posts below are made-up samples to show the layout.
@@ -63,11 +64,11 @@ export default function Home() {
   const [news, setNews] = useState(0);
 
   // The dot on the bell: new followers and follow requests since Notifications was last opened.
-  useFocusEffect(
-    useCallback(() => {
-      supabase.rpc('notification_count').then(({ data }) => setNews(typeof data === 'number' ? data : 0));
-    }, []),
-  );
+  const loadNews = useCallback(() => {
+    supabase.rpc('notification_count').then(({ data }) => setNews(typeof data === 'number' ? data : 0));
+  }, []);
+  useFocusEffect(loadNews);
+  useLiveReload(loadNews);
 
   return (
     <Page title="">

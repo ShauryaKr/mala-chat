@@ -8,6 +8,7 @@ import { ErrorText, Field } from '@/components/form';
 import { Page } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
 import { Brand } from '@/constants/brand';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
 type Person = { user_id: string; display_name: string; username: string | null; language: string; avatar_path: string | null };
@@ -35,6 +36,7 @@ export default function FollowRequests() {
       load();
     }, [load]),
   );
+  useLiveReload(load);
 
   async function respond(ids: string[], action: 'confirm' | 'delete') {
     setBusy(true);

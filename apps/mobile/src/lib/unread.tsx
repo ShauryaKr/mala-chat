@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
 type Unread = {
@@ -46,6 +47,10 @@ export function UnreadProvider({ enabled, children }: { enabled: boolean; childr
     clearTimeout(timer.current);
     timer.current = setTimeout(load, SETTLE_MS);
   }, [load]);
+
+  useLiveReload(() => {
+    if (enabled) load();
+  });
 
   useEffect(() => {
     if (!enabled) return;

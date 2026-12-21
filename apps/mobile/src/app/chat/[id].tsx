@@ -13,6 +13,7 @@ import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
 import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotosOrVideos, uploadToChat, type Attachment, type Picked } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
+import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { useUsage } from '@/lib/translation';
@@ -187,6 +188,9 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!isCommunity) loadState();
   }, [isCommunity, loadState]);
+  useLiveReload(() => {
+    if (!isCommunity) loadState();
+  });
   const notActive = !isCommunity && !!chatState && chatState.status !== 'active';
   const iAsked = notActive && chatState?.requested_by === me;
   async function acceptRequest() {
