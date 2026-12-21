@@ -102,10 +102,10 @@ export default function PersonScreen() {
     loadAll();
     supabase.rpc('person_profile', { p_user: id }).then(({ data }) => setPerson((data as Person[] | null)?.[0] ?? null));
   }
-  async function reportPerson(reason: string) {
+  async function reportPerson(reason: string, note?: string) {
     setReportOpen(false);
     setError('');
-    const result = await supabase.rpc('report_person', { p_user: id, p_reason: reason });
+    const result = await supabase.rpc('report_person', { p_user: id, p_reason: reason, p_note: note ?? null });
     if (result.error) return setError(result.error.message);
     setReported(true);
   }

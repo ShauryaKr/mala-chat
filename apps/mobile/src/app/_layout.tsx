@@ -134,6 +134,7 @@ function AppLayout() {
             <Stack.Screen name="new" />
             <Stack.Screen name="requests" />
             <Stack.Screen name="restricted" />
+            <Stack.Screen name="my-reports" />
             <Stack.Screen name="request/[id]" />
             <Stack.Screen name="notifications" />
             <Stack.Screen name="follow-requests" />

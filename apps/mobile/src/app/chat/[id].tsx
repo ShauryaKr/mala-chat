@@ -425,10 +425,10 @@ export default function Chat() {
     if (message.media_path) supabase.storage.from('chat-media').remove([message.media_path]);
   }
 
-  async function report(message: Message, reason: string) {
+  async function report(message: Message, reason: string, note?: string) {
     setReporting(null);
     setError('');
-    const { error: problem } = await supabase.rpc('report_message', { p_message: message.id, p_reason: reason });
+    const { error: problem } = await supabase.rpc('report_message', { p_message: message.id, p_reason: reason, p_note: note ?? null });
     if (problem) return setError(problem.message);
     setNotice('Thanks. We’ll review it.');
   }
@@ -606,7 +606,7 @@ export default function Chat() {
           <GlassItem icon="close-outline" label="Cancel" onPress={() => setAttaching(false)} />
         </GlassPanel>
       </GlassModal>
-      <ReportSheet visible={!!reporting} title="Report message" onClose={() => setReporting(null)} onPick={(reason) => reporting && report(reporting, reason)} />
+      <ReportSheet visible={!!reporting} title="Report message" onClose={() => setReporting(null)} onPick={(reason, note) => reporting && report(reporting, reason, note)} />
       <GlassModal visible={forwardOpen} onClose={() => setForwardOpen(false)}>
         <GlassPanel style={styles.sendPanel}>
           <View style={styles.sendHead}>

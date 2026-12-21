@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -243,6 +244,7 @@ export default function SettingsScreen() {
           </View>
           <Text style={styles.hint}>If this is on, you never appear when people search usernames. Only someone who types your phone number can find you. Your number is never shown to anyone.</Text>
           <BlockedPeople />
+          <LinkButton label="My reports" onPress={() => router.push('/my-reports')} />
         </Section>
 
         <Section title="Location">
