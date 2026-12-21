@@ -20,6 +20,8 @@ import { supabase } from '@/lib/supabase';
 
 type Person = { id: string; display_name: string; username: string | null; language: string; bio: string | null; avatar_path: string | null; conversation_id: string | null };
 
+type Safety = { block_kind: 'personal' | 'complete' | null; restricted: boolean; username: string | null; avatar_path: string | null };
+
 type Relation = {
   followers: number; following: number; i_follow: boolean; follows_me: boolean;
   chat_status: 'active' | 'request' | 'declined' | null; requested_by_me: boolean; direct_ok: boolean;
@@ -40,6 +42,8 @@ export default function PersonScreen() {
   const [blockOpen, setBlockOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reported, setReported] = useState(false);
+  const [safety, setSafety] = useState<Safety>();
+  const [doing, setDoing] = useState(false);
 
   useEffect(() => {
     supabase.rpc('person_profile', { p_user: id }).then(({ data, error: failed }) => {
@@ -54,8 +58,29 @@ export default function PersonScreen() {
       if (row) setRelation(row);
     });
   }, [id]);
-  useFocusEffect(loadRelation);
-  useLiveReload(loadRelation);
+  const loadSafety = useCallback(() => {
+    supabase.rpc('person_safety', { p_user: id }).then(({ data }) => {
+      const row = (data as Safety[] | null)?.[0];
+      if (row) setSafety(row);
+    });
+  }, [id]);
+  const loadAll = useCallback(() => {
+    loadRelation();
+    loadSafety();
+  }, [loadRelation, loadSafety]);
+  useFocusEffect(loadAll);
+  useLiveReload(loadAll);
+
+  /** Unblock, switch the kind of block, or restrict, then reload this page. */
+  async function safetyAction(rpc: string, args: Record<string, unknown>) {
+    setDoing(true);
+    setError('');
+    const result = await supabase.rpc(rpc, { p_user: id, ...args });
+    setDoing(false);
+    if (result.error) return setError('Couldn’t do that. Check your internet and try again.');
+    supabase.rpc('person_profile', { p_user: id }).then(({ data }) => setPerson((data as Person[] | null)?.[0] ?? null));
+    loadAll();
+  }
 
   async function toggleFollow() {
     if (!relation) return;
@@ -73,7 +98,9 @@ export default function PersonScreen() {
     setBlockOpen(false);
     const result = await supabase.rpc('block_user', { p_user: id, p_kind: kind });
     if (result.error) return setError('Couldn’t block. Try again.');
-    router.back();
+    setPerson(undefined);
+    loadAll();
+    supabase.rpc('person_profile', { p_user: id }).then(({ data }) => setPerson((data as Person[] | null)?.[0] ?? null));
   }
   async function reportPerson(reason: string) {
     setReportOpen(false);
@@ -127,8 +154,30 @@ export default function PersonScreen() {
 
   return (
     <Page title="Profile" back>
-      {person === undefined ? (
+      {person === undefined || (person === null && safety === undefined) ? (
         <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+      ) : safety?.block_kind ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.top}>
+            <Avatar path={safety.avatar_path} name="?" size={88} circle />
+            <Stats posts={0} followers={0} following={0} />
+          </View>
+          <View style={styles.words}>
+            {safety.username ? <Text style={styles.name}>@{safety.username}</Text> : null}
+            <Text style={styles.note}>
+              {safety.block_kind === 'complete' ? 'Complete block' : 'Personal block'}. They aren’t told.
+            </Text>
+          </View>
+          <ErrorText message={error} />
+          <View style={styles.stack}>
+            <Button label="Unblock" busy={doing} onPress={() => safetyAction('unblock_user', {})} />
+            <PressableLabel
+              label={safety.block_kind === 'complete' ? 'Switch to Personal block' : 'Switch to Complete block'}
+              onPress={() => safetyAction('block_user', { p_kind: safety.block_kind === 'complete' ? 'personal' : 'complete' })}
+            />
+            <PressableLabel label="Restrict instead" onPress={() => safetyAction('restrict_user', {})} />
+          </View>
+        </ScrollView>
       ) : person === null ? (
         <View style={styles.content}>
           <Text style={styles.bio}>This profile isn’t available.</Text>
@@ -194,6 +243,10 @@ export default function PersonScreen() {
           )}
           {person.id !== profile!.id ? (
             <>
+              <LinkButton
+                label={safety?.restricted ? 'Unrestrict this person' : 'Restrict this person'}
+                onPress={() => safetyAction(safety?.restricted ? 'unrestrict_user' : 'restrict_user', {})}
+              />
               <LinkButton label="Block this person" onPress={() => setBlockOpen(true)} />
               <LinkButton label={reported ? 'Reported. Thanks, we’ll review it.' : 'Report this person'} disabled={reported} onPress={() => setReportOpen(true)} />
             </>
@@ -218,6 +271,7 @@ const styles = StyleSheet.create({
   chipText: { color: Brand.silver, fontSize: 13 },
   bio: { color: Brand.white, fontSize: 16, lineHeight: 22 },
   buttons: { flexDirection: 'row', gap: 12 },
+  stack: { gap: 12 },
   note: { color: Brand.gray, fontSize: 14 },
   flex: { flex: 1 },
   soon: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, alignItems: 'center' },

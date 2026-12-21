@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { Button, LinkButton } from '@/components/form';
+import { GlassDialog } from '@/components/glass';
 import { Brand } from '@/constants/brand';
 import { clock, languageName, TRANSLATION_WARNING } from '@/lib/calls';
 import { supabase } from '@/lib/supabase';
@@ -31,25 +32,23 @@ export function useStartCall(onError: (message: string) => void) {
 
   const free = (ask?.seconds_left ?? 0) > 0;
   const modal = (
-    <Modal visible={!!ask} transparent animationType="fade" onRequestClose={() => setAsk(undefined)}>
-      <View style={styles.shade}>
-        {ask ? (
-          <View style={styles.card}>
-            <Text style={styles.title}>{free ? 'Translate this call?' : 'No free translation left today'}</Text>
-            <Text style={styles.text}>
-              {ask.name} speaks {languageName(ask.language)}.{' '}
-              {free
-                ? `With translation, your voices are processed by Gemini. You have ${clock(ask.seconds_left)} free translated minutes left today.`
-                : 'You can still call without translation.'}
-            </Text>
-            {free ? <Text style={styles.warning}>{TRANSLATION_WARNING}</Text> : null}
-            {free ? <Button label="Call with translation" onPress={() => ring(ask.conversation, true)} /> : null}
-            <Button label="Call without translation" onPress={() => ring(ask.conversation, false)} />
-            <LinkButton label="Cancel" onPress={() => setAsk(undefined)} />
-          </View>
-        ) : null}
-      </View>
-    </Modal>
+    <GlassDialog visible={!!ask} onClose={() => setAsk(undefined)}>
+      {ask ? (
+        <>
+          <Text style={styles.title}>{free ? 'Translate this call?' : 'No free translation left today'}</Text>
+          <Text style={styles.text}>
+            {ask.name} speaks {languageName(ask.language)}.{' '}
+            {free
+              ? `With translation, your voices are processed by Gemini. You have ${clock(ask.seconds_left)} free translated minutes left today.`
+              : 'You can still call without translation.'}
+          </Text>
+          {free ? <Text style={styles.warning}>{TRANSLATION_WARNING}</Text> : null}
+          {free ? <Button label="Call with translation" onPress={() => ring(ask.conversation, true)} /> : null}
+          <Button label="Call without translation" onPress={() => ring(ask.conversation, false)} />
+          <LinkButton label="Cancel" onPress={() => setAsk(undefined)} />
+        </>
+      ) : null}
+    </GlassDialog>
   );
   return { start, modal };
 }

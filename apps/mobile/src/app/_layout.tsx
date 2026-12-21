@@ -133,6 +133,7 @@ function AppLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="new" />
             <Stack.Screen name="requests" />
+            <Stack.Screen name="restricted" />
             <Stack.Screen name="request/[id]" />
             <Stack.Screen name="notifications" />
             <Stack.Screen name="follow-requests" />

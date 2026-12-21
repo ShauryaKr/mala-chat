@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMedia } from '@/components/chat-media';
 import { ReportSheet } from '@/components/report-sheet';
-import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
+import { GlassDialog, GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
 import { UsageBar } from '@/components/usage';
@@ -589,28 +589,23 @@ export default function Chat() {
           : { label: 'Voice call', icon: 'call-outline' as const, onPress: () => startCall.start(id) },
       ]}>
       <UsageBar usage={usage} onReset={reset} />
-      <Modal visible={askConsent} transparent animationType="fade" onRequestClose={() => choose(false)}>
-        <View style={styles.shade}>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Translate automatically?</Text>
-            <Text style={styles.text}>
-              This message may be in another language. Translating sends the message (text or voice) to Gemini. You get 50 free translations a day. {TRANSLATION_WARNING}
-            </Text>
-            <Button label="Yes, translate automatically" onPress={() => choose(true)} />
-            <LinkButton label="Not now" onPress={() => choose(false)} />
-          </View>
-        </View>
-      </Modal>
-      <Modal visible={attaching} transparent animationType="fade" onRequestClose={() => setAttaching(false)}>
-        <Pressable style={styles.shade} onPress={() => setAttaching(false)}>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Send</Text>
-            <Button label="Photos or videos" onPress={() => attach(pickPhotosOrVideos)} />
-            {canPickFiles ? <Button label="Files" onPress={() => attach(pickFiles)} /> : null}
-            <LinkButton label="Cancel" onPress={() => setAttaching(false)} />
-          </View>
-        </Pressable>
-      </Modal>
+      <GlassDialog visible={askConsent} onClose={() => choose(false)}>
+        <Text style={styles.cardTitle}>Translate automatically?</Text>
+        <Text style={styles.text}>
+          This message may be in another language. Translating sends the message (text or voice) to Gemini. You get 50 free translations a day. {TRANSLATION_WARNING}
+        </Text>
+        <Button label="Yes, translate automatically" onPress={() => choose(true)} />
+        <LinkButton label="Not now" onPress={() => choose(false)} />
+      </GlassDialog>
+      <GlassModal visible={attaching} onClose={() => setAttaching(false)}>
+        <GlassPanel>
+          <Text style={styles.attachTitle}>Send</Text>
+          <GlassItem icon="images-outline" label="Photos or videos" onPress={() => attach(pickPhotosOrVideos)} />
+          {canPickFiles ? <GlassItem icon="document-outline" label="Files" onPress={() => attach(pickFiles)} /> : null}
+          <GlassDivider />
+          <GlassItem icon="close-outline" label="Cancel" onPress={() => setAttaching(false)} />
+        </GlassPanel>
+      </GlassModal>
       <ReportSheet visible={!!reporting} title="Report message" onClose={() => setReporting(null)} onPick={(reason) => reporting && report(reporting, reason)} />
       <GlassModal visible={forwardOpen} onClose={() => setForwardOpen(false)}>
         <GlassPanel style={styles.sendPanel}>
@@ -954,6 +949,7 @@ const styles = StyleSheet.create({
   remove: { position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: Brand.dangerFill, alignItems: 'center', justifyContent: 'center' },
   banner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, minHeight: 36, backgroundColor: Brand.surface, borderRadius: 12 },
   bannerText: { color: Brand.silver, fontSize: 14 },
+  attachTitle: { color: Brand.white, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
   emojiPanel: { paddingHorizontal: 10, paddingVertical: 8 },
   glassCard: { padding: 20, gap: 12 },
   glassNote: { paddingHorizontal: 20, paddingTop: 12 },

@@ -48,6 +48,15 @@ export function GlassItem({ icon, label, onPress, danger, sub }: {
   );
 }
 
+/** A text-and-buttons dialog in glass: title and words and buttons go inside. */
+export function GlassDialog({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+  return (
+    <GlassModal visible={visible} onClose={onClose}>
+      <GlassPanel style={styles.dialog}>{children}</GlassPanel>
+    </GlassModal>
+  );
+}
+
 export const GlassDivider = () => <View style={styles.divider} />;
 
 const styles = StyleSheet.create({
@@ -60,6 +69,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.14)',
   },
+  dialog: { padding: 20, gap: 12 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 52, paddingHorizontal: 20, paddingVertical: 8 },
   itemPressed: { backgroundColor: 'rgba(255,255,255,0.08)' },
   itemWords: { flex: 1 },

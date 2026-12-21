@@ -1,9 +1,9 @@
 import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Field, LinkButton } from '@/components/form';
+import { GlassModal, GlassPanel } from '@/components/glass';
 import { Brand } from '@/constants/brand';
 import { Countries } from '@/constants/countries';
 
@@ -56,10 +56,11 @@ export function PhoneInput({ country, number, onCountry, onNumber }: {
         />
       </View>
 
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <SafeAreaView style={styles.sheet}>
+      <GlassModal visible={open} onClose={() => setOpen(false)}>
+        <GlassPanel style={styles.sheet}>
           <Field value={search} onChangeText={setSearch} placeholder="Search country or code" accessibilityLabel="Search country" />
           <FlatList
+            style={styles.list}
             data={matches}
             keyExtractor={([code]) => code}
             keyboardShouldPersistTaps="handled"
@@ -77,8 +78,8 @@ export function PhoneInput({ country, number, onCountry, onNumber }: {
             )}
           />
           <LinkButton label="Close" onPress={() => setOpen(false)} />
-        </SafeAreaView>
-      </Modal>
+        </GlassPanel>
+      </GlassModal>
     </View>
   );
 }
@@ -95,6 +96,7 @@ const styles = StyleSheet.create({
   },
   text: { color: Brand.white, fontSize: 17 },
   dial: { color: Brand.gray, fontSize: 15 },
-  sheet: { flex: 1, backgroundColor: Brand.black, padding: 16, gap: 8 },
+  sheet: { padding: 16, gap: 8 },
+  list: { maxHeight: 360 },
   item: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12 },
 });

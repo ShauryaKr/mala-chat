@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, LinkButton } from '@/components/form';
+import { GlassDialog } from '@/components/glass';
 import { Brand } from '@/constants/brand';
 import type { Consent } from '@/lib/hyperlocal';
 
@@ -26,9 +27,8 @@ export function LocationConsent({ visible, onChoose, onCancel }: {
 }) {
   const [choice, setChoice] = useState<Consent>('while');
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.backdrop}>
-        <View style={styles.card} accessibilityViewIsModal>
+    <GlassDialog visible={visible} onClose={onCancel}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.inner}>
           <Text style={styles.title} accessibilityRole="header">Use your location?</Text>
           <Text style={styles.lead}>It is only used to find your neighbourhood. Your position is never saved, and nobody sees it.</Text>
           {CHOICES.map((item) => (
@@ -52,13 +52,14 @@ export function LocationConsent({ visible, onChoose, onCancel }: {
           <Text style={styles.note}>Your phone will ask you next. You can change this any time in its settings.</Text>
           <Button label="Continue" onPress={() => onChoose(choice)} />
           <LinkButton label="Not now" onPress={onCancel} />
-        </View>
-      </View>
-    </Modal>
+      </ScrollView>
+    </GlassDialog>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: { maxHeight: 560 },
+  inner: { gap: 12 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 440, backgroundColor: Brand.surface, borderRadius: 20, padding: 20, gap: 12 },
   title: { color: Brand.white, fontSize: 22, fontWeight: '800' },

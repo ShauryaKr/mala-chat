@@ -27,6 +27,7 @@ type Chat = {
 function ChatsList() {
   const [chats, setChats] = useState<Chat[]>();
   const [requests, setRequests] = useState(0);
+  const [restricted, setRestricted] = useState(0);
   const [error, setError] = useState('');
   const [options, setOptions] = useState<{ chat: Chat; step: 'menu' | 'mute' | 'delete' } | null>(null);
   const [preview, setPreview] = useState<{ sender_id: string; kind: string; original_text: string | null; deleted_at: string | null }[]>();
@@ -44,6 +45,8 @@ function ChatsList() {
     if (!failed) setChats(data as Chat[]);
     const asked = await supabase.rpc('message_requests');
     if (!asked.error) setRequests((asked.data as unknown[] | null)?.length ?? 0);
+    const held = await supabase.rpc('restricted_chats');
+    if (!held.error) setRestricted((held.data as unknown[] | null)?.length ?? 0);
   }, []);
 
   useLiveReload(load);
@@ -137,12 +140,23 @@ function ChatsList() {
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
         keyExtractor={(chat) => chat.conversation_id}
         ListHeaderComponent={
-          requests > 0 ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Message requests, ${requests}`} style={styles.requests} onPress={() => router.push('/requests')}>
-              <Ionicons name="mail-unread-outline" size={22} color={Brand.saffron} />
-              <Text style={styles.requestsText}>Message requests</Text>
-              <View style={styles.badge}><Text style={styles.badgeText}>{badgeText(requests)}</Text></View>
-            </Pressable>
+          requests > 0 || restricted > 0 ? (
+            <View>
+              {requests > 0 ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Message requests, ${requests}`} style={styles.requests} onPress={() => router.push('/requests')}>
+                  <Ionicons name="mail-unread-outline" size={22} color={Brand.saffron} />
+                  <Text style={styles.requestsText}>Message requests</Text>
+                  <View style={styles.badge}><Text style={styles.badgeText}>{badgeText(requests)}</Text></View>
+                </Pressable>
+              ) : null}
+              {restricted > 0 ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Restricted, ${restricted}`} style={styles.requests} onPress={() => router.push('/restricted')}>
+                  <Ionicons name="eye-off-outline" size={22} color={Brand.saffron} />
+                  <Text style={styles.requestsText}>Restricted</Text>
+                  <Text style={styles.restrictedCount}>{restricted}</Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : undefined
         }
         ListEmptyComponent={
@@ -229,6 +243,7 @@ const styles = StyleSheet.create({
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
   requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   requestsText: { flex: 1, color: Brand.white, fontSize: 16, fontWeight: '600' },
+  restrictedCount: { color: Brand.silver, fontSize: 15 },
   newChatText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
   switch: { flexDirection: 'row', backgroundColor: Brand.surface, borderRadius: 12, padding: 3, marginTop: 4, marginBottom: 8 },
   option: { flex: 1, minHeight: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },

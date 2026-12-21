@@ -4,6 +4,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View 
 
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { BlockedPeople } from '@/components/blocked-people';
+import { GlassDialog } from '@/components/glass';
 import { Page } from '@/components/page';
 import { Section } from '@/components/section';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
@@ -290,19 +291,15 @@ export default function SettingsScreen() {
           </Pressable>
         </Section>
       </ScrollView>
-      <Modal visible={confirming} transparent animationType="fade" onRequestClose={() => setConfirming(deleting)}>
-        <View style={styles.shade}>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Delete your account?</Text>
-            <Text style={styles.label}>
-              This can’t be undone. Your profile, photo and all your chats will be erased from our database, for you and for the people you chatted with. To use Mala.chat again you will have to sign up again.
-            </Text>
-            <ErrorText message={deleteError} />
-            <Button label="Delete permanently" onPress={deleteAccount} busy={deleting} />
-            <LinkButton label="Cancel" onPress={() => setConfirming(false)} disabled={deleting} />
-          </View>
-        </View>
-      </Modal>
+      <GlassDialog visible={confirming} onClose={() => !deleting && setConfirming(false)}>
+        <Text style={styles.cardTitle}>Delete your account?</Text>
+        <Text style={styles.label}>
+          This can’t be undone. Your profile, photo and all your chats will be erased from our database, for you and for the people you chatted with. To use Mala.chat again you will have to sign up again.
+        </Text>
+        <ErrorText message={deleteError} />
+        <Button label="Delete permanently" onPress={deleteAccount} busy={deleting} />
+        <LinkButton label="Cancel" onPress={() => setConfirming(false)} disabled={deleting} />
+      </GlassDialog>
     </Page>
   );
 }
