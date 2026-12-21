@@ -64,7 +64,7 @@ function AppLayout() {
     setLoaded({
       userId,
       profile: found.data ? ({ bio: null, username: null, ...found.data } as Profile) : null,
-      settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', ...(hidden.data as Partial<Settings> | null) },
+      settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone', ...(hidden.data as Partial<Settings> | null) },
     });
   }, [userId]);
 
@@ -76,7 +76,7 @@ function AppLayout() {
   const ready = session !== undefined && (!userId || (loaded?.userId === userId && others?.userId === userId));
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
 
-  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone' };
+  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone' };
 
   const saveSettings = useCallback(
     async (changes: Partial<Settings> & { terms_accepted_at?: string }) => {
@@ -87,7 +87,7 @@ function AppLayout() {
         .select('*')
         .single();
       if (failed) return failed.message;
-      setLoaded((current) => current && { ...current, settings: { photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', understood: [], ...(data as Partial<Settings>) } as Settings });
+      setLoaded((current) => current && { ...current, settings: { photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone', understood: [], ...(data as Partial<Settings>) } as Settings });
       return null;
     },
     [userId],
@@ -146,6 +146,8 @@ function AppLayout() {
             <Stack.Screen name="person/[id]" />
             <Stack.Screen name="community/new" />
             <Stack.Screen name="community/[id]" />
+            <Stack.Screen name="group/new" />
+            <Stack.Screen name="group/[id]" />
             <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
           </Stack.Protected>
         </Stack>

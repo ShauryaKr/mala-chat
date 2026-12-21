@@ -220,6 +220,25 @@ export default function SettingsScreen() {
             onPress={async () => setError((await saveSettings({ who_can_message: 'nobody' })) ?? '')}
           />
           <Text style={styles.hint}>People who type your phone number, and people you follow each other with, can always message you.</Text>
+          <Text style={styles.hint}>Who can add me to groups</Text>
+          <Choice
+            on={settings.group_add === 'everyone'}
+            title="Everyone"
+            text="Anyone can add you to a group straight away"
+            onPress={async () => setError((await saveSettings({ group_add: 'everyone' })) ?? '')}
+          />
+          <Choice
+            on={settings.group_add === 'following'}
+            title="People you follow"
+            text="People you follow add you straight away. Everyone else sends an invitation you can accept or decline"
+            onPress={async () => setError((await saveSettings({ group_add: 'following' })) ?? '')}
+          />
+          <Choice
+            on={settings.group_add === 'nobody'}
+            title="No one"
+            text="Everyone sends an invitation first. Nobody can add you without your OK"
+            onPress={async () => setError((await saveSettings({ group_add: 'nobody' })) ?? '')}
+          />
           <Text style={styles.hint}>Who can see my profile photo</Text>
           <Choice
             on={settings.photo_visibility === 'everyone'}

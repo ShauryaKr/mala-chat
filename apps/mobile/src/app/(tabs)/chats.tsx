@@ -22,6 +22,7 @@ type Chat = {
   last_message: string | null;
   unread: number;
   muted: boolean;
+  kind?: 'direct' | 'group';
 };
 
 function ChatsList() {
@@ -111,8 +112,10 @@ function ChatsList() {
                   ) : (
                     <GlassItem icon="notifications-off-outline" label="Mute" onPress={() => setOptions({ chat: options.chat, step: 'mute' })} />
                   )}
-                  <GlassDivider />
-                  <GlassItem icon="trash-outline" label="Delete chat" danger onPress={() => setOptions({ chat: options.chat, step: 'delete' })} />
+                  {options.chat.kind === 'group' ? null : <GlassDivider />}
+                  {options.chat.kind === 'group' ? null : (
+                    <GlassItem icon="trash-outline" label="Delete chat" danger onPress={() => setOptions({ chat: options.chat, step: 'delete' })} />
+                  )}
                 </>
               ) : null}
               {options.step === 'mute' ? (
@@ -170,9 +173,18 @@ function ChatsList() {
             delayLongPress={350}
             {...webMenu(item)}
             onPress={() =>
-              router.push({ pathname: '/chat/[id]', params: { id: item.conversation_id, name: item.name } })
+              router.push({
+                pathname: '/chat/[id]',
+                params: item.kind === 'group'
+                  ? { id: item.conversation_id, name: item.name, community: '1', group: '1' }
+                  : { id: item.conversation_id, name: item.name },
+              })
             }>
-            <Avatar path={item.avatar_path} name={item.name} />
+            {item.kind === 'group' ? (
+              <View style={styles.groupIcon} accessibilityLabel="Group"><Ionicons name="people" size={24} color={Brand.saffron} /></View>
+            ) : (
+              <Avatar path={item.avatar_path} name={item.name} />
+            )}
             <View style={styles.words}>
               <Text style={styles.name}>{item.name}</Text>
               <Text style={[styles.muted, item.unread > 0 && styles.unreadText]} numberOfLines={1}>
@@ -220,6 +232,12 @@ export default function Chats() {
           );
         })}
       </View>
+      {mode === 'chats' ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="New group" style={styles.newGroup} onPress={() => router.push('/group/new')}>
+          <Ionicons name="people-outline" size={22} color={Brand.saffron} />
+          <Text style={styles.newGroupText}>New group</Text>
+        </Pressable>
+      ) : null}
       {mode === 'chats' ? <ChatsList /> : <CallsList />}
     </Page>
   );
@@ -234,6 +252,9 @@ const styles = StyleSheet.create({
   previewText: { color: Brand.white, fontSize: 14 },
   previewTextMine: { color: Brand.onSaffron },
   cardText: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4 },
+  groupIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
+  newGroup: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
+  newGroupText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
   requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   requestsText: { flex: 1, color: Brand.white, fontSize: 16, fontWeight: '600' },
   restrictedCount: { color: Brand.silver, fontSize: 15 },

@@ -54,7 +54,7 @@ const MAX_FORWARD_CHATS = 5;
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 type Reaction = { message_id: string; user_id: string; emoji: string };
 const EDIT_WINDOW_MS = 60 * 60 * 1000;
-type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: string };
+type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: string; banned_until?: string | null };
 // A message counts as "on screen" once it has been mostly visible for a moment. Fast scrolling past doesn't count.
 const VIEWABILITY = { itemVisiblePercentThreshold: 40, minimumViewTime: 250 };
 const EMPTY_CONTENT = { original_text: null, audio_path: null, media_path: null, media_name: null, media_size: null, duration_seconds: null };
@@ -77,9 +77,10 @@ function merge(current: Message[], incoming: Message[]) {
 }
 
 export default function Chat() {
-  const { id, name, community } = useLocalSearchParams<{ id: string; name?: string; community?: string }>();
+  const { id, name, community, group } = useLocalSearchParams<{ id: string; name?: string; community?: string; group?: string }>();
   // A community is a group chat. Everything else works as in a one-to-one chat.
-  const isCommunity = community === '1';
+  const isGroup = group === '1';
+  const isCommunity = community === '1' || isGroup;
   const { profile, settings, saveSettings } = useSession();
   const insets = useSafeAreaInsets();
   const { usage, refresh, reset } = useUsage();
@@ -240,9 +241,12 @@ export default function Chat() {
   }, [id, isCommunity]);
 
   const loadMembers = useCallback(async () => {
-    const { data } = await supabase.rpc('community_members_list', { p_conversation: id });
+    const { data } = await supabase.rpc(isGroup ? 'group_members_list' : 'community_members_list', { p_conversation: id });
     if (data) setMembers(data as Member[]);
-  }, [id]);
+  }, [id, isGroup]);
+  useLiveReload(() => {
+    if (isGroup) loadMembers();
+  });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (isCommunity) loadMembers();
@@ -264,7 +268,11 @@ export default function Chat() {
   }, [notice]);
   const memberName = (userId: string) =>
     members.find((m) => m.user_id === userId)?.display_name ?? (members.length ? 'Former member' : '');
-  const isOwner = members.find((m) => m.user_id === me)?.role === 'owner';
+  const myRole = members.find((m) => m.user_id === me)?.role;
+  // The people who may delete other people's messages: a community's creator, and a group's creator, admins and managers.
+  const isOwner = isGroup ? myRole === 'creator' || myRole === 'admin' || myRole === 'manager' : myRole === 'owner';
+  const myBan = isGroup ? members.find((m) => m.user_id === me)?.banned_until : null;
+  const banned = !!myBan && new Date(myBan).getTime() > Date.now();
 
   // Received text, captions and voice notes can be translated. Only emoji and numbers, photos, videos and files can't.
   const translatable = (m: Message) =>
@@ -570,17 +578,23 @@ export default function Chat() {
 
   return (
     <Page
-      title={name ?? (isCommunity ? 'Community' : 'Chat')}
+      title={name ?? (isGroup ? 'Group' : isCommunity ? 'Community' : 'Chat')}
       subtitle={
         isCommunity
           ? members.length ? `${members.length} ${members.length === 1 ? 'member' : 'members'}` : undefined
           : peer ? `Speaks ${languageName(peer.language)}` : undefined
       }
       back
-      onTitlePress={!isCommunity && personId ? () => router.push({ pathname: '/person/[id]', params: { id: personId } }) : undefined}
+      onTitlePress={isGroup ? () => router.push({ pathname: '/group/[id]', params: { id, name: name ?? '' } }) : !isCommunity && personId ? () => router.push({ pathname: '/person/[id]', params: { id: personId } }) : undefined}
       action={[
         { label: auto ? 'Auto: On' : 'Auto: Off', onPress: () => choose(!auto) },
-        isCommunity
+        isGroup
+          ? {
+              label: 'Group info',
+              icon: 'information-circle-outline' as const,
+              onPress: () => router.push({ pathname: '/group/[id]', params: { id, name: name ?? '' } }),
+            }
+          : isCommunity
           ? {
               label: 'Community info',
               icon: 'information-circle-outline' as const,
@@ -883,6 +897,10 @@ export default function Chat() {
               <Ionicons name="arrow-redo-outline" size={24} color={Brand.saffron} />
             </Pressable>
           </GlassPanel>
+        ) : banned ? (
+          <View style={styles.bar} accessibilityRole="alert">
+            <Text style={styles.warning}>You can read this group but not write until {new Date(myBan!).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.</Text>
+          </View>
         ) : recording && Recorder ? (
           <Recorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={setError} />
         ) : (

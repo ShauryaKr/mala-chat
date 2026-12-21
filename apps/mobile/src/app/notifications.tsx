@@ -24,11 +24,13 @@ export type Item = {
   is_new: boolean;
 };
 
+type Invite = { conversation_id: string; name: string; inviter_id: string | null; inviter_name: string | null; created_at: string };
 const GROUPS = ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days'];
 
 /** Follow requests on top, then what happened in the last 30 days. Likes and comments join when posts exist. */
 export default function Notifications() {
   const [items, setItems] = useState<Item[]>();
+  const [invites, setInvites] = useState<Invite[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [cancelAsk, setCancelAsk] = useState('');
@@ -38,6 +40,8 @@ export default function Notifications() {
     if (failed) return setError('Couldn’t load your notifications. Check your internet.');
     setError('');
     setItems(data as Item[]);
+    const asked = await supabase.rpc('my_group_invites');
+    if (asked.data) setInvites(asked.data as Invite[]);
     supabase.rpc('mark_notifications_seen').then(() => undefined);
   }, []);
   useFocusEffect(
@@ -53,6 +57,19 @@ export default function Notifications() {
     const { error: failed } = await run();
     setBusy('');
     if (failed) return setError('Couldn’t do that. Check your internet and try again.');
+    load();
+  }
+
+  async function answer(invite: Invite, accept: boolean) {
+    setBusy(invite.conversation_id);
+    setError('');
+    const { error: failed } = await supabase.rpc('respond_group_invite', { p_conversation: invite.conversation_id, p_accept: accept });
+    setBusy('');
+    if (failed) {
+      load();
+      return setError(failed.message);
+    }
+    if (accept) router.push({ pathname: '/chat/[id]', params: { id: invite.conversation_id, name: invite.name, community: '1', group: '1' } });
     load();
   }
 
@@ -88,7 +105,27 @@ export default function Notifications() {
               </Pressable>
             ) : null}
 
-            {!anyNew ? (
+            {invites.length > 0 ? (
+              <View style={styles.group}>
+                <Text style={styles.heading} accessibilityRole="header">Group invitations</Text>
+                {invites.map((invite) => (
+                  <View key={invite.conversation_id} style={styles.row}>
+                    <View style={styles.groupIcon}><Ionicons name="people" size={24} color={Brand.saffron} /></View>
+                    <Text style={styles.text}>
+                      <Text style={styles.bold}>{invite.inviter_name ?? 'Someone'}</Text> invited you to <Text style={styles.bold}>{invite.name}</Text>. <Text style={styles.time}>{shortAgo(invite.created_at)}</Text>
+                    </Text>
+                    <View style={styles.buttons}>
+                      <SmallButton label="Join" accessibilityLabel={`Join ${invite.name}`} disabled={busy === invite.conversation_id} onPress={() => answer(invite, true)} />
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Decline ${invite.name}`} style={styles.cross} disabled={busy === invite.conversation_id} onPress={() => answer(invite, false)}>
+                        <Ionicons name="close" size={20} color={Brand.silver} />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {!anyNew && invites.length === 0 ? (
               <View style={styles.caught}>
                 <Ionicons name="checkmark-circle-outline" size={36} color={Brand.silver} />
                 <View style={styles.flex}>
@@ -170,5 +207,6 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   time: { color: Brand.gray },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  groupIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
   cross: { width: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
