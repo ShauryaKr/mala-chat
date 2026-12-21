@@ -20,6 +20,7 @@ export type Item = {
   avatar_path: string | null;
   created_at: string;
   i_follow: boolean;
+  i_requested?: boolean;
   is_new: boolean;
 };
 
@@ -30,6 +31,7 @@ export default function Notifications() {
   const [items, setItems] = useState<Item[]>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const [cancelAsk, setCancelAsk] = useState('');
 
   const load = useCallback(async () => {
     const { data, error: failed } = await supabase.rpc('my_notifications');
@@ -121,6 +123,18 @@ export default function Notifications() {
                         </View>
                       ) : item.i_follow ? (
                         <SmallButton quiet label="Message" accessibilityLabel={`Message ${item.display_name}`} onPress={() => open(item)} />
+                      ) : item.i_requested ? (
+                        <SmallButton
+                          quiet
+                          label={cancelAsk === item.user_id ? 'Cancel request?' : 'Requested'}
+                          accessibilityLabel={cancelAsk === item.user_id ? `Cancel request to ${item.display_name}` : `Requested ${item.display_name}`}
+                          disabled={busy === item.user_id}
+                          onPress={() => {
+                            if (cancelAsk !== item.user_id) return setCancelAsk(item.user_id);
+                            setCancelAsk('');
+                            act(item, () => supabase.rpc('unfollow_user', { p_user: item.user_id }));
+                          }}
+                        />
                       ) : (
                         <SmallButton label="Follow back" accessibilityLabel={`Follow back ${item.display_name}`} disabled={busy === item.user_id} onPress={() => act(item, () => supabase.rpc('follow_user', { p_user: item.user_id }))} />
                       )}
