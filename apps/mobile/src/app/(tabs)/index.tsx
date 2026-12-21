@@ -1,150 +1,127 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
-import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
+import { Page } from '@/components/page';
 import { Brand } from '@/constants/brand';
+import { badgeText } from '@/lib/unread';
 import { supabase } from '@/lib/supabase';
-import { CallsList } from '@/components/calls-list';
-import { badgeText, useUnread } from '@/lib/unread';
 
-type Chat = {
-  conversation_id: string;
-  name: string;
-  avatar_path: string | null;
-  last_message: string | null;
-  unread: number;
-};
+// DEMO: the people, stories and posts below are made-up samples to show the layout.
+// Only the bell works. Real posts and stories come later.
+const STORIES = ['Priya', 'Arjun', 'Meera', 'Kabir', 'Anaya', 'Rohan', 'Sana'];
+const POSTS = [
+  { name: 'Priya Sharma', place: 'Patna', text: 'सुबह की चाय और बारिश ☕🌧️', likes: 1284, comments: 96, tint: '#2A1F14' },
+  { name: 'Arjun Reddy', place: 'Hyderabad', text: 'Weekend trek done. Worth every step. 🏔️', likes: 842, comments: 41, tint: '#14222A' },
+  { name: 'Meera Nair', place: 'Kochi', text: 'ഇന്നത്തെ സൂര്യാസ്തമയം 🌅', likes: 2310, comments: 188, tint: '#2A1417' },
+];
 
-function ChatsList() {
-  const [chats, setChats] = useState<Chat[]>();
-  const [requests, setRequests] = useState(0);
-  const [error, setError] = useState('');
-
-  const load = useCallback(async () => {
-    const { data, error: failed } = await supabase.rpc('chat_list');
-    setError(failed?.message ?? '');
-    if (!failed) setChats(data as Chat[]);
-    const asked = await supabase.rpc('message_requests');
-    if (!asked.error) setRequests((asked.data as unknown[] | null)?.length ?? 0);
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-      const channel = supabase
-        .channel(`list-${Math.random()}`)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, load)
-        .subscribe();
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    }, [load]),
-  );
-
+function Story({ name, own }: { name: string; own?: boolean }) {
   return (
-    <>
-      <ErrorText message={error} />
-      <FlatList
-        data={chats ?? []}
-        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
-        keyExtractor={(chat) => chat.conversation_id}
-        ListHeaderComponent={
-          requests > 0 ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Message requests, ${requests}`} style={styles.requests} onPress={() => router.push('/requests')}>
-              <Ionicons name="mail-unread-outline" size={22} color={Brand.saffron} />
-              <Text style={styles.requestsText}>Message requests</Text>
-              <View style={styles.badge}><Text style={styles.badgeText}>{badgeText(requests)}</Text></View>
-            </Pressable>
-          ) : undefined
-        }
-        ListEmptyComponent={
-          <Text style={styles.muted}>{chats ? 'No chats yet. Tap New chat.' : 'Loading…'}</Text>
-        }
-        renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            style={styles.row}
-            onPress={() =>
-              router.push({ pathname: '/chat/[id]', params: { id: item.conversation_id, name: item.name } })
-            }>
-            <Avatar path={item.avatar_path} name={item.name} />
-            <View style={styles.words}>
-              <Text style={styles.name}>{item.name}</Text>
-              <Text style={[styles.muted, item.unread > 0 && styles.unreadText]} numberOfLines={1}>
-                {item.last_message ?? 'Say hello'}
-              </Text>
-            </View>
-            {item.unread > 0 ? (
-              <View style={styles.badge} accessibilityLabel={`${item.unread} unread`}>
-                <Text style={styles.badgeText}>{badgeText(item.unread)}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-        )}
-      />
-    </>
+    <View style={styles.story} accessibilityLabel={own ? 'Your story' : `${name}'s story`}>
+      <View style={[styles.ring, own && styles.ringOwn]}>
+        <View style={styles.storyFace}>
+          {own ? <Ionicons name="add" size={26} color={Brand.saffron} /> : <Text style={styles.storyInitial}>{name[0]}</Text>}
+        </View>
+      </View>
+      <Text style={styles.storyName} numberOfLines={1}>{own ? 'Your story' : name}</Text>
+    </View>
   );
 }
 
-/** Chats and Calls share the first tab, with a switch at the top. */
-export default function Chats() {
-  const [mode, setMode] = useState<'chats' | 'calls'>('chats');
-  const unread = useUnread();
+function Post({ post }: { post: (typeof POSTS)[number] }) {
+  return (
+    <View style={styles.post}>
+      <View style={styles.postHead}>
+        <View style={styles.postFace}><Text style={styles.storyInitial}>{post.name[0]}</Text></View>
+        <View style={styles.flex}>
+          <Text style={styles.postName}>{post.name}</Text>
+          <Text style={styles.postPlace}>{post.place}</Text>
+        </View>
+        <Ionicons name="ellipsis-horizontal" size={20} color={Brand.silver} />
+      </View>
+      <View style={[styles.postBody, { backgroundColor: post.tint }]}>
+        <Text style={styles.postText}>{post.text}</Text>
+      </View>
+      <View style={styles.actions}>
+        <View style={styles.actionsLeft}>
+          <Ionicons name="heart-outline" size={26} color={Brand.white} />
+          <Ionicons name="chatbubble-outline" size={24} color={Brand.white} />
+          <Ionicons name="repeat-outline" size={26} color={Brand.white} />
+          <Ionicons name="paper-plane-outline" size={24} color={Brand.white} />
+        </View>
+        <Ionicons name="bookmark-outline" size={24} color={Brand.white} />
+      </View>
+      <Text style={styles.counts}>{post.likes.toLocaleString('en-IN')} likes · {post.comments} comments</Text>
+    </View>
+  );
+}
+
+export default function Home() {
+  const [news, setNews] = useState(0);
+
+  // The dot on the bell: new followers and follow requests since Notifications was last opened.
+  useFocusEffect(
+    useCallback(() => {
+      supabase.rpc('notification_count').then(({ data }) => setNews(typeof data === 'number' ? data : 0));
+    }, []),
+  );
+
   return (
     <Page title="">
-      <View style={styles.switch} accessibilityRole="tablist">
-        {(['chats', 'calls'] as const).map((value) => {
-          const count = value === 'chats' ? unread.messages : unread.missedCalls;
-          const on = mode === value;
-          return (
-            <Pressable
-              key={value}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={count > 0 ? `${value === 'chats' ? 'Chats' : 'Calls'}, ${count} unread` : undefined}
-              style={[styles.option, on && styles.optionOn]}
-              onPress={() => setMode(value)}>
-              <Text style={[styles.optionText, on && styles.optionTextOn]}>{value === 'chats' ? 'Chats' : 'Calls'}</Text>
-              {count > 0 ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{badgeText(count)}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </View>
-      {mode === 'chats' ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="New chat" style={styles.newChat} onPress={() => router.push('/new')}>
-          <Ionicons name="add" size={22} color={Brand.saffron} />
-          <Text style={styles.newChatText}>New chat</Text>
+      <View style={styles.top}>
+        <Text style={styles.brand} accessibilityRole="header">Mala.chat</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Create" style={styles.icon}>
+          <Ionicons name="add-circle-outline" size={28} color={Brand.white} />
         </Pressable>
-      ) : null}
-      {mode === 'chats' ? <ChatsList /> : <CallsList />}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={news > 0 ? `Notifications, ${news} new` : 'Notifications'}
+          style={styles.icon}
+          onPress={() => router.push('/notifications')}>
+          <Ionicons name="notifications-outline" size={26} color={Brand.white} />
+          {news > 0 ? (
+            <View style={styles.badge}><Text style={styles.badgeText}>{badgeText(news)}</Text></View>
+          ) : null}
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
+        <Text style={styles.demo}>Demo layout: posts and stories are coming soon.</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
+          <Story name="You" own />
+          {STORIES.map((name) => <Story key={name} name={name} />)}
+        </ScrollView>
+        {POSTS.map((post) => <Post key={post.name} post={post} />)}
+      </ScrollView>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  newChat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
-  requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface },
-  requestsText: { flex: 1, color: Brand.white, fontSize: 16, fontWeight: '600' },
-  newChatText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
-  switch: { flexDirection: 'row', backgroundColor: Brand.surface, borderRadius: 12, padding: 3, marginTop: 4, marginBottom: 8 },
-  option: { flex: 1, minHeight: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  optionOn: { backgroundColor: Brand.raised },
-  optionText: { color: Brand.silver, fontSize: 15, fontWeight: '600' },
-  optionTextOn: { color: Brand.saffron },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Brand.surface, gap: 12 },
-  words: { flex: 1, gap: 4 },
-  name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
-  muted: { color: Brand.gray, fontSize: 14 },
-  unreadText: { color: Brand.white, fontWeight: '600' },
-  badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: Brand.green, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: Brand.onSaffron, fontSize: 12, fontWeight: '800' },
+  flex: { flex: 1 },
+  top: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
+  brand: { flex: 1, color: Brand.saffron, fontSize: 26, fontWeight: '800' },
+  icon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 4, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: Brand.onSaffron, fontSize: 11, fontWeight: '800' },
+  demo: { color: Brand.gray, fontSize: 13, marginBottom: 8 },
+  stories: { gap: 14, paddingVertical: 8 },
+  story: { width: 68, alignItems: 'center', gap: 6 },
+  ring: { width: 66, height: 66, borderRadius: 33, borderWidth: 2.5, borderColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
+  ringOwn: { borderColor: Brand.raised, borderStyle: 'dashed' },
+  storyFace: { width: 56, height: 56, borderRadius: 28, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
+  storyInitial: { color: Brand.white, fontSize: 18, fontWeight: '700' },
+  storyName: { color: Brand.silver, fontSize: 12 },
+  post: { marginTop: 16, gap: 10 },
+  postHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  postFace: { width: 40, height: 40, borderRadius: 20, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
+  postName: { color: Brand.white, fontSize: 15, fontWeight: '700' },
+  postPlace: { color: Brand.gray, fontSize: 12 },
+  postBody: { height: 300, borderRadius: 16, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  postText: { color: Brand.white, fontSize: 24, fontWeight: '600', textAlign: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  actionsLeft: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  counts: { color: Brand.silver, fontSize: 13 },
 });

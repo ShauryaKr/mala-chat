@@ -19,7 +19,7 @@ const LIGHT_FILLS: string[] = [Brand.saffron, Brand.green, Brand.gray, Brand.sil
 
 function leaveScreen() {
   if (router.canGoBack()) router.back();
-  else router.replace('/');
+  else router.replace('/chats');
 }
 
 export default function CallScreen() {

@@ -13,7 +13,7 @@ export type Profile = {
 };
 /** Private to the user. auto_translate is null until they answer the pop-up. */
 /** understood: other languages the person reads, so those messages aren't offered for translation. */
-export type Settings = { email: string | null; auto_translate: boolean | null; understood: string[]; photo_visibility: 'everyone' | 'chats'; number_only: boolean };
+export type Settings = { email: string | null; auto_translate: boolean | null; understood: string[]; photo_visibility: 'everyone' | 'chats'; number_only: boolean; private_account: boolean; who_can_message: 'everyone' | 'following' | 'nobody' };
 
 export const SessionContext = createContext<{
   session: Session | null;
@@ -24,7 +24,7 @@ export const SessionContext = createContext<{
 }>({
   session: null,
   profile: null,
-  settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false },
+  settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone' },
   saveSettings: async () => null,
   reloadProfile: async () => {},
 });

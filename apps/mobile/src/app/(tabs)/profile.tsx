@@ -30,7 +30,7 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.top}>
           <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} />
-          <Stats followers={counts.followers} following={counts.following} />
+          <Stats followers={counts.followers} following={counts.following} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'following' } })} />
         </View>
         <View style={styles.who}>
           <Text style={styles.name} numberOfLines={2}>{profile!.display_name}</Text>

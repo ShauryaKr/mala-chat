@@ -18,6 +18,7 @@ type Person = { id: string; display_name: string; username: string | null; langu
 type Relation = {
   followers: number; following: number; i_follow: boolean; follows_me: boolean;
   chat_status: 'active' | 'request' | 'declined' | null; requested_by_me: boolean; direct_ok: boolean;
+  requested: boolean; is_private: boolean; can_message: boolean;
 };
 
 /** Another person's profile: photo (if they allow it), name, language and bio, with Follow and Message. */
@@ -49,10 +50,10 @@ export default function PersonScreen() {
 
   async function toggleFollow() {
     if (!relation) return;
-    if (relation.i_follow && !unfollowAsk) return setUnfollowAsk(true);
+    if ((relation.i_follow || relation.requested) && !unfollowAsk) return setUnfollowAsk(true);
     setFollowing(true);
     setError('');
-    const result = await supabase.rpc(relation.i_follow ? 'unfollow_user' : 'follow_user', { p_user: id });
+    const result = await supabase.rpc(relation.i_follow || relation.requested ? 'unfollow_user' : 'follow_user', { p_user: id });
     setFollowing(false);
     setUnfollowAsk(false);
     if (result.error) return setError('Couldn’t do that. Check your internet and try again.');
@@ -108,7 +109,7 @@ export default function PersonScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.top}>
             <Avatar path={person.avatar_path} name={person.display_name} size={88} />
-            <Stats followers={relation?.followers ?? 0} following={relation?.following ?? 0} />
+            <Stats followers={relation?.followers ?? 0} following={relation?.following ?? 0} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'following' } })} />
           </View>
           <View style={styles.words}>
             <Text style={styles.name} numberOfLines={2}>{person.display_name}</Text>
@@ -120,13 +121,13 @@ export default function PersonScreen() {
           {person.id !== profile!.id ? (
             <View style={styles.buttons}>
               <View style={styles.flex}>
-                {relation?.i_follow ? (
-                  <PressableLabel label={unfollowAsk ? 'Tap again to unfollow' : 'Following'} onPress={toggleFollow} />
+                {relation?.i_follow || relation?.requested ? (
+                  <PressableLabel label={unfollowAsk ? (relation.requested ? 'Tap again to cancel' : 'Tap again to unfollow') : relation.requested ? 'Requested' : 'Following'} onPress={toggleFollow} />
                 ) : (
                   <Button label={relation?.follows_me ? 'Follow back' : 'Follow'} onPress={toggleFollow} busy={following} disabled={!relation} />
                 )}
               </View>
-              <View style={styles.flex}><PressableLabel label="Message" onPress={message} /></View>
+              <View style={styles.flex}>{relation && !relation.can_message ? <PressableLabel label="Can’t message" onPress={() => setError('This person isn’t accepting new messages. You can follow them.')} /> : <PressableLabel label="Message" onPress={message} />}</View>
             </View>
           ) : null}
           {person.id !== profile!.id && (relation?.chat_status === 'active' || relation?.direct_ok) ? (
@@ -135,7 +136,7 @@ export default function PersonScreen() {
           {person.id !== profile!.id && relation && relation.chat_status && relation.chat_status !== 'active' && relation.requested_by_me ? (
             <Text style={styles.note}>Your message request was sent. They’ll see your messages when they accept. You can call after that.</Text>
           ) : null}
-          {person.id !== profile!.id && relation && !relation.direct_ok && relation.chat_status !== 'active' && !relation.chat_status ? (
+          {person.id !== profile!.id && relation && relation.can_message && !relation.direct_ok && !relation.chat_status ? (
             <Text style={styles.note}>If you don’t follow each other, your first message goes to their message requests.</Text>
           ) : null}
           <View style={styles.soon}>

@@ -1,0 +1,158 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { Avatar } from '@/components/avatar';
+import { ErrorText } from '@/components/form';
+import { Page } from '@/components/page';
+import { SmallButton } from '@/components/small-button';
+import { Brand } from '@/constants/brand';
+import { supabase } from '@/lib/supabase';
+import { dayGroup, shortAgo } from '@/lib/time';
+
+export type Item = {
+  kind: 'request' | 'follow';
+  user_id: string;
+  display_name: string;
+  username: string | null;
+  avatar_path: string | null;
+  created_at: string;
+  i_follow: boolean;
+  is_new: boolean;
+};
+
+const GROUPS = ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days'];
+
+/** Follow requests on top, then what happened in the last 30 days. Likes and comments join when posts exist. */
+export default function Notifications() {
+  const [items, setItems] = useState<Item[]>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+
+  const load = useCallback(async () => {
+    const { data, error: failed } = await supabase.rpc('my_notifications');
+    if (failed) return setError('Couldn’t load your notifications. Check your internet.');
+    setError('');
+    setItems(data as Item[]);
+    supabase.rpc('mark_notifications_seen').then(() => undefined);
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  async function act(item: Item, run: () => PromiseLike<{ error: unknown }>) {
+    setBusy(item.user_id);
+    setError('');
+    const { error: failed } = await run();
+    setBusy('');
+    if (failed) return setError('Couldn’t do that. Check your internet and try again.');
+    load();
+  }
+
+  const requests = (items ?? []).filter((item) => item.kind === 'request');
+  const anyNew = (items ?? []).some((item) => item.is_new);
+  const open = (item: Item) => router.push({ pathname: '/person/[id]', params: { id: item.user_id } });
+
+  return (
+    <Page title="Notifications" back>
+      <ScrollView contentContainerStyle={styles.content}>
+        <ErrorText message={error} />
+        {items === undefined ? (
+          error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+        ) : (
+          <>
+            {requests.length > 0 ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Follow requests, ${requests.length}`} style={styles.requests} onPress={() => router.push('/follow-requests')}>
+                <View style={styles.stack}>
+                  {requests.slice(0, 2).map((item, index) => (
+                    <View key={item.user_id} style={[styles.stacked, index === 1 && styles.stackedBack]}>
+                      <Avatar path={item.avatar_path} name={item.display_name} size={40} />
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.title}>Follow requests</Text>
+                  <Text style={styles.sub} numberOfLines={1}>
+                    {requests[0].username ?? requests[0].display_name}{requests.length > 1 ? ` + ${requests.length - 1} other${requests.length > 2 ? 's' : ''}` : ''}
+                  </Text>
+                </View>
+                {requests.some((item) => item.is_new) ? <View style={styles.dot} accessibilityLabel="New" /> : null}
+                <Ionicons name="chevron-forward" size={20} color={Brand.silver} />
+              </Pressable>
+            ) : null}
+
+            {!anyNew ? (
+              <View style={styles.caught}>
+                <Ionicons name="checkmark-circle-outline" size={36} color={Brand.silver} />
+                <View style={styles.flex}>
+                  <Text style={styles.title}>You’re all caught up</Text>
+                  <Text style={styles.sub}>Likes and comments will show here when posts arrive.</Text>
+                </View>
+              </View>
+            ) : null}
+
+            {GROUPS.map((group) => {
+              const rows = items.filter((item) => dayGroup(item.created_at) === group);
+              if (rows.length === 0) return null;
+              return (
+                <View key={group} style={styles.group}>
+                  <Text style={styles.heading} accessibilityRole="header">{group}</Text>
+                  {rows.map((item) => (
+                    <View key={`${item.kind}-${item.user_id}`} style={styles.row}>
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Open ${item.display_name}’s profile`} style={styles.who} onPress={() => open(item)}>
+                        <Avatar path={item.avatar_path} name={item.display_name} size={48} />
+                        <Text style={styles.text}>
+                          <Text style={styles.bold}>{item.username ?? item.display_name}</Text>
+                          {item.kind === 'request' ? ' requested to follow you. ' : ' started following you. '}
+                          <Text style={styles.time}>{shortAgo(item.created_at)}</Text>
+                        </Text>
+                      </Pressable>
+                      {item.kind === 'request' ? (
+                        <View style={styles.buttons}>
+                          <SmallButton label="Confirm" accessibilityLabel={`Confirm ${item.display_name}`} disabled={busy === item.user_id} onPress={() => act(item, () => supabase.rpc('respond_follow_requests', { p_requesters: [item.user_id], p_action: 'confirm' }))} />
+                          <Pressable accessibilityRole="button" accessibilityLabel={`Delete request from ${item.display_name}`} style={styles.cross} disabled={busy === item.user_id} onPress={() => act(item, () => supabase.rpc('respond_follow_requests', { p_requesters: [item.user_id], p_action: 'delete' }))}>
+                            <Ionicons name="close" size={20} color={Brand.silver} />
+                          </Pressable>
+                        </View>
+                      ) : item.i_follow ? (
+                        <SmallButton quiet label="Message" accessibilityLabel={`Message ${item.display_name}`} onPress={() => open(item)} />
+                      ) : (
+                        <SmallButton label="Follow back" accessibilityLabel={`Follow back ${item.display_name}`} disabled={busy === item.user_id} onPress={() => act(item, () => supabase.rpc('follow_user', { p_user: item.user_id }))} />
+                      )}
+                    </View>
+                  ))}
+                </View>
+              );
+            })}
+          </>
+        )}
+      </ScrollView>
+    </Page>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { gap: 12, paddingTop: 8, paddingBottom: 48 },
+  wait: { marginTop: 32 },
+  requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
+  stack: { width: 56, height: 56 },
+  stacked: { position: 'absolute', right: 0, bottom: 0, borderRadius: 24, borderWidth: 2, borderColor: Brand.black },
+  stackedBack: { left: 0, top: 0, right: undefined, bottom: undefined },
+  title: { color: Brand.white, fontSize: 16, fontWeight: '700' },
+  sub: { color: Brand.gray, fontSize: 14 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Brand.saffron },
+  caught: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
+  group: { gap: 10, marginTop: 8 },
+  heading: { color: Brand.white, fontSize: 18, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  text: { flex: 1, color: Brand.white, fontSize: 15, lineHeight: 21 },
+  bold: { fontWeight: '700' },
+  time: { color: Brand.gray },
+  buttons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cross: { width: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+});

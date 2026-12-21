@@ -188,6 +188,36 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="Privacy">
+          <View style={styles.row}>
+            <Text style={styles.label}>Private account</Text>
+            <Switch
+              accessibilityLabel="Private account"
+              value={settings.private_account}
+              onValueChange={async (on) => setError((await saveSettings({ private_account: on })) ?? '')}
+              trackColor={{ true: Brand.saffron }} thumbColor={Brand.white} {...({ activeThumbColor: Brand.white } as object)}
+            />
+          </View>
+          <Text style={styles.hint}>When your account is private, people must send a follow request and you approve each one.</Text>
+          <Text style={styles.hint}>Who can message me</Text>
+          <Choice
+            on={settings.who_can_message === 'everyone'}
+            title="Everyone"
+            text="Anyone can send you a message request"
+            onPress={async () => setError((await saveSettings({ who_can_message: 'everyone' })) ?? '')}
+          />
+          <Choice
+            on={settings.who_can_message === 'following'}
+            title="People you follow"
+            text="Only people you follow can send you a message request"
+            onPress={async () => setError((await saveSettings({ who_can_message: 'following' })) ?? '')}
+          />
+          <Choice
+            on={settings.who_can_message === 'nobody'}
+            title="No one"
+            text="No new message requests. People can still follow you or send a follow request"
+            onPress={async () => setError((await saveSettings({ who_can_message: 'nobody' })) ?? '')}
+          />
+          <Text style={styles.hint}>People who type your phone number, and people you follow each other with, can always message you.</Text>
           <Text style={styles.hint}>Who can see my profile photo</Text>
           <Choice
             on={settings.photo_visibility === 'everyone'}
