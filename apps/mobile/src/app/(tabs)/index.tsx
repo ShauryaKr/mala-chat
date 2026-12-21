@@ -8,6 +8,7 @@ import { Avatar } from '@/components/avatar';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page } from '@/components/page';
 import { Brand } from '@/constants/brand';
+import { DEMO_POSTS, feedAspect, type DemoPost } from '@/lib/demo-posts';
 import { badgeText } from '@/lib/unread';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
@@ -23,12 +24,6 @@ const STORIES = [
   { name: 'Rohan', tint: '#3A3416' },
   { name: 'Sana', tint: '#16223A' },
 ];
-const POSTS = [
-  { name: 'Priya Sharma', place: 'Patna', lang: 'हिन्दी', text: 'सुबह की चाय और बारिश ☕🌧️', translation: 'Morning tea and the rain ☕🌧️', likes: 1284, comments: 96, tint: '#2A1F14' },
-  { name: 'Arjun Reddy', place: 'Hyderabad', lang: 'English', text: 'Weekend trek done. Worth every step. 🏔️', translation: '', likes: 842, comments: 41, tint: '#14222A' },
-  { name: 'Meera Nair', place: 'Kochi', lang: 'മലയാളം', text: 'ഇന്നത്തെ സൂര്യാസ്തമയം 🌅', translation: 'Today’s sunset 🌅', likes: 2310, comments: 188, tint: '#2A1417' },
-];
-
 /** A little string of beads: the Mala.chat mark. */
 function Beads() {
   return (
@@ -52,9 +47,10 @@ function Story({ name, tint, own }: { name: string; tint?: string; own?: boolean
   );
 }
 
-function Post({ post }: { post: (typeof POSTS)[number] }) {
+function Post({ post }: { post: DemoPost }) {
   const [translated, setTranslated] = useState(false);
   const canTranslate = post.translation !== '';
+  const caption = translated ? post.translation : post.caption;
   return (
     <View style={styles.post}>
       <View style={styles.postHead}>
@@ -68,10 +64,20 @@ function Post({ post }: { post: (typeof POSTS)[number] }) {
         </View>
         <Ionicons name="ellipsis-horizontal" size={20} color={Brand.silver} />
       </View>
-      <View style={[styles.postBody, { backgroundColor: post.tint }]}>
-        <Text style={styles.postText}>{translated ? post.translation : post.text}</Text>
-        {translated ? <Text style={styles.postNote}>Translated from {post.lang}</Text> : null}
-      </View>
+      {/* The frame covers the edges when the media is taller or wider than the feed allows. Tap to see all of it. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${post.kind} by ${post.name} full screen`}
+        onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
+        style={[styles.media, { aspectRatio: feedAspect(post), backgroundColor: post.tint }]}>
+        <Text style={styles.mediaLabel}>{post.label}</Text>
+        {post.kind === 'video' ? (
+          <>
+            <View style={styles.play}><Ionicons name="play" size={26} color={Brand.white} /></View>
+            <View style={styles.duration}><Text style={styles.durationText}>0:{String(post.seconds ?? 0).padStart(2, '0')}</Text></View>
+          </>
+        ) : null}
+      </Pressable>
       <View style={styles.bar}>
         {canTranslate ? (
           <Pressable accessibilityRole="button" accessibilityLabel={translated ? 'See original' : 'Translate'} style={styles.translate} onPress={() => setTranslated((on) => !on)}>
@@ -80,7 +86,7 @@ function Post({ post }: { post: (typeof POSTS)[number] }) {
           </Pressable>
         ) : null}
         <View style={styles.barIcons}>
-          <MaterialCommunityIcons name="hand-heart-outline" size={24} color={Brand.white} />
+          <Ionicons name="heart-outline" size={26} color={Brand.white} />
           <MaterialCommunityIcons name="message-text-outline" size={23} color={Brand.white} />
           <MaterialCommunityIcons name="repeat-variant" size={24} color={Brand.white} />
           <MaterialCommunityIcons name="share-outline" size={24} color={Brand.white} />
@@ -88,6 +94,7 @@ function Post({ post }: { post: (typeof POSTS)[number] }) {
         </View>
       </View>
       <Text style={styles.counts}>{post.likes.toLocaleString('en-IN')} likes · {post.comments} comments</Text>
+      <Text style={styles.caption} numberOfLines={2}><Text style={styles.captionName}>{post.name}  </Text>{caption}</Text>
     </View>
   );
 }
@@ -127,7 +134,7 @@ export default function Home() {
           <Story name="You" own />
           {STORIES.map((story) => <Story key={story.name} name={story.name} tint={story.tint} />)}
         </ScrollView>
-        {POSTS.map((post) => <Post key={post.name} post={post} />)}
+        {DEMO_POSTS.map((post) => <Post key={post.id} post={post} />)}
       </ScrollView>
     </Page>
   );
@@ -157,9 +164,13 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: 6, marginTop: 3 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: Brand.raised, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   chipText: { color: Brand.silver, fontSize: 11, fontWeight: '600' },
-  postBody: { height: 280, borderRadius: 18, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
-  postText: { color: Brand.white, fontSize: 24, fontWeight: '600', textAlign: 'center' },
-  postNote: { color: Brand.silver, fontSize: 12 },
+  media: { width: '100%', borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  mediaLabel: { color: Brand.silver, fontSize: 13, fontWeight: '600', textAlign: 'center', paddingHorizontal: 16 },
+  play: { position: 'absolute', width: 58, height: 58, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
+  duration: { position: 'absolute', right: 10, bottom: 10, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+  durationText: { color: Brand.white, fontSize: 12, fontWeight: '700' },
+  caption: { color: Brand.white, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
+  captionName: { fontWeight: '800' },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Brand.raised, borderRadius: 18, paddingHorizontal: 10, minHeight: 48 },
   translate: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Brand.saffron, borderRadius: 12, paddingHorizontal: 12, height: 34 },
   translateText: { color: Brand.onSaffron, fontSize: 13, fontWeight: '800' },

@@ -137,6 +137,7 @@ function AppLayout() {
             <Stack.Screen name="notifications" />
             <Stack.Screen name="follow-requests" />
             <Stack.Screen name="follow-list/[id]" />
+            <Stack.Screen name="post/[id]" />
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="settings" />
             <Stack.Screen name="edit-profile" />
