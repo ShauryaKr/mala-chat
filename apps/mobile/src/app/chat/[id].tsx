@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -49,6 +49,7 @@ const Player = canRecord
   : undefined;
 type Row = Message & { message_translations?: { language: string; body: string }[] };
 
+const MAX_FORWARD_CHATS = 5;
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 type Reaction = { message_id: string; user_id: string; emoji: string };
 const EDIT_WINDOW_MS = 60 * 60 * 1000;
@@ -115,8 +116,12 @@ export default function Chat() {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [quotes, setQuotes] = useState<Record<string, Message | null>>({});
-  const [forwarding, setForwarding] = useState<Message | null>(null);
+  // Forwarding: first tick the messages, then pick up to 5 chats.
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [forwardOpen, setForwardOpen] = useState(false);
   const [forwardList, setForwardList] = useState<{ conversation_id: string; name: string }[]>();
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
   const listRef = useRef<FlatList<Message>>(null);
   const [notice, setNotice] = useState('');
   const triedMembers = useRef('');
@@ -482,28 +487,64 @@ export default function Chat() {
     loadReactions();
   }
 
-  async function openForward(message: Message) {
+  const forwardable = (m: Message) => m.kind === 'text' && !!m.original_text && !m.deleted_at;
+  function startSelect(message: Message) {
     setMenu(null);
-    setForwarding(message);
+    setReplyTo(null);
+    setSelected([message.id]);
+  }
+  function toggleSelect(message: Message) {
+    if (!forwardable(message)) return;
+    setSelected((current) => {
+      if (!current) return current;
+      const next = current.includes(message.id) ? current.filter((x) => x !== message.id) : [...current, message.id];
+      return next.length ? next : null;
+    });
+  }
+  async function openForward() {
+    setForwardOpen(true);
+    setChosen([]);
+    setSearch('');
     setForwardList(undefined);
     const { data } = await supabase.rpc('chat_list');
     setForwardList(((data as { conversation_id: string; name: string }[] | null) ?? []).filter((c) => c.conversation_id !== id));
   }
-
-  async function forwardTo(target: string) {
-    const message = forwarding;
-    setForwarding(null);
-    if (!message?.original_text) return;
-    const { error: problem } = await supabase.from('messages').insert({
-      conversation_id: target,
-      sender_id: me,
-      kind: 'text',
-      original_text: message.original_text,
-      original_language: message.original_language,
-      forwarded: true,
+  function toggleChat(target: string) {
+    setChosen((current) => {
+      if (current.includes(target)) return current.filter((x) => x !== target);
+      if (current.length >= MAX_FORWARD_CHATS) {
+        setNotice(`You can forward to ${MAX_FORWARD_CHATS} chats at a time.`);
+        return current;
+      }
+      return [...current, target];
     });
-    if (problem) return setError(/row-level security/i.test(problem.message) ? 'You can’t send to that chat right now.' : problem.message);
-    setNotice('Forwarded');
+  }
+  async function sendForward() {
+    const items = messages.filter((m) => selected?.includes(m.id) && forwardable(m)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const targets = chosen;
+    setForwardOpen(false);
+    if (!items.length || !targets.length) return;
+    setError('');
+    let failedTargets = 0;
+    for (const target of targets) {
+      for (const message of items) {
+        const { error: problem } = await supabase.from('messages').insert({
+          conversation_id: target,
+          sender_id: me,
+          kind: 'text',
+          original_text: message.original_text,
+          original_language: message.original_language,
+          forwarded: true,
+        });
+        if (problem) {
+          failedTargets++;
+          break;
+        }
+      }
+    }
+    setSelected(null);
+    if (failedTargets) setError(failedTargets === targets.length ? 'You can’t send to those chats right now.' : `Couldn’t send to ${failedTargets} of ${targets.length} chats.`);
+    else setNotice('Forwarded');
   }
 
   function jumpTo(messageId: string) {
@@ -511,6 +552,19 @@ export default function Chat() {
     if (index < 0) return setNotice('That message is further up.');
     listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
   }
+
+  /** While choosing messages to forward, each row gets a circle on its left. */
+  const withSelect = (item: Message, bubble: ReactNode) => {
+    if (!selected) return bubble;
+    const can = forwardable(item);
+    const on = selected.includes(item.id);
+    return (
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: !can }} accessibilityLabel={`Select message${can ? '' : ' (can’t be forwarded)'}`} onPress={() => toggleSelect(item)} style={styles.selectRow}>
+        <View style={[styles.tick, on && styles.tickOn, !can && styles.tickOff]}>{on ? <Ionicons name="checkmark" size={16} color={Brand.onSaffron} /> : null}</View>
+        <View style={styles.selectBody} pointerEvents="none">{bubble}</View>
+      </Pressable>
+    );
+  };
 
   const canEdit = (m: Message) =>
     m.sender_id === me && !m.deleted_at && m.kind !== 'voice' && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
@@ -577,23 +631,40 @@ export default function Chat() {
           ) : null}
         </Pressable>
       </Modal>
-      <Modal visible={!!forwarding} transparent animationType="fade" onRequestClose={() => setForwarding(null)}>
-        <Pressable style={styles.shade} onPress={() => setForwarding(null)}>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Forward to…</Text>
-            {!forwardList ? <Text style={styles.text}>Loading…</Text> : null}
-            {forwardList && forwardList.length === 0 ? <Text style={styles.text}>You have no other chats yet.</Text> : null}
-            <ScrollView style={styles.forwardScroll}>
-              {(forwardList ?? []).map((c) => (
-                <Pressable key={c.conversation_id} accessibilityRole="button" style={styles.forwardRow} onPress={() => forwardTo(c.conversation_id)}>
-                  <Text style={styles.text}>{c.name}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <LinkButton label="Cancel" onPress={() => setForwarding(null)} />
+      <GlassModal visible={forwardOpen} onClose={() => setForwardOpen(false)}>
+        <GlassPanel style={styles.sendPanel}>
+          <View style={styles.sendHead}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setForwardOpen(false)} style={styles.sendClose}>
+              <Ionicons name="close" size={22} color={Brand.white} />
+            </Pressable>
+            <Text style={styles.sendTitle}>Send to</Text>
+            <View style={styles.sendClose} />
           </View>
-        </Pressable>
-      </Modal>
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={18} color={Brand.gray} />
+            <TextInput value={search} onChangeText={setSearch} placeholder="Search" placeholderTextColor={Brand.gray} accessibilityLabel="Search chats" style={styles.searchInput} />
+          </View>
+          {!forwardList ? <Text style={styles.sendNote}>Loading…</Text> : null}
+          {forwardList && forwardList.length === 0 ? <Text style={styles.sendNote}>You have no other chats yet.</Text> : null}
+          <Text style={styles.sendSection}>Recent chats</Text>
+          <ScrollView style={styles.forwardScroll}>
+            {(forwardList ?? []).filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase())).map((c) => {
+              const on = chosen.includes(c.conversation_id);
+              return (
+                <Pressable key={c.conversation_id} accessibilityRole="button" accessibilityLabel={c.name} accessibilityState={{ selected: on }} style={styles.forwardRow} onPress={() => toggleChat(c.conversation_id)}>
+                  <Text style={[styles.text, styles.forwardName]} numberOfLines={1}>{c.name}</Text>
+                  <View style={[styles.tick, on && styles.tickOn]}>{on ? <Ionicons name="checkmark" size={16} color={Brand.onSaffron} /> : null}</View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          {chosen.length ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Send to ${chosen.length}`} onPress={sendForward} style={styles.sendBtn}>
+              <Text style={styles.sendBtnText}>Send{chosen.length > 1 ? ` to ${chosen.length} chats` : ''}</Text>
+            </Pressable>
+          ) : null}
+        </GlassPanel>
+      </GlassModal>
       <GlassModal visible={!!menu} onClose={() => setMenu(null)}>
         {menu ? (
           menu.confirm ? (
@@ -625,7 +696,7 @@ export default function Chat() {
                 {menu.note ? <Text style={[styles.text, styles.glassNote]}>{menu.note}</Text> : null}
                 {!menu.item.deleted_at ? <GlassItem icon="return-up-back-outline" label="Reply" onPress={() => startReply(menu.item)} /> : null}
                 {menu.item.kind === 'text' && menu.item.original_text && !menu.item.deleted_at ? (
-                  <GlassItem icon="arrow-redo-outline" label="Forward" onPress={() => openForward(menu.item)} />
+                  <GlassItem icon="arrow-redo-outline" label="Forward" onPress={() => startSelect(menu.item)} />
                 ) : null}
                 {menu.item.original_text && !menu.item.deleted_at ? (
                   <GlassItem icon="copy-outline" label="Copy" onPress={() => copyText(menu.item)} />
@@ -663,7 +734,8 @@ export default function Chat() {
           onViewableItemsChanged={onViewable}
           viewabilityConfig={VIEWABILITY}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => {
+          extraData={selected}
+          renderItem={({ item }) => withSelect(item, (() => {
             const mine = item.sender_id === me;
             const translated = mine ? undefined : translations[item.id];
             const original = originals[item.id];
@@ -764,7 +836,7 @@ export default function Chat() {
                 })()}
               </Pressable>
             );
-          }}
+          })())}
         />
         {notice ? <Text style={styles.warning}>{notice}</Text> : null}
         {iAsked ? <Text style={styles.warning}>Message request sent. They’ll see your messages if they accept. You can send up to 3 until then.</Text> : null}
@@ -825,7 +897,17 @@ export default function Chat() {
             </Pressable>
           </View>
         ) : null}
-        {recording && Recorder ? (
+        {selected ? (
+          <GlassPanel style={styles.selectBar}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel selection" onPress={() => setSelected(null)} hitSlop={8} style={styles.selectSide}>
+              <Ionicons name="close" size={24} color={Brand.white} />
+            </Pressable>
+            <Text style={styles.selectCount}>{selected.length} Selected</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Forward selected" onPress={openForward} hitSlop={8} style={styles.selectSide}>
+              <Ionicons name="arrow-redo-outline" size={24} color={Brand.saffron} />
+            </Pressable>
+          </GlassPanel>
+        ) : recording && Recorder ? (
           <Recorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={setError} />
         ) : (
           <View style={styles.bar}>
@@ -898,8 +980,27 @@ const styles = StyleSheet.create({
   emojiBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   emojiOn: { backgroundColor: 'rgba(255,153,51,0.3)', borderWidth: 1, borderColor: Brand.saffron },
   emoji: { fontSize: 26 },
-  forwardScroll: { maxHeight: 320 },
-  forwardRow: { minHeight: 48, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: Brand.raised },
+  forwardScroll: { maxHeight: 340 },
+  forwardRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 20 },
+  forwardName: { flex: 1 },
+  tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
+  tickOn: { backgroundColor: Brand.saffron, borderColor: Brand.saffron },
+  tickOff: { opacity: 0.25 },
+  sendPanel: { paddingVertical: 12 },
+  sendHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingBottom: 8 },
+  sendClose: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+  sendTitle: { color: Brand.white, fontSize: 18, fontWeight: '700' },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, minHeight: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.1)' },
+  searchInput: { flex: 1, color: Brand.white, fontSize: 16 },
+  sendNote: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingVertical: 8 },
+  sendSection: { color: Brand.silver, fontSize: 14, fontWeight: '700', paddingHorizontal: 20, paddingVertical: 6 },
+  sendBtn: { marginHorizontal: 16, marginTop: 8, minHeight: 48, borderRadius: 24, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
+  sendBtnText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '700' },
+  selectRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  selectBody: { flex: 1 },
+  selectBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, minHeight: 56, marginVertical: 8 },
+  selectSide: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  selectCount: { color: Brand.white, fontSize: 17, fontWeight: '600' },
   quote: { borderLeftWidth: 3, borderLeftColor: Brand.saffron, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, gap: 2 },
   quoteMine: { borderLeftColor: Brand.onSaffron, backgroundColor: 'rgba(0,0,0,0.12)' },
   quoteName: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
