@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page } from '@/components/page';
 import { Brand } from '@/constants/brand';
@@ -12,48 +14,78 @@ import { supabase } from '@/lib/supabase';
 
 // DEMO: the people, stories and posts below are made-up samples to show the layout.
 // Only the bell works. Real posts and stories come later.
-const STORIES = ['Priya', 'Arjun', 'Meera', 'Kabir', 'Anaya', 'Rohan', 'Sana'];
+const STORIES = [
+  { name: 'Priya', tint: '#3A2616' },
+  { name: 'Arjun', tint: '#16303A' },
+  { name: 'Meera', tint: '#3A1620' },
+  { name: 'Kabir', tint: '#26163A' },
+  { name: 'Anaya', tint: '#163A2A' },
+  { name: 'Rohan', tint: '#3A3416' },
+  { name: 'Sana', tint: '#16223A' },
+];
 const POSTS = [
-  { name: 'Priya Sharma', place: 'Patna', text: 'सुबह की चाय और बारिश ☕🌧️', likes: 1284, comments: 96, tint: '#2A1F14' },
-  { name: 'Arjun Reddy', place: 'Hyderabad', text: 'Weekend trek done. Worth every step. 🏔️', likes: 842, comments: 41, tint: '#14222A' },
-  { name: 'Meera Nair', place: 'Kochi', text: 'ഇന്നത്തെ സൂര്യാസ്തമയം 🌅', likes: 2310, comments: 188, tint: '#2A1417' },
+  { name: 'Priya Sharma', place: 'Patna', lang: 'हिन्दी', text: 'सुबह की चाय और बारिश ☕🌧️', translation: 'Morning tea and the rain ☕🌧️', likes: 1284, comments: 96, tint: '#2A1F14' },
+  { name: 'Arjun Reddy', place: 'Hyderabad', lang: 'English', text: 'Weekend trek done. Worth every step. 🏔️', translation: '', likes: 842, comments: 41, tint: '#14222A' },
+  { name: 'Meera Nair', place: 'Kochi', lang: 'മലയാളം', text: 'ഇന്നത്തെ സൂര്യാസ്തമയം 🌅', translation: 'Today’s sunset 🌅', likes: 2310, comments: 188, tint: '#2A1417' },
 ];
 
-function Story({ name, own }: { name: string; own?: boolean }) {
+/** A little string of beads: the Mala.chat mark. */
+function Beads() {
+  return (
+    <View style={styles.beads} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {[5, 7, 9, 7, 5].map((size, index) => (
+        <View key={index} style={[styles.bead, { width: size, height: size, borderRadius: size / 2, opacity: 0.45 + index * 0.1 }]} />
+      ))}
+    </View>
+  );
+}
+
+/** Tall card, not a circle. A saffron edge means there is something new. */
+function Story({ name, tint, own }: { name: string; tint?: string; own?: boolean }) {
   return (
     <View style={styles.story} accessibilityLabel={own ? 'Your story' : `${name}'s story`}>
-      <View style={[styles.ring, own && styles.ringOwn]}>
-        <View style={styles.storyFace}>
-          {own ? <Ionicons name="add" size={26} color={Brand.saffron} /> : <Text style={styles.storyInitial}>{name[0]}</Text>}
-        </View>
+      <View style={[styles.storyCard, own ? styles.storyOwn : { backgroundColor: tint, borderColor: Brand.saffron }]}>
+        {own ? <Ionicons name="add" size={30} color={Brand.saffron} /> : <Text style={styles.storyInitial}>{name[0]}</Text>}
+        <Text style={styles.storyName} numberOfLines={1}>{own ? 'Your story' : name}</Text>
       </View>
-      <Text style={styles.storyName} numberOfLines={1}>{own ? 'Your story' : name}</Text>
     </View>
   );
 }
 
 function Post({ post }: { post: (typeof POSTS)[number] }) {
+  const [translated, setTranslated] = useState(false);
+  const canTranslate = post.translation !== '';
   return (
     <View style={styles.post}>
       <View style={styles.postHead}>
-        <View style={styles.postFace}><Text style={styles.storyInitial}>{post.name[0]}</Text></View>
+        <Avatar name={post.name} size={42} />
         <View style={styles.flex}>
           <Text style={styles.postName}>{post.name}</Text>
-          <Text style={styles.postPlace}>{post.place}</Text>
+          <View style={styles.chips}>
+            <View style={styles.chip}><Text style={styles.chipText}>{post.lang}</Text></View>
+            <View style={styles.chip}><Ionicons name="location-outline" size={11} color={Brand.silver} /><Text style={styles.chipText}>{post.place}</Text></View>
+          </View>
         </View>
         <Ionicons name="ellipsis-horizontal" size={20} color={Brand.silver} />
       </View>
       <View style={[styles.postBody, { backgroundColor: post.tint }]}>
-        <Text style={styles.postText}>{post.text}</Text>
+        <Text style={styles.postText}>{translated ? post.translation : post.text}</Text>
+        {translated ? <Text style={styles.postNote}>Translated from {post.lang}</Text> : null}
       </View>
-      <View style={styles.actions}>
-        <View style={styles.actionsLeft}>
-          <Ionicons name="heart-outline" size={26} color={Brand.white} />
-          <Ionicons name="chatbubble-outline" size={24} color={Brand.white} />
-          <Ionicons name="repeat-outline" size={26} color={Brand.white} />
-          <Ionicons name="paper-plane-outline" size={24} color={Brand.white} />
+      <View style={styles.bar}>
+        {canTranslate ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={translated ? 'See original' : 'Translate'} style={styles.translate} onPress={() => setTranslated((on) => !on)}>
+            <MaterialCommunityIcons name="translate" size={18} color={Brand.onSaffron} />
+            <Text style={styles.translateText}>{translated ? 'See original' : 'Translate'}</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.barIcons}>
+          <MaterialCommunityIcons name="hand-heart-outline" size={24} color={Brand.white} />
+          <MaterialCommunityIcons name="message-text-outline" size={23} color={Brand.white} />
+          <MaterialCommunityIcons name="repeat-variant" size={24} color={Brand.white} />
+          <MaterialCommunityIcons name="share-outline" size={24} color={Brand.white} />
+          <MaterialCommunityIcons name="bookmark-outline" size={24} color={Brand.white} />
         </View>
-        <Ionicons name="bookmark-outline" size={24} color={Brand.white} />
       </View>
       <Text style={styles.counts}>{post.likes.toLocaleString('en-IN')} likes · {post.comments} comments</Text>
     </View>
@@ -74,13 +106,13 @@ export default function Home() {
     <Page title="">
       <View style={styles.top}>
         <Text style={styles.brand} accessibilityRole="header">Mala.chat</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Create" style={styles.icon}>
-          <Ionicons name="add-circle-outline" size={28} color={Brand.white} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Create" style={[styles.icon, styles.create]}>
+          <Ionicons name="add" size={26} color={Brand.onSaffron} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={news > 0 ? `Notifications, ${news} new` : 'Notifications'}
-          style={styles.icon}
+          style={[styles.icon, styles.bell]}
           onPress={() => router.push('/notifications')}>
           <Ionicons name="notifications-outline" size={26} color={Brand.white} />
           {news > 0 ? (
@@ -89,10 +121,11 @@ export default function Home() {
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
+        <Beads />
         <Text style={styles.demo}>Demo layout: posts and stories are coming soon.</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
           <Story name="You" own />
-          {STORIES.map((name) => <Story key={name} name={name} />)}
+          {STORIES.map((story) => <Story key={story.name} name={story.name} tint={story.tint} />)}
         </ScrollView>
         {POSTS.map((post) => <Post key={post.name} post={post} />)}
       </ScrollView>
@@ -102,27 +135,34 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 },
   brand: { flex: 1, color: Brand.saffron, fontSize: 26, fontWeight: '800' },
-  icon: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: 4, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  create: { backgroundColor: Brand.saffron },
+  bell: { backgroundColor: Brand.raised },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: Brand.black },
   badgeText: { color: Brand.onSaffron, fontSize: 11, fontWeight: '800' },
+  beads: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
+  bead: { backgroundColor: Brand.saffron },
   demo: { color: Brand.gray, fontSize: 13, marginBottom: 8 },
-  stories: { gap: 14, paddingVertical: 8 },
-  story: { width: 68, alignItems: 'center', gap: 6 },
-  ring: { width: 66, height: 66, borderRadius: 33, borderWidth: 2.5, borderColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
-  ringOwn: { borderColor: Brand.raised, borderStyle: 'dashed' },
-  storyFace: { width: 56, height: 56, borderRadius: 28, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
-  storyInitial: { color: Brand.white, fontSize: 18, fontWeight: '700' },
-  storyName: { color: Brand.silver, fontSize: 12 },
-  post: { marginTop: 16, gap: 10 },
+  stories: { gap: 10, paddingVertical: 8 },
+  story: { width: 84 },
+  storyCard: { height: 120, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'space-between', paddingTop: 30, paddingBottom: 8 },
+  storyOwn: { backgroundColor: Brand.surface, borderColor: Brand.raised, borderStyle: 'dashed', justifyContent: 'center', paddingTop: 0, gap: 8 },
+  storyInitial: { color: Brand.white, fontSize: 30, fontWeight: '800' },
+  storyName: { color: Brand.white, fontSize: 12, fontWeight: '600' },
+  post: { marginTop: 16, gap: 10, backgroundColor: Brand.surface, borderRadius: 24, padding: 12 },
   postHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  postFace: { width: 40, height: 40, borderRadius: 20, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
   postName: { color: Brand.white, fontSize: 15, fontWeight: '700' },
-  postPlace: { color: Brand.gray, fontSize: 12 },
-  postBody: { height: 300, borderRadius: 16, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  chips: { flexDirection: 'row', gap: 6, marginTop: 3 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: Brand.raised, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
+  chipText: { color: Brand.silver, fontSize: 11, fontWeight: '600' },
+  postBody: { height: 280, borderRadius: 18, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
   postText: { color: Brand.white, fontSize: 24, fontWeight: '600', textAlign: 'center' },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  actionsLeft: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  counts: { color: Brand.silver, fontSize: 13 },
+  postNote: { color: Brand.silver, fontSize: 12 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Brand.raised, borderRadius: 18, paddingHorizontal: 10, minHeight: 48 },
+  translate: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Brand.saffron, borderRadius: 12, paddingHorizontal: 12, height: 34 },
+  translateText: { color: Brand.onSaffron, fontSize: 13, fontWeight: '800' },
+  barIcons: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 16 },
+  counts: { color: Brand.silver, fontSize: 13, paddingHorizontal: 4 },
 });

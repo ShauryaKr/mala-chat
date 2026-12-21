@@ -24,7 +24,8 @@ export function Avatar({ path, uri, name, size = 44, bucket = 'avatars' }: {
   }, [path, bucket]);
 
   const source = uri ?? (path && signed?.path === path ? signed.url : undefined);
-  const round = { width: size, height: size, borderRadius: size / 2 };
+  // Rounded squares, not circles: the Mala.chat look.
+  const round = { width: size, height: size, borderRadius: Math.round(size * 0.3) };
   return source ? (
     <Image source={{ uri: source }} style={round} contentFit="cover" />
   ) : (
