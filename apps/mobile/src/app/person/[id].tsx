@@ -1,5 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
@@ -98,6 +99,9 @@ export default function PersonScreen() {
     }
   }
 
+  // A private account's posts are hidden until they approve you.
+  const locked = !!relation && relation.is_private && !relation.i_follow && person?.id !== profile?.id;
+
   return (
     <Page title="Profile" back>
       {person === undefined ? (
@@ -141,9 +145,19 @@ export default function PersonScreen() {
           {person.id !== profile!.id && relation && relation.can_message && !relation.direct_ok && !relation.chat_status ? (
             <Text style={styles.note}>If you don’t follow each other, your first message goes to their message requests.</Text>
           ) : null}
-          <View style={styles.soon}>
-            <Text style={styles.soonText}>Posts and reels will appear here.</Text>
-          </View>
+          {locked ? (
+            <View style={styles.lock} accessibilityLabel="This profile is private">
+              <View style={styles.lockRing}>
+                <Ionicons name="lock-closed-outline" size={44} color={Brand.white} />
+              </View>
+              <Text style={styles.lockTitle}>This profile is private</Text>
+              <Text style={styles.soonText}>Follow this profile to see their photos and videos.</Text>
+            </View>
+          ) : (
+            <View style={styles.soon}>
+              <Text style={styles.soonText}>Posts and reels will appear here.</Text>
+            </View>
+          )}
           {person.id !== profile!.id ? (
             <LinkButton label={blockAsk ? 'Tap again to block. They won’t be told.' : 'Block this person'} onPress={block} />
           ) : null}
@@ -168,5 +182,8 @@ const styles = StyleSheet.create({
   note: { color: Brand.gray, fontSize: 14 },
   flex: { flex: 1 },
   soon: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, alignItems: 'center' },
-  soonText: { color: Brand.gray, fontSize: 14 },
+  soonText: { color: Brand.gray, fontSize: 14, textAlign: 'center' },
+  lock: { alignItems: 'center', gap: 10, paddingVertical: 28 },
+  lockRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: Brand.white, alignItems: 'center', justifyContent: 'center' },
+  lockTitle: { color: Brand.white, fontSize: 20, fontWeight: '800' },
 });
