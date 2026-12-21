@@ -98,6 +98,7 @@ export default function Communities() {
             value={query}
             onChangeText={setQuery}
             placeholder="Search communities"
+            testID="pill-input"
             placeholderTextColor={Brand.gray}
             accessibilityLabel="Search communities"
             autoCapitalize="none"

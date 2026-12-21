@@ -16,6 +16,7 @@ import { HyperlocalProvider } from '@/lib/hyperlocal';
 import { LiveProvider } from '@/lib/live';
 import { UnreadProvider } from '@/lib/unread';
 import { supabase } from '@/lib/supabase';
+import { installWebFocusStyle } from '@/lib/web-focus';
 
 function AppLayout() {
   // undefined means "still loading"
@@ -161,6 +162,9 @@ function AppLayout() {
 }
 
 // On the website, nothing loads until the admin has passed the gate.
+
+installWebFocusStyle();
+
 export default function RootLayout() {
   return (
     <AdminGate>

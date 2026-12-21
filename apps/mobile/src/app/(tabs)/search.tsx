@@ -237,6 +237,7 @@ export default function SearchTab() {
               autoCapitalize="none"
               autoCorrect={false}
               accessibilityLabel="Search"
+              testID="pill-input"
               style={styles.input}
             />
             {text ? (
