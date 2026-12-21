@@ -131,7 +131,7 @@ export default function SettingsScreen() {
 
   return (
     <Page title="Settings" back>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Section title="Account">
           {phone ? (
             <View>

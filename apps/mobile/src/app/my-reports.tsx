@@ -50,7 +50,7 @@ export default function MyReportsScreen() {
       {reports === undefined ? (
         <ActivityIndicator color={Brand.saffron} style={styles.wait} />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <Text style={styles.hint}>Reports you sent. The other person is never told it was you.</Text>
           {reports.length === 0 ? <Text style={styles.hint}>You haven’t reported anyone.</Text> : null}
           {reports.map((report) => {

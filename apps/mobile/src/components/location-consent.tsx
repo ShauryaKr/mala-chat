@@ -28,7 +28,7 @@ export function LocationConsent({ visible, onChoose, onCancel }: {
   const [choice, setChoice] = useState<Consent>('while');
   return (
     <GlassDialog visible={visible} onClose={onCancel}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.inner}>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.inner}>
           <Text style={styles.title} accessibilityRole="header">Use your location?</Text>
           <Text style={styles.lead}>It is only used to find your neighbourhood. Your position is never saved, and nobody sees it.</Text>
           {CHOICES.map((item) => (

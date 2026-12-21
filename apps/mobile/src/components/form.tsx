@@ -24,7 +24,7 @@ export function Screen({ title, subtitle, children }: {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'web' ? undefined : 'padding'}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Text style={styles.title} accessibilityRole="header">{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           {children}

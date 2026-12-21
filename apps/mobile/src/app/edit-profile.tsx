@@ -64,7 +64,7 @@ export default function EditProfile() {
 
   return (
     <Page title="Edit profile" back>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Pressable accessibilityRole="button" style={styles.photo} onPress={async () => setPhoto((await pickPhoto()) ?? photo)}>
           <Avatar path={profile!.avatar_path} uri={photo?.uri} name={name} size={96} />
           <Text style={styles.link}>Change photo</Text>

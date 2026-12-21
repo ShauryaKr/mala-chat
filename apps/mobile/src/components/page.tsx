@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Brand } from '@/constants/brand';
@@ -22,7 +22,7 @@ export function Page({ title, subtitle, back, leading, action, onTitlePress, chi
 }) {
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.column}>
+      <Pressable accessible={false} style={styles.column} onPress={Keyboard.dismiss}>
         {title || back || action ? (
         <View style={styles.header}>
           {back ? (
@@ -56,7 +56,7 @@ export function Page({ title, subtitle, back, leading, action, onTitlePress, chi
         </View>
         ) : null}
         {children}
-      </View>
+      </Pressable>
     </SafeAreaView>
   );
 }

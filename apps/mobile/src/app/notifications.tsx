@@ -62,7 +62,7 @@ export default function Notifications() {
 
   return (
     <Page title="Notifications" back>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <ErrorText message={error} />
         {items === undefined ? (
           error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />

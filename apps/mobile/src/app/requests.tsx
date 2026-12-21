@@ -83,7 +83,7 @@ export default function Requests() {
           </Pressable>
         ))}
       </View>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text style={styles.note}>Open a chat to get more info about who’s messaging you. They won’t know that you’ve seen it until you accept.</Text>
         <Pressable accessibilityRole="link" style={styles.linkTap} onPress={() => router.push('/settings')}>
           <Text style={styles.link}>Decide who can message you</Text>

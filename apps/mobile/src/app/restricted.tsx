@@ -53,7 +53,7 @@ export default function RestrictedScreen() {
       {chats === undefined ? (
         <ActivityIndicator color={Brand.saffron} style={styles.wait} />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <Text style={styles.hint}>
             These people can still message you, but you get no badge or notification. They can’t call you or see your stories.
           </Text>

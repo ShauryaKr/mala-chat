@@ -75,7 +75,7 @@ export default function CommunityForm() {
 
   return (
     <Page title={editing ? 'Edit community' : 'New community'} back>
-      <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Choose a photo"

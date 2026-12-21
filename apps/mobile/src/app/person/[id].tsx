@@ -157,7 +157,7 @@ export default function PersonScreen() {
       {person === undefined || (person === null && safety === undefined) ? (
         <ActivityIndicator color={Brand.saffron} style={styles.wait} />
       ) : safety?.block_kind ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           <View style={styles.top}>
             <Avatar path={safety.avatar_path} name="?" size={88} circle />
             <Stats posts={0} followers={0} following={0} />
@@ -184,7 +184,7 @@ export default function PersonScreen() {
           <ErrorText message={error} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {relation?.asked_me && person.id !== profile!.id ? (
             <View style={styles.asked} accessibilityLabel={`${person.display_name} requested to follow you`}>
               <Text style={styles.askedText}>

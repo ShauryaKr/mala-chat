@@ -135,7 +135,7 @@ function ChatsList() {
           </>
         ) : null}
       </GlassModal>
-      <FlatList
+      <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={chats ?? []}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
         keyExtractor={(chat) => chat.conversation_id}

@@ -84,7 +84,7 @@ export default function RequestScreen() {
 
   return (
     <Page title={name} back leading={<Avatar path={request.avatar_path} name={name} size={36} />}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.intro}>
           <Avatar path={request.avatar_path} name={name} size={120} />
           <Text style={styles.big}>{name}</Text>

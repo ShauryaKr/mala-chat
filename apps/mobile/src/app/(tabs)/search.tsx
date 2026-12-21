@@ -211,7 +211,7 @@ export default function SearchTab() {
 
   return (
     <Page title="">
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_SPACE }]} keyboardShouldPersistTaps="handled">
+      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_SPACE }]} keyboardShouldPersistTaps="handled">
         <View style={styles.bar}>
           <Animated.View style={{ width: chipWidth, marginRight: chipGap, opacity: slide, overflow: 'hidden' }} pointerEvents={numberMode ? 'auto' : 'none'}>
             <Pressable
@@ -402,7 +402,7 @@ export default function SearchTab() {
       <GlassModal visible={picker} onClose={() => setPicker(false)}>
         <GlassPanel style={styles.sheet}>
           <Field value={countrySearch} onChangeText={setCountrySearch} placeholder="Search country or code" accessibilityLabel="Search country" />
-          <FlatList
+          <FlatList keyboardDismissMode="on-drag"
             style={styles.countryList}
             data={countryMatches}
             keyExtractor={([code]) => code}

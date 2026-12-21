@@ -33,7 +33,7 @@ export default function FollowList() {
 
   return (
     <Page title={which === 'followers' ? 'Followers' : 'Following'} back>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <ErrorText message={error} />
         {people === undefined ? (
           error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />

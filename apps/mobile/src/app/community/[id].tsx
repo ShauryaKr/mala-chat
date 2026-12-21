@@ -82,7 +82,7 @@ export default function CommunityInfo() {
   const title = info?.name ?? name ?? 'Community';
   return (
     <Page title="Community" back>
-      <FlatList
+      <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={members}
         keyExtractor={(m) => m.user_id}
         contentContainerStyle={styles.list}

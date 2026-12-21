@@ -59,7 +59,7 @@ export function PhoneInput({ country, number, onCountry, onNumber }: {
       <GlassModal visible={open} onClose={() => setOpen(false)}>
         <GlassPanel style={styles.sheet}>
           <Field value={search} onChangeText={setSearch} placeholder="Search country or code" accessibilityLabel="Search country" />
-          <FlatList
+          <FlatList keyboardDismissMode="on-drag"
             style={styles.list}
             data={matches}
             keyExtractor={([code]) => code}

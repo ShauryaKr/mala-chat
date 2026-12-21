@@ -68,7 +68,7 @@ export function CallsList() {
           ) : null}
         </View>
       ) : null}
-      <FlatList
+      <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={calls ?? []}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
         keyExtractor={(call) => call.call_id}

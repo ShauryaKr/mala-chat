@@ -60,7 +60,7 @@ export default function FollowRequests() {
       action={{ label: managing ? 'Cancel' : 'Manage', onPress: () => { setManaging(!managing); setPicked([]); } }}>
       <Field value={search} onChangeText={setSearch} placeholder="Search username or display name" autoCapitalize="none" autoCorrect={false} accessibilityLabel="Search follow requests" />
       <ErrorText message={error} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {people === undefined ? (
           error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />
         ) : matches.length === 0 ? (

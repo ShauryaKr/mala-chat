@@ -106,7 +106,7 @@ export default function Communities() {
           />
         </View>
         <ErrorText message={error} />
-        <FlatList
+        <FlatList keyboardDismissMode="on-drag"
           data={rows}
           keyExtractor={(row) => row.key}
           contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 60 }}

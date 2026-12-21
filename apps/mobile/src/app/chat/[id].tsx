@@ -623,7 +623,7 @@ export default function Chat() {
           {!forwardList ? <Text style={styles.sendNote}>Loading…</Text> : null}
           {forwardList && forwardList.length === 0 ? <Text style={styles.sendNote}>You have no other chats yet.</Text> : null}
           <Text style={styles.sendSection}>Recent chats</Text>
-          <ScrollView style={styles.forwardScroll}>
+          <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" style={styles.forwardScroll}>
             {(forwardList ?? []).filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase())).map((c) => {
               const on = chosen.includes(c.conversation_id);
               return (
@@ -701,7 +701,7 @@ export default function Chat() {
         style={styles.flex}
         behavior={Platform.OS === 'web' ? undefined : 'padding'}
         keyboardVerticalOffset={insets.top}>
-        <FlatList
+        <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
           ref={listRef}
           inverted
           data={messages}
