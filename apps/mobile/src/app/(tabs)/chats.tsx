@@ -160,7 +160,7 @@ function ChatsList() {
           ) : undefined
         }
         ListEmptyComponent={
-          <Text style={styles.muted}>{chats ? 'No chats yet. Tap New chat.' : 'Loading…'}</Text>
+          <Text style={styles.muted}>{chats ? 'No chats yet. Find someone in Search.' : 'Loading…'}</Text>
         }
         renderItem={({ item }) => (
           <Pressable
@@ -220,12 +220,6 @@ export default function Chats() {
           );
         })}
       </View>
-      {mode === 'chats' ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="New chat" style={styles.newChat} onPress={() => router.push('/new')}>
-          <Ionicons name="add" size={22} color={Brand.saffron} />
-          <Text style={styles.newChatText}>New chat</Text>
-        </Pressable>
-      ) : null}
       {mode === 'chats' ? <ChatsList /> : <CallsList />}
     </Page>
   );
@@ -240,11 +234,9 @@ const styles = StyleSheet.create({
   previewText: { color: Brand.white, fontSize: 14 },
   previewTextMine: { color: Brand.onSaffron },
   cardText: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4 },
-  newChat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
   requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   requestsText: { flex: 1, color: Brand.white, fontSize: 16, fontWeight: '600' },
   restrictedCount: { color: Brand.silver, fontSize: 15 },
-  newChatText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
   switch: { flexDirection: 'row', backgroundColor: Brand.surface, borderRadius: 12, padding: 3, marginTop: 4, marginBottom: 8 },
   option: { flex: 1, minHeight: 40, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   optionOn: { backgroundColor: Brand.raised },

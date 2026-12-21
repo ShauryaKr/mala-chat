@@ -36,6 +36,7 @@ const TABS: Record<string, Meta> = {
   index: { label: 'Home', icon: 'home' },
   chats: { label: 'Chats', icon: 'chatbubbles' },
   communities: { label: 'Communities', icon: 'people' },
+  search: { label: 'Search', icon: 'search' },
   profile: { label: 'Profile', icon: 'person-circle' },
 };
 

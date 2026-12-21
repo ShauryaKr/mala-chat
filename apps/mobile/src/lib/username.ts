@@ -13,6 +13,8 @@ export function usernameProblem(username: string) {
   if (username.length > USERNAME_MAX) return `At most ${USERNAME_MAX} characters.`;
   if (!/^[a-z0-9._]+$/.test(username)) return 'Use only letters, numbers, dots and underscores.';
   if (!/[a-z]/.test(username)) return 'Include at least one letter.';
+  if (!/^[a-z_]/.test(username)) return 'Start with a letter or _.';
+  if (username.endsWith('.')) return 'A username can’t end with a dot.';
   return '';
 }
 
