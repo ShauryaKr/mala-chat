@@ -6,6 +6,7 @@ import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, Scro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMedia } from '@/components/chat-media';
+import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
 import { UsageBar } from '@/components/usage';
@@ -593,63 +594,62 @@ export default function Chat() {
           </View>
         </Pressable>
       </Modal>
-      <Modal visible={!!menu} transparent animationType="fade" onRequestClose={() => setMenu(null)}>
-        <Pressable style={styles.shade} onPress={() => setMenu(null)}>
-          {menu ? (
-            <View style={styles.card}>
-              {menu.confirm ? (
-                <>
-                  <Text style={styles.cardTitle}>Delete for everyone?</Text>
-                  <Text style={styles.text}>
-                    {isCommunity ? 'This erases the message for everyone.' : 'This erases the message for both of you.'} It can’t be undone.
-                  </Text>
-                  <Button label="Delete for everyone" onPress={() => remove(menu.item, true)} />
-                </>
-              ) : (
-                <>
-                  <Text style={styles.cardTitle}>Message</Text>
-                  {menu.note ? <Text style={styles.text}>{menu.note}</Text> : null}
-                  {!menu.item.deleted_at ? (
-                    <View style={styles.emojiRow}>
-                      {REACTIONS.map((emoji) => {
-                        const on = reactions.some((r) => r.message_id === menu.item.id && r.user_id === me && r.emoji === emoji);
-                        return (
-                          <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`React ${emoji}`} onPress={() => react(menu.item, emoji)} style={[styles.emojiBtn, on && styles.emojiOn]}>
-                            <Text style={styles.emoji}>{emoji}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  ) : null}
-                  {!menu.item.deleted_at ? <Button label="Reply" onPress={() => startReply(menu.item)} /> : null}
-                  {menu.item.original_text && !menu.item.deleted_at ? <Button label="Copy" onPress={() => copyText(menu.item)} /> : null}
-                  {menu.item.kind === 'text' && menu.item.original_text && !menu.item.deleted_at ? (
-                    <Button label="Forward" onPress={() => openForward(menu.item)} />
-                  ) : null}
-                  {translatable(menu.item) && !translations[menu.item.id] ? (
-                    <Button label="Translate" onPress={() => translateFromMenu(menu.item)} />
-                  ) : null}
-                  {menu.item.sender_id !== me && !menu.item.deleted_at ? (
-                    <Button
-                      label="Explain context"
-                      onPress={() => setMenu({ item: menu.item, note: 'Explain context is coming soon.' })}
-                    />
-                  ) : null}
-                  {canEdit(menu.item) ? <Button label="Edit" onPress={() => startEdit(menu.item)} /> : null}
-                  {menu.item.sender_id !== me && !menu.item.deleted_at ? (
-                    <Button label="Report" onPress={() => { setMenu(null); setReporting(menu.item); }} />
-                  ) : null}
-                  <Button label="Delete for me" onPress={() => remove(menu.item, false)} />
-                  {(menu.item.sender_id === me || (isCommunity && isOwner)) && !menu.item.deleted_at ? (
-                    <Button label="Delete for everyone" onPress={() => setMenu({ item: menu.item, confirm: true })} />
-                  ) : null}
-                </>
-              )}
-              <LinkButton label="Cancel" onPress={() => setMenu(null)} />
-            </View>
-          ) : null}
-        </Pressable>
-      </Modal>
+      <GlassModal visible={!!menu} onClose={() => setMenu(null)}>
+        {menu ? (
+          menu.confirm ? (
+            <GlassPanel style={styles.glassCard}>
+              <Text style={styles.cardTitle}>Delete for everyone?</Text>
+              <Text style={styles.text}>
+                {isCommunity ? 'This erases the message for everyone.' : 'This erases the message for both of you.'} It can’t be undone.
+              </Text>
+              <GlassItem icon="trash-outline" label="Delete for everyone" danger onPress={() => remove(menu.item, true)} />
+              <GlassItem icon="close-outline" label="Cancel" onPress={() => setMenu(null)} />
+            </GlassPanel>
+          ) : (
+            <>
+              {!menu.item.deleted_at ? (
+                <GlassPanel style={styles.emojiPanel}>
+                  <View style={styles.emojiRow}>
+                    {REACTIONS.map((emoji) => {
+                      const on = reactions.some((r) => r.message_id === menu.item.id && r.user_id === me && r.emoji === emoji);
+                      return (
+                        <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`React ${emoji}`} onPress={() => react(menu.item, emoji)} style={[styles.emojiBtn, on && styles.emojiOn]}>
+                          <Text style={styles.emoji}>{emoji}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </GlassPanel>
+              ) : null}
+              <GlassPanel>
+                {menu.note ? <Text style={[styles.text, styles.glassNote]}>{menu.note}</Text> : null}
+                {!menu.item.deleted_at ? <GlassItem icon="return-up-back-outline" label="Reply" onPress={() => startReply(menu.item)} /> : null}
+                {menu.item.kind === 'text' && menu.item.original_text && !menu.item.deleted_at ? (
+                  <GlassItem icon="arrow-redo-outline" label="Forward" onPress={() => openForward(menu.item)} />
+                ) : null}
+                {menu.item.original_text && !menu.item.deleted_at ? (
+                  <GlassItem icon="copy-outline" label="Copy" onPress={() => copyText(menu.item)} />
+                ) : null}
+                {translatable(menu.item) && !translations[menu.item.id] ? (
+                  <GlassItem icon="language-outline" label="Translate" onPress={() => translateFromMenu(menu.item)} />
+                ) : null}
+                {menu.item.sender_id !== me && !menu.item.deleted_at ? (
+                  <GlassItem icon="sparkles-outline" label="Explain context" onPress={() => setMenu({ item: menu.item, note: 'Explain context is coming soon.' })} />
+                ) : null}
+                {canEdit(menu.item) ? <GlassItem icon="create-outline" label="Edit" onPress={() => startEdit(menu.item)} /> : null}
+                {menu.item.sender_id !== me && !menu.item.deleted_at ? (
+                  <GlassItem icon="flag-outline" label="Report" onPress={() => { setMenu(null); setReporting(menu.item); }} />
+                ) : null}
+                <GlassDivider />
+                <GlassItem icon="trash-outline" label="Delete for me" danger onPress={() => remove(menu.item, false)} />
+                {(menu.item.sender_id === me || (isCommunity && isOwner)) && !menu.item.deleted_at ? (
+                  <GlassItem icon="trash-bin-outline" label="Delete for everyone" danger onPress={() => setMenu({ item: menu.item, confirm: true })} />
+                ) : null}
+              </GlassPanel>
+            </>
+          )
+        ) : null}
+      </GlassModal>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'web' ? undefined : 'padding'}
@@ -891,9 +891,12 @@ const styles = StyleSheet.create({
   remove: { position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: Brand.dangerFill, alignItems: 'center', justifyContent: 'center' },
   banner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, minHeight: 36, backgroundColor: Brand.surface, borderRadius: 12 },
   bannerText: { color: Brand.silver, fontSize: 14 },
+  emojiPanel: { paddingHorizontal: 10, paddingVertical: 8 },
+  glassCard: { padding: 20, gap: 12 },
+  glassNote: { paddingHorizontal: 20, paddingTop: 12 },
   emojiRow: { flexDirection: 'row', justifyContent: 'space-between' },
   emojiBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  emojiOn: { backgroundColor: Brand.raised },
+  emojiOn: { backgroundColor: 'rgba(255,153,51,0.3)', borderWidth: 1, borderColor: Brand.saffron },
   emoji: { fontSize: 26 },
   forwardScroll: { maxHeight: 320 },
   forwardRow: { minHeight: 48, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: Brand.raised },

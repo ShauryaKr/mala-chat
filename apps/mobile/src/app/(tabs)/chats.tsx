@@ -1,14 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { Button, ErrorText, LinkButton } from '@/components/form';
+import { ErrorText } from '@/components/form';
+import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Page } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
+import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { CallsList } from '@/components/calls-list';
 import { badgeText, useUnread } from '@/lib/unread';
@@ -27,6 +29,14 @@ function ChatsList() {
   const [requests, setRequests] = useState(0);
   const [error, setError] = useState('');
   const [options, setOptions] = useState<{ chat: Chat; step: 'menu' | 'mute' | 'delete' } | null>(null);
+  const [preview, setPreview] = useState<{ sender_id: string; kind: string; original_text: string | null; deleted_at: string | null }[]>();
+  const me = useSession().profile?.id;
+  const openOptions = (chat: Chat) => {
+    setPreview(undefined);
+    setOptions({ chat, step: 'menu' });
+    supabase.from('messages').select('sender_id, kind, original_text, deleted_at').eq('conversation_id', chat.conversation_id)
+      .order('created_at', { ascending: false }).limit(4).then(({ data }) => { if (Array.isArray(data)) setPreview(data); });
+  };
 
   const load = useCallback(async () => {
     const { data, error: failed } = await supabase.rpc('chat_list');
@@ -59,7 +69,7 @@ function ChatsList() {
   }
   const webMenu = (chat: Chat) =>
     (Platform.OS === 'web'
-      ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); setOptions({ chat, step: 'menu' }); } }
+      ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); openOptions(chat); } }
       : {}) as object;
   useFocusEffect(
     useCallback(() => {
@@ -77,27 +87,37 @@ function ChatsList() {
   return (
     <>
       <ErrorText message={error} />
-      <Modal visible={!!options} transparent animationType="fade" onRequestClose={() => setOptions(null)}>
-        <Pressable style={styles.shade} onPress={() => setOptions(null)}>
-          {options ? (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>{options.chat.name}</Text>
+      <GlassModal visible={!!options} onClose={() => setOptions(null)}>
+        {options ? (
+          <>
+            <GlassPanel style={styles.preview}>
+              <Text style={styles.previewName} numberOfLines={1}>{options.chat.name}</Text>
+              {(preview ?? []).slice().reverse().map((m, index) => (
+                <View key={index} style={[styles.previewBubble, m.sender_id === me ? styles.previewMine : styles.previewTheirs]}>
+                  <Text style={[styles.previewText, m.sender_id === me && styles.previewTextMine]} numberOfLines={2}>
+                    {m.deleted_at ? 'This message was deleted' : m.original_text ?? (m.kind === 'voice' ? 'Voice message' : m.kind === 'image' ? 'Photo' : m.kind === 'video' ? 'Video' : 'File')}
+                  </Text>
+                </View>
+              ))}
+            </GlassPanel>
+            <GlassPanel>
               {options.step === 'menu' ? (
                 <>
                   {options.chat.muted ? (
-                    <Button label="Unmute" onPress={() => unmute(options.chat)} />
+                    <GlassItem icon="notifications-outline" label="Unmute" onPress={() => unmute(options.chat)} />
                   ) : (
-                    <Button label="Mute" onPress={() => setOptions({ chat: options.chat, step: 'mute' })} />
+                    <GlassItem icon="notifications-off-outline" label="Mute" onPress={() => setOptions({ chat: options.chat, step: 'mute' })} />
                   )}
-                  <Button label="Delete chat" onPress={() => setOptions({ chat: options.chat, step: 'delete' })} />
+                  <GlassDivider />
+                  <GlassItem icon="trash-outline" label="Delete chat" danger onPress={() => setOptions({ chat: options.chat, step: 'delete' })} />
                 </>
               ) : null}
               {options.step === 'mute' ? (
                 <>
                   <Text style={styles.cardText}>You won’t see a number for new messages while it’s muted.</Text>
-                  <Button label="8 hours" onPress={() => mute(options.chat, 8)} />
-                  <Button label="1 week" onPress={() => mute(options.chat, 168)} />
-                  <Button label="Always" onPress={() => mute(options.chat, null)} />
+                  <GlassItem icon="time-outline" label="8 hours" onPress={() => mute(options.chat, 8)} />
+                  <GlassItem icon="calendar-outline" label="1 week" onPress={() => mute(options.chat, 168)} />
+                  <GlassItem icon="infinite-outline" label="Always" onPress={() => mute(options.chat, null)} />
                 </>
               ) : null}
               {options.step === 'delete' ? (
@@ -105,14 +125,13 @@ function ChatsList() {
                   <Text style={styles.cardText}>
                     This clears the chat for you only. They keep theirs. If they message you again, the chat comes back with only the new messages.
                   </Text>
-                  <Button label="Delete chat" onPress={() => deleteChat(options.chat)} />
+                  <GlassItem icon="trash-outline" label="Delete chat" danger onPress={() => deleteChat(options.chat)} />
                 </>
               ) : null}
-              <LinkButton label="Cancel" onPress={() => setOptions(null)} />
-            </View>
-          ) : null}
-        </Pressable>
-      </Modal>
+            </GlassPanel>
+          </>
+        ) : null}
+      </GlassModal>
       <FlatList
         data={chats ?? []}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
@@ -133,7 +152,7 @@ function ChatsList() {
           <Pressable
             accessibilityRole="button"
             style={styles.row}
-            onLongPress={() => setOptions({ chat: item, step: 'menu' })}
+            onLongPress={() => openOptions(item)}
             delayLongPress={350}
             {...webMenu(item)}
             onPress={() =>
@@ -199,10 +218,14 @@ export default function Chats() {
 }
 
 const styles = StyleSheet.create({
-  shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
-  card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
-  cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
-  cardText: { color: Brand.silver, fontSize: 14 },
+  preview: { padding: 14, gap: 6 },
+  previewName: { color: Brand.white, fontSize: 17, fontWeight: '700', textAlign: 'center', marginBottom: 4 },
+  previewBubble: { maxWidth: '85%', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
+  previewMine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
+  previewTheirs: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.14)' },
+  previewText: { color: Brand.white, fontSize: 14 },
+  previewTextMine: { color: Brand.onSaffron },
+  cardText: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4 },
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 4 },
   requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   requestsText: { flex: 1, color: Brand.white, fontSize: 16, fontWeight: '600' },
