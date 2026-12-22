@@ -1,10 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentRef } from 'react';
+import { BlurView } from 'expo-blur';
+import type { ComponentRef, ReactNode } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, TextInput, UIManager, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
+
+/** A piece of frosted glass: what is behind it shows through, blurred. */
+function Glass({ children, style, wide }: { children: ReactNode; style: object; wide?: boolean }) {
+  return (
+    <View style={[styles.glass, style]}>
+      <BlurView intensity={45} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <View style={[styles.above, wide && styles.aboveWide]}>{children}</View>
+    </View>
+  );
+}
 
 /**
  * The message box row: [ + ] [ text pill ] [ camera ] [ mic ]. While you type, the camera slides away,
@@ -35,10 +46,13 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
   return (
     <View style={styles.bar}>
       {editing ? null : (
-        <Pressable accessibilityRole="button" accessibilityLabel={panelOpen ? 'Show keyboard' : 'Attach'} onPress={onTogglePanel} disabled={busy} style={styles.round}>
-          <Ionicons name={panelOpen ? 'keypad-outline' : 'add'} size={panelOpen ? 24 : 28} color={Brand.saffron} />
+        <Pressable accessibilityRole="button" accessibilityLabel={panelOpen ? 'Show keyboard' : 'Attach'} onPress={onTogglePanel} disabled={busy}>
+          <Glass style={styles.round}>
+            <Ionicons name={panelOpen ? 'keypad-outline' : 'add'} size={panelOpen ? 24 : 28} color={Brand.white} />
+          </Glass>
         </Pressable>
       )}
+      <Glass style={styles.pill} wide>
       <TextInput
         ref={inputRef}
         value={value}
@@ -53,9 +67,12 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
         returnKeyType="send"
         style={styles.input}
       />
+      </Glass>
       {showSend ? null : (
-        <Pressable accessibilityRole="button" accessibilityLabel="Take a photo or video" onPress={onCamera} disabled={busy} style={styles.round}>
-          <Ionicons name="camera-outline" size={26} color={Brand.saffron} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Take a photo or video" onPress={onCamera} disabled={busy}>
+          <Glass style={styles.round}>
+            <Ionicons name="camera-outline" size={26} color={Brand.white} />
+          </Glass>
         </Pressable>
       )}
       {showSend ? (
@@ -78,14 +95,17 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.surface },
+  glass: { overflow: 'hidden', backgroundColor: 'rgba(40,40,44,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
+  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  above: { zIndex: 1, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', flex: 1 },
+  aboveWide: { alignItems: 'stretch' },
+  pill: { flex: 1, minHeight: 48, borderRadius: 24, justifyContent: 'center' },
   action: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   actionOn: { backgroundColor: Brand.saffron },
   input: {
-    flex: 1,
     minHeight: 48,
-    borderRadius: 24,
-    backgroundColor: Brand.surface,
+    backgroundColor: 'transparent',
+    zIndex: 1,
     color: Brand.white,
     fontSize: 16,
     paddingHorizontal: 18,

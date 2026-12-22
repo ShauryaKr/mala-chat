@@ -107,6 +107,7 @@ export default function Chat() {
   const [recording, setRecording] = useState(false);
   // The + panel (replaces the keyboard) and the full-screen preview of what is about to be sent.
   const [panelOpen, setPanelOpen] = useState(false);
+  const [floorHeight, setFloorHeight] = useState(72);
   const [previewOpen, setPreviewOpen] = useState(false);
   const inputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
   const { height: windowHeight } = useWindowDimensions();
@@ -970,10 +971,12 @@ export default function Chat() {
           keyExtractor={(m) => m.id}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={VIEWABILITY}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingTop: floorHeight + 8 }]}
           extraData={selected}
           renderItem={({ item }) => withSelect(item, renderBubble(item))}
         />
+        {/* Everything under the messages floats over them, so messages scroll visibly (blurred) beneath the glass buttons. */}
+        <View style={styles.floor} onLayout={(event) => setFloorHeight(event.nativeEvent.layout.height)}>
         {notice ? <Text style={styles.warning}>{notice}</Text> : null}
         {iAsked ? <Text style={styles.warning}>Message request sent. They’ll see your messages if they accept. You can send up to 3 until then.</Text> : null}
         {notActive && !iAsked ? (
@@ -1050,6 +1053,7 @@ export default function Chat() {
           ) : null}
           </>
         )}
+        </View>
       </KeyboardAvoidingView>
       {previewOpen && pending.length ? (
         <MediaPreview
@@ -1070,6 +1074,7 @@ export default function Chat() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  floor: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
   cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
