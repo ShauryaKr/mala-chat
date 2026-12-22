@@ -8,11 +8,13 @@ import { Brand } from '@/constants/brand';
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
 
 /** A piece of frosted glass: what is behind it shows through, blurred. */
-function Glass({ children, style, wide }: { children: ReactNode; style: object; wide?: boolean }) {
+function Glass({ children, style, wide, ring }: { children: ReactNode; style: object; wide?: boolean; ring?: boolean }) {
   return (
-    <View style={[styles.glass, style]}>
+    <View style={[styles.glass, style, ring && { borderWidth: 0 }]}>
       <BlurView intensity={45} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       <View style={[styles.above, wide && styles.aboveWide]}>{children}</View>
+      {/* The saffron edge is its own rounded layer on top, so its curve is always exactly the pill's. */}
+      {ring ? <View pointerEvents="none" style={styles.ring} /> : null}
     </View>
   );
 }
@@ -54,7 +56,7 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
           </Glass>
         </Pressable>
       )}
-      <Glass style={[styles.pill, focused && styles.pillFocused]} wide>
+      <Glass style={styles.pill} wide ring={focused}>
       <TextInput
         ref={inputRef}
         value={value}
@@ -104,7 +106,7 @@ const styles = StyleSheet.create({
   glass: { overflow: 'hidden', backgroundColor: 'rgba(40,40,44,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
   round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   above: { zIndex: 1, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', flex: 1 },
-  pillFocused: { borderColor: Brand.saffron, borderWidth: 1.5 },
+  ring: { ...StyleSheet.absoluteFill, borderRadius: 24, borderWidth: 2, borderColor: Brand.saffron },
   aboveWide: { alignItems: 'stretch' },
   pill: { flex: 1, minHeight: 48, borderRadius: 24, justifyContent: 'center' },
   action: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },

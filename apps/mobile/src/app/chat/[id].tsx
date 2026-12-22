@@ -974,7 +974,7 @@ export default function Chat() {
         style={styles.flex}
         behavior={Platform.OS === 'web' ? undefined : 'padding'}
         keyboardVerticalOffset={insets.top}>
-        <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+        <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           ref={listRef}
           inverted
           data={messages}
