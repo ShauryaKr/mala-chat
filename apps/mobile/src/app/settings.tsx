@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { BlockedPeople } from '@/components/blocked-people';
