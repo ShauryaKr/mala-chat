@@ -127,13 +127,18 @@ function parse(html: string, base: URL) {
     const name = (a.property ?? a.name ?? '').toLowerCase();
     if (name && a.content && !(name in meta)) meta[name] = a.content;
   }
+  // The site's icon: a touch icon first, then a PNG/SVG icon. Old-style .ico files often don't show on phones, so those are skipped.
   let icon = '';
+  let plain = '';
   for (const [tag] of html.matchAll(/<link\s[^>]*>/gi)) {
     const a = attributes(tag);
     const rel = (a.rel ?? '').toLowerCase();
     if (a.href && /apple-touch-icon/.test(rel)) { icon = a.href; break; }
-    if (a.href && /(^|\s)icon(\s|$)/.test(rel) && !icon) icon = a.href;
+    if (a.href && /(^|\s)icon(\s|$)/.test(rel) && !plain && !/\.ico(\?|$)/i.test(a.href) && !/image\/(x-icon|vnd\.microsoft\.icon)/i.test(a.type ?? '')) plain = a.href;
   }
+  if (!icon) icon = plain;
+  // No usable icon on the page: use a favicon lookup for the site, so there is always a picture.
+  const fallbackIcon = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(base.hostname)}&sz=128`;
   const titleTag = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
   const title = decode(meta['og:title'] ?? meta['twitter:title'] ?? titleTag ?? '').slice(0, 200);
   const site = decode(meta['og:site_name'] ?? '').slice(0, 80);
@@ -148,8 +153,9 @@ function parse(html: string, base: URL) {
     }
   };
   const picture = meta['og:image'] ?? meta['og:image:url'] ?? meta['twitter:image'];
-  const image = httpsUrl(picture, 600) ?? httpsUrl(icon, 600);
-  const siteIcon = httpsUrl(icon, 300);
+  const pageIcon = httpsUrl(icon, 600) ?? fallbackIcon;
+  const image = httpsUrl(picture, 600) ?? pageIcon;
+  const siteIcon = pageIcon.slice(0, 300);
   // A small square card is used when the only picture is the site's icon, or the page says its picture is not wide.
   const width = Number(meta['og:image:width']);
   const height = Number(meta['og:image:height']);
