@@ -61,7 +61,10 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
   const safe = useSafeAreaInsets();
   // Never let buttons slide under the clock/notch or the home bar, even if the phone reports no safe area inside a pop-up.
   const insets = { top: Math.max(safe.top, Platform.OS === 'web' ? 0 : 50), bottom: Math.max(safe.bottom, Platform.OS === 'web' ? 0 : 24) };
-  const { width } = useWindowDimensions();
+  const { width: screenWidth } = useWindowDimensions();
+  // On a computer the controls stay in a phone-sized column in the middle instead of stretching across the screen.
+  const width = Math.min(screenWidth, 640);
+  const gutter = (screenWidth - width) / 2 + 16;
   const [index, setIndex] = useState(0);
   const [hd, setHd] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -163,7 +166,7 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
           )}
         </View>
 
-        <View style={[styles.top, { top: insets.top + 6 }]} pointerEvents="box-none">
+        <View style={[styles.top, { top: insets.top + 6, left: gutter, right: gutter }]} pointerEvents="box-none">
           <Glass label="Close" onPress={onClose}><Ionicons name="close" size={26} color={Brand.white} /></Glass>
           {hasPhoto ? (
             <Glass label={hd ? 'HD on' : 'HD off'} on={hd} onPress={() => setHd((value) => !value)}>
@@ -173,7 +176,7 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
         </View>
 
         {editable && total > 0 ? (
-          <View style={[styles.stripBox, { top: insets.top + 68 }]}>
+          <View style={[styles.stripBox, { top: insets.top + 68, left: gutter, right: gutter }]}>
             <TrimStrip
               frames={frames[file.uri] ?? []}
               total={total}
@@ -188,7 +191,7 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
           </View>
         ) : null}
         {chip ? (
-          <View style={[styles.infoRow, { top: insets.top + 68 + (editable && total > 0 ? 82 : 0) }]} pointerEvents="box-none">
+          <View style={[styles.infoRow, { top: insets.top + 68 + (editable && total > 0 ? 82 : 0), left: gutter, right: gutter }]} pointerEvents="box-none">
             {editable ? (
               <Glass label={file.muted ? 'Sound off' : 'Sound on'} on={!file.muted} onPress={() => setItem(at, { muted: !file.muted })}>
                 <Ionicons name={file.muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.white} />
@@ -201,7 +204,7 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
           </View>
         ) : null}
 
-        <View style={[styles.bottom, { paddingBottom: insets.bottom + 6 }]}>
+        <View style={[styles.bottom, { paddingBottom: insets.bottom + 6, paddingHorizontal: gutter - 16 }]}>
           {progress ? <Text style={styles.note}>{progress}</Text> : error ? <Text style={styles.error}>{error}</Text> : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.row} contentContainerStyle={styles.rowContent}>
             {items.map((item, i) => (
@@ -243,13 +246,13 @@ const styles = StyleSheet.create({
   playIcon: { marginLeft: 5 },
   fileBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 },
   fileName: { color: Brand.white, fontSize: 18, fontWeight: '600', textAlign: 'center' },
-  top: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' },
+  top: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-between' },
   glass: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: 'rgba(40,40,44,0.45)', alignItems: 'center', justifyContent: 'center' },
   glassWide: { width: 72 },
   hd: { color: Brand.white, fontSize: 15, fontWeight: '800', opacity: 0.7 },
   hdOn: { color: Brand.saffron, opacity: 1 },
-  stripBox: { position: 'absolute', left: 16, right: 16 },
-  infoRow: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stripBox: { position: 'absolute' },
+  infoRow: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 10 },
   chip: { borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'rgba(40,40,44,0.45)' },
   chipText: { color: Brand.white, fontSize: 15, fontWeight: '600' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 10 },

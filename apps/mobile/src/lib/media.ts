@@ -37,7 +37,10 @@ const native = (name: string) => Platform.OS === 'web' || !!requireOptionalNativ
 export const canPickFiles = native('ExpoDocumentPicker');
 export const canRecord = native('ExpoAudio');
 // A phone that can cut and shrink videos accepts long and big ones; they are cut to 30 s and made small before sending.
-const canEditVideos = Platform.OS !== 'web' && !!TurboModuleRegistry.get('VideoTrim');
+const canEditVideos =
+  Platform.OS === 'web'
+    ? typeof document !== 'undefined' && typeof MediaRecorder !== 'undefined' && 'captureStream' in HTMLVideoElement.prototype
+    : !!TurboModuleRegistry.get('VideoTrim');
 const PICK_VIDEO_BYTES = 400 * 1024 * 1024;
 
 const megabytes = (bytes: number) => `${Math.round(bytes / MB)} MB`;
