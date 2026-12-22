@@ -5,7 +5,9 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressa
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { canPlayVideo, MediaViewer } from '@/components/media-viewer';
-const PreviewVideo = canPlayVideo ? (require('@/components/preview-video') as typeof import('@/components/preview-video')).PreviewVideo : undefined;
+// The website plays the chosen video inside this screen too (expo-video works there).
+const canPlayInline = canPlayVideo || Platform.OS === 'web';
+const PreviewVideo = canPlayInline ? (require('@/components/preview-video') as typeof import('@/components/preview-video')).PreviewVideo : undefined;
 import { useVideoPoster } from '@/components/video-poster';
 import { Brand } from '@/constants/brand';
 import { TrimStrip } from '@/components/trim-strip';

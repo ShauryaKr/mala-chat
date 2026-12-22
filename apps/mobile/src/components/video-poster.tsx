@@ -2,8 +2,33 @@ import { requireOptionalNativeModule } from 'expo';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-// Older phone builds don't have the thumbnail part, and the website can't make one.
-const canMakePoster = Platform.OS !== 'web' && !!requireOptionalNativeModule('ExpoVideoThumbnails');
+// Older phone builds don't have the thumbnail part. The website makes the picture itself from the video.
+const canMakePoster = Platform.OS === 'web' || !!requireOptionalNativeModule('ExpoVideoThumbnails');
+
+/** Website: draws one frame of the video onto a canvas. */
+function webFrame(uri: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.crossOrigin = 'anonymous';
+    const fail = () => reject(new Error('no frame'));
+    video.onerror = fail;
+    video.onloadeddata = () => {
+      // Some recordings have no length in the file, so a seek far past the start makes the browser work it out.
+      video.currentTime = Math.min(0.5, Number.isFinite(video.duration) ? video.duration / 2 : 0.5);
+    };
+    video.onseeked = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 360;
+      canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.7));
+    };
+    video.src = uri;
+  });
+}
 const made = new Map<string, string>();
 
 /** A still picture from a video (about half a second in), to show instead of a blank tile. `key` stays the same for the same video. */
@@ -14,10 +39,14 @@ export function useVideoPoster(key: string, uri: string | undefined | null): str
     let alive = true;
     (async () => {
       try {
-        const Thumbnails = require('expo-video-thumbnails') as typeof import('expo-video-thumbnails');
-        const result = await Thumbnails.getThumbnailAsync(uri, { time: 500, quality: 0.6 });
-        made.set(key, result.uri);
-        if (alive) setPoster(result.uri);
+        let picture: string;
+        if (Platform.OS === 'web') picture = await webFrame(uri);
+        else {
+          const Thumbnails = require('expo-video-thumbnails') as typeof import('expo-video-thumbnails');
+          picture = (await Thumbnails.getThumbnailAsync(uri, { time: 500, quality: 0.6 })).uri;
+        }
+        made.set(key, picture);
+        if (alive) setPoster(picture);
       } catch {
         // No picture: the tile keeps its plain look.
       }
