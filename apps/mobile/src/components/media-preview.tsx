@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import { createElement, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { canPlayVideo, NativeVideo } from '@/components/media-viewer';
+import { MediaViewer } from '@/components/media-viewer';
 import { useVideoPoster } from '@/components/video-poster';
 import { Brand } from '@/constants/brand';
 import { sizeText } from '@/lib/media';
@@ -53,7 +53,9 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
   progress: string;
   error: string;
 }) {
-  const insets = useSafeAreaInsets();
+  const safe = useSafeAreaInsets();
+  // Never let buttons slide under the clock/notch or the home bar, even if the phone reports no safe area inside a pop-up.
+  const insets = { top: Math.max(safe.top, Platform.OS === 'web' ? 0 : 50), bottom: Math.max(safe.bottom, Platform.OS === 'web' ? 0 : 24) };
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
   const [hd, setHd] = useState(false);
@@ -79,23 +81,16 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
         <View style={styles.stage}>
+          {playing && file.kind === 'video' ? <MediaViewer kind="video" uri={file.uri} onClose={() => setPlaying(false)} /> : null}
           {file.kind === 'image' ? (
             <Image source={{ uri: file.uri }} accessibilityLabel="Preview" style={styles.fill} resizeMode="contain" />
           ) : file.kind === 'video' ? (
-            playing && Platform.OS === 'web' ? (
-              createElement('video', { src: file.uri, controls: true, autoPlay: true, playsInline: true, style: { width: '100%', height: '100%', background: '#000' } })
-            ) : playing && NativeVideo ? (
-              <NativeVideo uri={file.uri} />
-            ) : (
-              <>
-                {poster ? <Image source={{ uri: poster }} style={styles.fill} resizeMode="contain" /> : null}
-                {Platform.OS === 'web' || canPlayVideo ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={() => setPlaying(true)} style={styles.play}>
-                    <Ionicons name="play" size={44} color="#3A3A3E" style={styles.playIcon} />
-                  </Pressable>
-                ) : null}
-              </>
-            )
+            <>
+              {poster ? <Image source={{ uri: poster }} style={styles.fill} resizeMode="contain" /> : null}
+              <Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={() => setPlaying(true)} style={styles.play}>
+                <Ionicons name="play" size={44} color="#3A3A3E" style={styles.playIcon} />
+              </Pressable>
+            </>
           ) : (
             <View style={styles.fileBox}>
               <Ionicons name="document-text" size={90} color={Brand.saffron} />
@@ -104,7 +99,7 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
           )}
         </View>
 
-        <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+        <View style={[styles.top, { top: insets.top + 6 }]} pointerEvents="box-none">
           <Glass label="Close" onPress={onClose}><Ionicons name="close" size={26} color={Brand.white} /></Glass>
           {hasPhoto ? (
             <Glass label={hd ? 'HD on' : 'HD off'} on={hd} onPress={() => setHd((value) => !value)}>
@@ -114,13 +109,13 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
         </View>
 
         {chip ? (
-          <View style={[styles.chip, { top: insets.top + 76 }]} pointerEvents="none">
+          <View style={[styles.chip, { top: insets.top + 68 }]} pointerEvents="none">
             <BlurView intensity={40} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
             <Text style={styles.chipText}>{chip}</Text>
           </View>
         ) : null}
 
-        <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <View style={[styles.bottom, { paddingBottom: insets.bottom + 6 }]}>
           {progress ? <Text style={styles.note}>{progress}</Text> : error ? <Text style={styles.error}>{error}</Text> : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.row} contentContainerStyle={styles.rowContent}>
             {items.map((item, i) => (
@@ -157,7 +152,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   stage: { flex: 1, backgroundColor: '#000' },
   fill: { ...StyleSheet.absoluteFill },
-  play: { position: 'absolute', alignSelf: 'center', top: '42%', width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(240,230,228,0.92)', alignItems: 'center', justifyContent: 'center' },
+  play: { position: 'absolute', alignSelf: 'center', top: '45%', width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(240,230,228,0.92)', alignItems: 'center', justifyContent: 'center' },
   playIcon: { marginLeft: 5 },
   fileBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 },
   fileName: { color: Brand.white, fontSize: 18, fontWeight: '600', textAlign: 'center' },
