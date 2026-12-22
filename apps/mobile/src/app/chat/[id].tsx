@@ -585,7 +585,7 @@ export default function Chat() {
           : peer ? `Speaks ${languageName(peer.language)}` : undefined
       }
       back
-      onTitlePress={isGroup ? () => router.push({ pathname: '/group/[id]', params: { id, name: name ?? '' } }) : !isCommunity && personId ? () => router.push({ pathname: '/person/[id]', params: { id: personId } }) : undefined}
+      onTitlePress={isGroup ? () => router.push({ pathname: '/chat-info/[id]', params: { id, name: name ?? '', group: '1' } }) : !isCommunity ? () => router.push({ pathname: '/chat-info/[id]', params: { id, name: name ?? '', ...(personId ? { person: personId } : {}) } }) : undefined}
       action={[
         { label: auto ? 'Auto: On' : 'Auto: Off', onPress: () => choose(!auto) },
         isGroup

@@ -147,6 +147,7 @@ function AppLayout() {
             <Stack.Screen name="person/[id]" />
             <Stack.Screen name="community/new" />
             <Stack.Screen name="community/[id]" />
+            <Stack.Screen name="chat-info/[id]" />
             <Stack.Screen name="group/new" />
             <Stack.Screen name="group/[id]" />
             <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
