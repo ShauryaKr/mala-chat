@@ -1,16 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassBack, GlassPill } from '@/components/glass-bars';
+import { MediaViewer } from '@/components/media-viewer';
 import { Brand } from '@/constants/brand';
 import { sizeText, useSignedUrl } from '@/lib/media';
-import { cachedUri, useCacheVersion } from '@/lib/media-cache';
+import { cachedUri, openDocument, sourceFor, useCacheVersion } from '@/lib/media-cache';
+import { openLink, type LinkPreview } from '@/lib/link-preview';
 import { supabase } from '@/lib/supabase';
 
-type Row = { id: string; kind: 'image' | 'video' | 'file' | 'text'; media_path: string | null; media_name: string | null; media_size: number | null; duration_seconds: number | null; original_text: string | null; created_at: string };
+type Row = { id: string; kind: 'image' | 'video' | 'file' | 'text'; media_path: string | null; media_name: string | null; media_size: number | null; duration_seconds: number | null; original_text: string | null; link_preview?: LinkPreview | null; created_at: string };
 type Tab = 'media' | 'links' | 'docs';
 type Entry =
   | { key: string; type: 'head'; label: string }
@@ -34,15 +36,15 @@ const host = (url: string) => {
 };
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-function Tile({ row, chat }: { row: Row; chat: string }) {
+function Tile({ row, chat, onOpen }: { row: Row; chat: string; onOpen: (kind: 'image' | 'video', uri: string) => void }) {
   const tick = useCacheVersion();
   const url = useSignedUrl('chat-media', row.kind === 'image' ? row.media_path : null);
   const local = tick >= 0 ? cachedUri(chat, row.id, row.media_path) : undefined;
   const source = local ?? url;
   const open = async () => {
     if (!row.media_path) return;
-    const { data } = await supabase.storage.from('chat-media').createSignedUrl(row.media_path, 600);
-    if (data) Linking.openURL(data.signedUrl);
+    const found = await sourceFor(chat, row.id, row.media_path);
+    if (found) onOpen(row.kind === 'video' ? 'video' : 'image', found);
   };
   return (
     <Pressable accessibilityRole="imagebutton" accessibilityLabel={row.kind === 'video' ? 'Open video' : 'Open photo'} onPress={open} style={styles.tile}>
@@ -82,11 +84,12 @@ export default function ChatMedia() {
   const [tab, setTab] = useState<Tab>('media');
   const [rows, setRows] = useState<Row[]>();
   const [error, setError] = useState('');
+  const [viewer, setViewer] = useState<{ kind: 'image' | 'video'; uri: string }>();
 
   useEffect(() => {
     let alive = true;
     setRows(undefined);
-    const base = supabase.from('messages').select('id, kind, media_path, media_name, media_size, duration_seconds, original_text, created_at').eq('conversation_id', id).is('deleted_at', null).order('created_at', { ascending: false }).limit(300);
+    const base = supabase.from('messages').select('id, kind, media_path, media_name, media_size, duration_seconds, original_text, link_preview, created_at').eq('conversation_id', id).is('deleted_at', null).order('created_at', { ascending: false }).limit(300);
     const query = tab === 'media' ? base.in('kind', ['image', 'video']) : tab === 'docs' ? base.eq('kind', 'file') : base.eq('kind', 'text').ilike('original_text', '%http%');
     query.then(({ data, error: failed }) => {
       if (!alive) return;
@@ -141,7 +144,7 @@ export default function ChatMedia() {
         ListFooterComponent={footer ? <Text style={styles.footer}>{footer}</Text> : undefined}
         renderItem={({ item }) => {
           if (item.type === 'head') return item.label ? <Text style={styles.head} accessibilityRole="header">{item.label}</Text> : <View style={styles.tile} />;
-          if (item.type === 'media') return <Tile row={item.row} chat={id} />;
+          if (item.type === 'media') return <Tile row={item.row} chat={id} onOpen={(kind, uri) => setViewer({ kind, uri })} />;
           if (item.type === 'doc') {
             const row = item.row;
             return (
@@ -152,14 +155,15 @@ export default function ChatMedia() {
                 label={`Open ${row.media_name ?? 'file'}`}
                 onPress={async () => {
                   if (!row.media_path) return;
-                  const { data } = await supabase.storage.from('chat-media').createSignedUrl(row.media_path, 600);
-                  if (data) Linking.openURL(data.signedUrl);
+                  const failed = await openDocument(id, row.id, row.media_path, row.media_name ?? 'file');
+                  if (failed) setError(failed);
                 }}
                 onView={() => viewMessage(row)}
               />
             );
           }
-          return <Card icon="compass-outline" title={item.url} subtitle={host(item.url)} label={`Open link ${host(item.url)}`} onPress={() => Linking.openURL(item.url)} onView={() => viewMessage(item.row)} />;
+          const card = item.row.link_preview?.url === item.url ? item.row.link_preview : null;
+          return <Card icon="compass-outline" title={card?.title ?? item.url} subtitle={host(item.url)} label={`Open link ${host(item.url)}`} onPress={() => openLink(item.url)} onView={() => viewMessage(item.row)} />;
         }}
       />
       <View style={[styles.topBar, { top }]} pointerEvents="box-none">
@@ -173,6 +177,7 @@ export default function ChatMedia() {
         </GlassPill>
         <View style={styles.spacer} />
       </View>
+      {viewer ? <MediaViewer kind={viewer.kind} uri={viewer.uri} onClose={() => setViewer(undefined)} /> : null}
     </View>
   );
 }

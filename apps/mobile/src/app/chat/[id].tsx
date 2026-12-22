@@ -6,6 +6,7 @@ import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMedia } from '@/components/chat-media';
+import { LinkCard, LinkPreviewBar, LinkText } from '@/components/link-text';
 import { ReportSheet } from '@/components/report-sheet';
 import { GlassDialog, GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Button, ErrorText, LinkButton } from '@/components/form';
@@ -18,6 +19,7 @@ import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
 import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
+import { fetchPreview, firstUrl, type LinkPreview } from '@/lib/link-preview';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { useUsage } from '@/lib/translation';
@@ -37,10 +39,11 @@ type Message = {
   deleted_at: string | null;
   reply_to: string | null;
   forwarded: boolean;
+  link_preview?: LinkPreview | null;
   created_at: string;
 };
 const COLUMNS =
-  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, created_at';
+  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, link_preview, created_at';
 
 // The recorder and the player need expo-audio, which an older phone app may not have.
 const Recorder = canRecord
@@ -91,6 +94,9 @@ export default function Chat() {
   const [failed, setFailed] = useState<Record<string, string>>({});
   const [originals, setOriginals] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState('');
+  // The card shown above the message box while a link is typed. `dismissed` remembers a link the person closed.
+  const [linkCard, setLinkCard] = useState<LinkPreview | null>(null);
+  const dismissed = useRef<string | null>(null);
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [attaching, setAttaching] = useState(false);
@@ -127,6 +133,31 @@ export default function Chat() {
   // The setting is changed on the chat info page; pick it up when coming back.
   useFocusEffect(useCallback(() => setMediaMode(getMode(me, id)), [me, id]));
   const language = profile!.language;
+
+  // While a link is being typed, look it up (after a short pause) and show its card above the box.
+  useEffect(() => {
+    if (editing || pending.length) {
+      setLinkCard(null);
+      return;
+    }
+    const url = firstUrl(draft);
+    if (!url) {
+      dismissed.current = null;
+      setLinkCard(null);
+      return;
+    }
+    if (url === dismissed.current || linkCard?.url === url) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      fetchPreview(url).then((found) => {
+        if (alive) setLinkCard(found && (found.title || found.image) ? found : null);
+      });
+    }, 700);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [draft, editing, pending.length, linkCard?.url]);
 
   const load = useCallback(async () => {
     const { data, error: problem } = await supabase
@@ -361,9 +392,13 @@ export default function Chat() {
     }
     if (pending.length) return sendPending(text);
     if (!text) return;
+    // The card only goes with the message if it is for the first link still in the text.
+    const attach = linkCard && linkCard.url === firstUrl(text) ? linkCard : null;
     run(async () => {
-      await insert({ kind: 'text', original_text: text });
+      await insert({ kind: 'text', original_text: text, ...(attach ? { link_preview: attach } : {}) });
       setDraft('');
+      setLinkCard(null);
+      dismissed.current = null;
     });
   };
 
@@ -541,6 +576,7 @@ export default function Chat() {
           original_text: message.original_text,
           original_language: message.original_language,
           forwarded: true,
+          ...(message.link_preview ? { link_preview: message.link_preview } : {}),
         });
         if (problem) {
           failedTargets++;
@@ -821,7 +857,7 @@ export default function Chat() {
                   )
                 ) : null}
                 {item.kind === 'image' || item.kind === 'video' || item.kind === 'file' ? (
-                  <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} conversation={id} messageId={item.id} mode={mediaMode} />
+                  <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} conversation={id} messageId={item.id} mode={mediaMode} onLongPress={() => setMenu({ item })} />
                 ) : null}
                 {needs && translated && !same && text
                   ? link(original ? 'Translate' : 'Show original', () => setOriginals((c) => ({ ...c, [item.id]: !original })))
@@ -835,7 +871,10 @@ export default function Chat() {
                       : needs && !translated && differs && !out
                         ? link('Translate', () => setWanted((c) => ({ ...c, [item.id]: true })))
                         : null}
-                {body ? <Text style={[styles.text, mine && styles.textMine]}>{body}</Text> : null}
+                {item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url ? (
+                  <LinkCard preview={item.link_preview} mine={mine} onLongPress={() => setMenu({ item })} />
+                ) : null}
+                {body ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={() => setMenu({ item })} /> : null}
                 {same ? <Text style={noteStyle}>Already in your language</Text> : null}
                 {shown ? (
                   <Text style={noteStyle}>
@@ -940,6 +979,8 @@ export default function Chat() {
         ) : recording && Recorder ? (
           <Recorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={setError} />
         ) : (
+          <>
+          {linkCard ? <LinkPreviewBar preview={linkCard} onClose={() => { dismissed.current = linkCard.url; setLinkCard(null); }} /> : null}
           <View style={styles.bar}>
             {editing ? null : (
               <Pressable accessibilityRole="button" accessibilityLabel="Attach" onPress={() => setAttaching(true)} disabled={sending} style={styles.round}>
@@ -972,6 +1013,7 @@ export default function Chat() {
               </Pressable>
             )}
           </View>
+          </>
         )}
       </KeyboardAvoidingView>
       {startCall.modal}

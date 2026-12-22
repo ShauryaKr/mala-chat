@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
@@ -136,6 +136,49 @@ export async function saveToGallery(uri: string): Promise<'saved' | 'denied' | '
     return 'saved';
   } catch {
     return 'unavailable';
+  }
+}
+
+/** What to show or play for a photo or video: the copy on this phone, or a one-hour link from the server. */
+export async function sourceFor(chat: string, id: string, path: string): Promise<string | undefined> {
+  const local = cachedUri(chat, id, path);
+  if (local) return local;
+  const { data } = await supabase.storage.from('chat-media').createSignedUrl(path, 3600);
+  return data?.signedUrl;
+}
+
+const canShare = Platform.OS !== 'web' && canCache && !!requireOptionalNativeModule('ExpoSharing');
+
+/**
+ * Opens a document. On a phone it is downloaded (or taken from the copy already on the phone) and handed to the
+ * phone's own "Open in…" sheet. On the website it opens in a new tab. Returns a message if it could not be opened.
+ */
+export async function openDocument(chat: string, id: string, path: string, name: string): Promise<string | undefined> {
+  try {
+    if (!canShare) {
+      const { data } = await supabase.storage.from('chat-media').createSignedUrl(path, 600);
+      if (!data) return 'Couldn’t open. Check your internet.';
+      if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+      else Linking.openURL(data.signedUrl);
+      return undefined;
+    }
+    let uri = cachedUri(chat, id, path);
+    if (!uri) {
+      const { data, error } = await supabase.storage.from('chat-media').createSignedUrl(path, 600);
+      if (error || !data) return 'Couldn’t open. Check your internet.';
+      const { Directory, File, Paths } = fs();
+      const folderForOpen = new Directory(Paths.cache, 'open');
+      folderForOpen.create({ intermediates: true, idempotent: true });
+      const safe = name.replace(/[^\w.\- ]/g, '_') || `file.${extension(path)}`;
+      const target = new File(folderForOpen, `${id}-${safe}`);
+      if (target.exists) target.delete();
+      uri = (await File.downloadFileAsync(data.signedUrl, target)).uri;
+    }
+    const Sharing = require('expo-sharing') as typeof import('expo-sharing');
+    await Sharing.shareAsync(uri, { dialogTitle: name });
+    return undefined;
+  } catch {
+    return 'Couldn’t open this file.';
   }
 }
 
