@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import type { ComponentRef, ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, TextInput, UIManager, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
@@ -37,6 +37,8 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
   placeholder: string;
 }) {
   const typing = value.trim().length > 0;
+  // The saffron edge is drawn on the rounded pill itself, so it follows the curve (the browser's own square outline is switched off).
+  const [focused, setFocused] = useState(false);
   // The smooth slide: tell the layout system a change is coming whenever typing starts or stops.
   const change = (text: string) => {
     if (text.trim().length > 0 !== typing) LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity'));
@@ -52,12 +54,16 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
           </Glass>
         </Pressable>
       )}
-      <Glass style={styles.pill} wide>
+      <Glass style={[styles.pill, focused && styles.pillFocused]} wide>
       <TextInput
         ref={inputRef}
         value={value}
         onChangeText={change}
-        onFocus={onFocus}
+        onFocus={() => {
+          setFocused(true);
+          onFocus();
+        }}
+        onBlur={() => setFocused(false)}
         onSubmitEditing={onSubmit}
         submitBehavior="submit"
         placeholder={placeholder}
@@ -65,7 +71,7 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
         accessibilityLabel="Message"
         maxLength={4000}
         returnKeyType="send"
-        style={styles.input}
+        style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
       />
       </Glass>
       {showSend ? null : (
@@ -98,6 +104,7 @@ const styles = StyleSheet.create({
   glass: { overflow: 'hidden', backgroundColor: 'rgba(40,40,44,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
   round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   above: { zIndex: 1, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', flex: 1 },
+  pillFocused: { borderColor: Brand.saffron, borderWidth: 1.5 },
   aboveWide: { alignItems: 'stretch' },
   pill: { flex: 1, minHeight: 48, borderRadius: 24, justifyContent: 'center' },
   action: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
