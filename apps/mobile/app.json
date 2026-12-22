@@ -68,7 +68,15 @@
           "isAndroidBackgroundLocationEnabled": true
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Mala.chat needs access to your photos to save the ones you choose.",
+          "savePhotosPermission": "Mala.chat saves photos and videos from your chats to your gallery when you ask it to.",
+          "granularPermissions": []
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

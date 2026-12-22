@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotosOrVideos, up
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
+import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { useUsage } from '@/lib/translation';
@@ -122,6 +123,9 @@ export default function Chat() {
   const triedMembers = useRef('');
   const startCall = useStartCall(setError);
   const me = profile!.id;
+  const [mediaMode, setMediaMode] = useState<MediaMode>(() => getMode(profile!.id, id));
+  // The setting is changed on the chat info page; pick it up when coming back.
+  useFocusEffect(useCallback(() => setMediaMode(getMode(me, id)), [me, id]));
   const language = profile!.language;
 
   const load = useCallback(async () => {
@@ -549,6 +553,22 @@ export default function Chat() {
     else setNotice('Forwarded');
   }
 
+  async function saveMediaToDevice(message: Message) {
+    setMenu(null);
+    if (!message.media_path) return;
+    try {
+      const uri = await downloadMedia(id, message.id, message.media_path);
+      const result = await saveToGallery(uri);
+      setNotice(result === 'saved' ? 'Saved to your gallery.' : result === 'denied' ? 'Allow Photos access in Settings to save.' : 'Saving to the gallery isn’t available in this version.');
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Couldn’t save.');
+    }
+  }
+  function downloadToComputer(message: Message) {
+    setMenu(null);
+    if (message.media_path) downloadInBrowser(message.media_path, message.media_name ?? (message.kind === 'image' ? 'photo.jpg' : 'file'));
+  }
+
   // Coming from Search chat: scroll to the message that was tapped, once.
   const jumped = useRef('');
   useEffect(() => {
@@ -701,6 +721,12 @@ export default function Chat() {
                 {menu.item.original_text && !menu.item.deleted_at ? (
                   <GlassItem icon="copy-outline" label="Copy" onPress={() => copyText(menu.item)} />
                 ) : null}
+                {!menu.item.deleted_at && menu.item.media_path && (menu.item.kind === 'image' || menu.item.kind === 'video') && canCache && canSaveToGallery ? (
+                  <GlassItem icon="download-outline" label="Save to device" onPress={() => saveMediaToDevice(menu.item)} />
+                ) : null}
+                {!menu.item.deleted_at && menu.item.media_path && Platform.OS === 'web' ? (
+                  <GlassItem icon="download-outline" label="Download" onPress={() => downloadToComputer(menu.item)} />
+                ) : null}
                 {translatable(menu.item) && !translations[menu.item.id] ? (
                   <GlassItem icon="language-outline" label="Translate" onPress={() => translateFromMenu(menu.item)} />
                 ) : null}
@@ -795,7 +821,7 @@ export default function Chat() {
                   )
                 ) : null}
                 {item.kind === 'image' || item.kind === 'video' || item.kind === 'file' ? (
-                  <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} />
+                  <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} conversation={id} messageId={item.id} mode={mediaMode} />
                 ) : null}
                 {needs && translated && !same && text
                   ? link(original ? 'Translate' : 'Show original', () => setOriginals((c) => ({ ...c, [item.id]: !original })))

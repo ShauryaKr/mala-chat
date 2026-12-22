@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { BlockSheet, type BlockKind } from '@/components/block-sheet';
@@ -13,6 +13,8 @@ import { ReportSheet } from '@/components/report-sheet';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { sizeText } from '@/lib/media';
+import { canCache, getMode, MEDIA_MODES, setMode, type MediaMode } from '@/lib/media-cache';
+import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
 
@@ -39,6 +41,10 @@ export default function ChatInfo() {
   const [reported, setReported] = useState(false);
   const [clearAsk, setClearAsk] = useState(false);
   const startCall = useStartCall(setError);
+  const { profile } = useSession();
+  const me = profile!.id;
+  const [mode, setModeState] = useState<MediaMode>(() => getMode(me, id));
+  const [modeOpen, setModeOpen] = useState(false);
 
   useEffect(() => {
     if (isGroup || !personId) return;
@@ -132,6 +138,9 @@ export default function ChatInfo() {
         <InfoCard>
           <InfoRow icon="images-outline" label="Media, links and docs" value={storage ? String(storage.media + storage.files + storage.links) : undefined} onPress={() => router.push({ pathname: '/chat-media/[id]', params })} />
           <InfoRow icon="server-outline" label="Manage storage" value={storage ? sizeText(storage.bytes) || '0 KB' : undefined} onPress={() => router.push({ pathname: '/chat-storage/[id]', params })} />
+          {Platform.OS !== 'web' && canCache ? (
+            <InfoRow icon="cloud-download-outline" label="Media download" value={mode === 'save' ? 'Save' : mode === 'view' ? 'App only' : 'Manual'} onPress={() => setModeOpen(true)} />
+          ) : null}
           <InfoRow icon="notifications-outline" label="Notifications" value={muted ? 'Muted' : undefined} last onPress={() => router.push({ pathname: '/chat-sounds/[id]', params })} />
         </InfoCard>
 
@@ -189,6 +198,25 @@ export default function ChatInfo() {
             <GlassItem key={g.conversation_id} icon="people-outline" label={g.name} sub={`${g.members} people`} onPress={() => addTo(g)} />
           ))}
           <GlassItem icon="close-outline" label="Cancel" onPress={() => setAddOpen(false)} />
+        </GlassPanel>
+      </GlassModal>
+      <GlassModal visible={modeOpen} onClose={() => setModeOpen(false)}>
+        <GlassPanel>
+          <Text style={styles.sheetTitle}>Media download</Text>
+          <Text style={styles.sheetNote}>For {title}. Only affects this phone.</Text>
+          {MEDIA_MODES.map((m) => (
+            <GlassItem
+              key={m.mode}
+              icon={mode === m.mode ? 'radio-button-on' : 'radio-button-off'}
+              label={m.title}
+              sub={m.text}
+              onPress={() => {
+                setMode(me, id, m.mode);
+                setModeState(m.mode);
+                setModeOpen(false);
+              }}
+            />
+          ))}
         </GlassPanel>
       </GlassModal>
       <BlockSheet visible={blockOpen} name={person?.display_name ?? 'this person'} onClose={() => setBlockOpen(false)} onChoose={block} />
