@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle, View } from 'rea
 export function GlassPill({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.pill, style]}>
-      <BlurView intensity={50} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <BlurView intensity={50} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       {children}
     </View>
   );

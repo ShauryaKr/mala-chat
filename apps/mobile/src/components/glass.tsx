@@ -23,7 +23,7 @@ export function GlassModal({ visible, onClose, children }: { visible: boolean; o
 export function GlassPanel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.panel, style]}>
-      <BlurView intensity={45} tint="dark" experimentalBlurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <BlurView intensity={45} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       {children}
     </View>
   );

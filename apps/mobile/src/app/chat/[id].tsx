@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMedia } from '@/components/chat-media';
+import { LiftedMenu, type Rect } from '@/components/lifted-menu';
 import { LinkCard, LinkPreviewBar, LinkText } from '@/components/link-text';
 import { ReportSheet } from '@/components/report-sheet';
 import { GlassDialog, GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
@@ -19,6 +20,7 @@ import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
 import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
+import { tick } from '@/lib/haptics';
 import { fetchPreview, firstUrl, type LinkPreview } from '@/lib/link-preview';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
@@ -33,6 +35,7 @@ type Message = {
   audio_path: string | null;
   media_path: string | null;
   media_name: string | null;
+  media_type?: string | null;
   media_size: number | null;
   duration_seconds: number | null;
   edited_at: string | null;
@@ -43,7 +46,7 @@ type Message = {
   created_at: string;
 };
 const COLUMNS =
-  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, link_preview, created_at';
+  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_type, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, link_preview, created_at';
 
 // The recorder and the player need expo-audio, which an older phone app may not have.
 const Recorder = canRecord
@@ -102,7 +105,7 @@ export default function Chat() {
   const [attaching, setAttaching] = useState(false);
   const [pending, setPending] = useState<Attachment[]>([]);
   const [progress, setProgress] = useState('');
-  const [menu, setMenu] = useState<{ item: Message; confirm?: boolean; note?: string } | null>(null);
+  const [menu, setMenu] = useState<{ item: Message; confirm?: boolean; note?: string; rect?: Rect } | null>(null);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
   const onViewable = useCallback(({ viewableItems }: { viewableItems: { key: string }[] }) => {
     setVisible(Object.fromEntries(viewableItems.map((v) => [v.key, true])));
@@ -438,6 +441,8 @@ export default function Chat() {
   async function attach(pick: (room: number) => Promise<Picked>) {
     setAttaching(false);
     setError('');
+    // The iPhone refuses to open its picker while the Send sheet is still closing, so give it a moment.
+    if (Platform.OS === 'ios') await new Promise((resolve) => setTimeout(resolve, 600));
     const room = MAX_AT_ONCE - pending.length;
     if (room <= 0) return setError(`You can send up to ${MAX_AT_ONCE} at a time.`);
     try {
@@ -528,7 +533,8 @@ export default function Chat() {
     loadReactions();
   }
 
-  const forwardable = (m: Message) => m.kind === 'text' && !!m.original_text && !m.deleted_at;
+  const forwardable = (m: Message) =>
+    !m.deleted_at && (m.kind === 'text' ? !!m.original_text : m.kind === 'voice' ? !!m.audio_path : !!m.media_path);
   function startSelect(message: Message) {
     setMenu(null);
     setReplyTo(null);
@@ -560,6 +566,34 @@ export default function Chat() {
       return [...current, target];
     });
   }
+  /** Copies a stored file into another chat's folder (done by the server, nothing is downloaded), then sends it there. */
+  async function forwardOne(message: Message, target: string) {
+    const base = { conversation_id: target, sender_id: me, original_language: message.original_language, forwarded: true, ...(message.link_preview ? { link_preview: message.link_preview } : {}) };
+    const copy = async (bucket: 'chat-media' | 'voice', from: string) => {
+      const ext = /\.([A-Za-z0-9]{1,8})$/.exec(from)?.[1] ?? 'bin';
+      const to = `${target}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error: failed } = await supabase.storage.from(bucket).copy(from, to);
+      return failed ? null : to;
+    };
+    if (message.kind === 'text') return supabase.from('messages').insert({ ...base, kind: 'text', original_text: message.original_text });
+    if (message.kind === 'voice') {
+      const to = message.audio_path ? await copy('voice', message.audio_path) : null;
+      if (!to) return { error: { message: 'Could not copy the voice note.' } };
+      return supabase.from('messages').insert({ ...base, kind: 'voice', audio_path: to, duration_seconds: message.duration_seconds });
+    }
+    const to = message.media_path ? await copy('chat-media', message.media_path) : null;
+    if (!to) return { error: { message: 'Could not copy the file.' } };
+    return supabase.from('messages').insert({
+      ...base,
+      kind: message.kind,
+      original_text: message.original_text,
+      media_path: to,
+      media_name: message.media_name,
+      media_type: message.media_type ?? null,
+      media_size: message.media_size,
+      duration_seconds: message.duration_seconds,
+    });
+  }
   async function sendForward() {
     const items = messages.filter((m) => selected?.includes(m.id) && forwardable(m)).sort((a, b) => a.created_at.localeCompare(b.created_at));
     const targets = chosen;
@@ -569,15 +603,7 @@ export default function Chat() {
     let failedTargets = 0;
     for (const target of targets) {
       for (const message of items) {
-        const { error: problem } = await supabase.from('messages').insert({
-          conversation_id: target,
-          sender_id: me,
-          kind: 'text',
-          original_text: message.original_text,
-          original_language: message.original_language,
-          forwarded: true,
-          ...(message.link_preview ? { link_preview: message.link_preview } : {}),
-        });
+        const { error: problem } = await forwardOne(message, target);
         if (problem) {
           failedTargets++;
           break;
@@ -639,8 +665,129 @@ export default function Chat() {
   // Long-press on a phone, right-click on the website.
   const menuProps = (m: Message) =>
     (Platform.OS === 'web'
-      ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); setMenu({ item: m }); } }
+      ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); openMenu(m); } }
       : {}) as object;
+
+  const bubbleRefs = useRef<Record<string, ComponentRef<typeof View> | null>>({});
+  /** Holding a message: a tiny vibration, then the menu with the message lifted forward where it was. */
+  const openMenu = (item: Message) => {
+    tick();
+    const node = bubbleRefs.current[item.id];
+    if (node && typeof node.measureInWindow === 'function') {
+      node.measureInWindow((x, y, width, height) => setMenu({ item, rect: width > 0 ? { x, y, width, height } : undefined }));
+    } else {
+      setMenu({ item });
+    }
+  };
+
+  /** One message bubble. `lifted` is the copy shown floating above the blur while the menu is open. */
+  const renderBubble = (item: Message, lifted = false): ReactNode => {
+    const mine = item.sender_id === me;
+    const translated = mine ? undefined : translations[item.id];
+    const original = originals[item.id];
+    const needs = translatable(item);
+    // Only a message in another language gets a visible link. In your own language, use the hold menu.
+    const differs = !readable(item.original_language);
+    const waiting = item.id === next || wanted[item.id];
+    const voice = item.kind === 'voice';
+    // Text, and the caption of a photo, video or file. A voice note has only its translation.
+    const text = !voice;
+    const same = !!translated && translated === item.original_text;
+    const shown = !same && !!translated && !(text && original);
+    const body = text ? (translated && !original ? translated : item.original_text) : translated;
+    const noteStyle = [styles.note, mine && styles.noteMine];
+    const link = (label: string, onPress: () => void) => (
+      <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6}>
+        <Text style={styles.link}>{label}</Text>
+      </Pressable>
+    );
+    if (item.deleted_at) {
+      return (
+        <Pressable
+          onLongPress={lifted ? undefined : () => openMenu(item)}
+          {...(lifted ? {} : menuProps(item))}
+          ref={lifted ? undefined : (node: ComponentRef<typeof View> | null) => { bubbleRefs.current[item.id] = node; }}
+          style={[styles.bubble, styles.deleted, mine ? styles.mineSide : styles.theirs, lifted && styles.liftedBubble]}>
+          <Text style={styles.deletedText}>This message was deleted</Text>
+        </Pressable>
+      );
+    }
+    return (
+      <Pressable
+        onLongPress={lifted ? undefined : () => openMenu(item)}
+        delayLongPress={350}
+        {...(lifted ? {} : menuProps(item))}
+        ref={lifted ? undefined : (node: ComponentRef<typeof View> | null) => { bubbleRefs.current[item.id] = node; }}
+        style={[styles.bubble, mine ? styles.mine : styles.theirs, lifted && styles.liftedBubble]}>
+        {isCommunity && !mine && memberName(item.sender_id) ? (
+          <Text style={styles.sender}>{memberName(item.sender_id)}</Text>
+        ) : null}
+        {item.forwarded ? <Text style={noteStyle}>↪ Forwarded</Text> : null}
+        {item.reply_to ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Go to the original message" onPress={() => jumpTo(item.reply_to!)} style={[styles.quote, mine && styles.quoteMine]}>
+            {find(item.reply_to) ? (
+              <>
+                <Text style={[styles.quoteName, mine && styles.textMine]} numberOfLines={1}>{senderName(find(item.reply_to)!)}</Text>
+                <Text style={[styles.quoteText, mine && styles.textMine]} numberOfLines={2}>{preview(find(item.reply_to)!)}</Text>
+              </>
+            ) : (
+              <Text style={[styles.quoteText, mine && styles.textMine]}>Original message unavailable</Text>
+            )}
+          </Pressable>
+        ) : null}
+        {voice ? (
+          Player && item.audio_path ? (
+            <Player path={item.audio_path} seconds={item.duration_seconds} mine={mine} />
+          ) : (
+            <Text style={[styles.text, mine && styles.textMine]}>Voice note · update the app to play it</Text>
+          )
+        ) : null}
+        {item.kind === 'image' || item.kind === 'video' || item.kind === 'file' ? (
+          <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} conversation={id} messageId={item.id} mode={mediaMode} onLongPress={lifted ? undefined : () => openMenu(item)} />
+        ) : null}
+        {needs && translated && !same && text
+          ? link(original ? 'Translate' : 'Show original', () => setOriginals((c) => ({ ...c, [item.id]: !original })))
+          : needs && !translated && failed[item.id]
+            ? link(`Couldn’t translate · ${failed[item.id]} · Retry`, () => {
+                setFailed((c) => ({ ...c, [item.id]: '' }));
+                setWanted((c) => ({ ...c, [item.id]: true }));
+              })
+            : needs && !translated && waiting
+              ? <Text style={noteStyle}>Translating…</Text>
+              : needs && !translated && differs && !out
+                ? link('Translate', () => setWanted((c) => ({ ...c, [item.id]: true })))
+                : null}
+        {item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url ? (
+          <LinkCard preview={item.link_preview} mine={mine} onLongPress={lifted ? undefined : () => openMenu(item)} />
+        ) : null}
+        {body ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={lifted ? undefined : () => openMenu(item)} /> : null}
+        {same ? <Text style={noteStyle}>Already in your language</Text> : null}
+        {shown ? (
+          <Text style={noteStyle}>
+            {text ? 'Translated by AI · may not be exact' : 'Translated from voice by AI · may not be exact'}
+          </Text>
+        ) : null}
+        {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
+        {(() => {
+          const mine_ = reactions.filter((r) => r.message_id === item.id);
+          if (!mine_.length) return null;
+          const groups = REACTIONS.map((e) => [e, mine_.filter((r) => r.emoji === e)] as const).filter(([, list]) => list.length);
+          return (
+            <View style={styles.chips}>
+              {groups.map(([emoji, list]) => {
+                const own = list.some((r) => r.user_id === me);
+                return (
+                  <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`${emoji} ${list.length}`} onPress={() => (own ? react(item, emoji) : undefined)} style={[styles.chip, own && styles.chipOwn]}>
+                    <Text style={styles.chipText}>{emoji}{list.length > 1 ? ` ${list.length}` : ''}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          );
+        })()}
+      </Pressable>
+    );
+  };
 
   return (
     <Page
@@ -721,9 +868,8 @@ export default function Chat() {
           ) : null}
         </GlassPanel>
       </GlassModal>
-      <GlassModal visible={!!menu} onClose={() => setMenu(null)}>
-        {menu ? (
-          menu.confirm ? (
+      {menu?.confirm ? (
+        <GlassModal visible onClose={() => setMenu(null)}>
             <GlassPanel style={styles.glassCard}>
               <Text style={styles.cardTitle}>Delete for everyone?</Text>
               <Text style={styles.text}>
@@ -732,9 +878,16 @@ export default function Chat() {
               <GlassItem icon="trash-outline" label="Delete for everyone" danger onPress={() => remove(menu.item, true)} />
               <GlassItem icon="close-outline" label="Cancel" onPress={() => setMenu(null)} />
             </GlassPanel>
-          ) : (
-            <>
-              {!menu.item.deleted_at ? (
+        </GlassModal>
+      ) : null}
+      {menu && !menu.confirm ? (
+        <LiftedMenu
+          rect={menu.rect}
+          mine={menu.item.sender_id === me}
+          bubble={renderBubble(menu.item, true)}
+          onClose={() => setMenu(null)}
+          reactions={
+            !menu.item.deleted_at ? (
                 <GlassPanel style={styles.emojiPanel}>
                   <View style={styles.emojiRow}>
                     {REACTIONS.map((emoji) => {
@@ -747,11 +900,12 @@ export default function Chat() {
                     })}
                   </View>
                 </GlassPanel>
-              ) : null}
+            ) : null
+          }>
               <GlassPanel>
                 {menu.note ? <Text style={[styles.text, styles.glassNote]}>{menu.note}</Text> : null}
                 {!menu.item.deleted_at ? <GlassItem icon="return-up-back-outline" label="Reply" onPress={() => startReply(menu.item)} /> : null}
-                {menu.item.kind === 'text' && menu.item.original_text && !menu.item.deleted_at ? (
+                {forwardable(menu.item) ? (
                   <GlassItem icon="arrow-redo-outline" label="Forward" onPress={() => startSelect(menu.item)} />
                 ) : null}
                 {menu.item.original_text && !menu.item.deleted_at ? (
@@ -779,10 +933,8 @@ export default function Chat() {
                   <GlassItem icon="trash-bin-outline" label="Delete for everyone" danger onPress={() => setMenu({ item: menu.item, confirm: true })} />
                 ) : null}
               </GlassPanel>
-            </>
-          )
-        ) : null}
-      </GlassModal>
+        </LiftedMenu>
+      ) : null}
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'web' ? undefined : 'padding'}
@@ -797,111 +949,7 @@ export default function Chat() {
           viewabilityConfig={VIEWABILITY}
           contentContainerStyle={styles.list}
           extraData={selected}
-          renderItem={({ item }) => withSelect(item, (() => {
-            const mine = item.sender_id === me;
-            const translated = mine ? undefined : translations[item.id];
-            const original = originals[item.id];
-            const needs = translatable(item);
-            // Only a message in another language gets a visible link. In your own language, use the hold menu.
-            const differs = !readable(item.original_language);
-            const waiting = item.id === next || wanted[item.id];
-            const voice = item.kind === 'voice';
-            // Text, and the caption of a photo, video or file. A voice note has only its translation.
-            const text = !voice;
-            const same = !!translated && translated === item.original_text;
-            const shown = !same && !!translated && !(text && original);
-            const body = text ? (translated && !original ? translated : item.original_text) : translated;
-            const noteStyle = [styles.note, mine && styles.noteMine];
-            const link = (label: string, onPress: () => void) => (
-              <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6}>
-                <Text style={styles.link}>{label}</Text>
-              </Pressable>
-            );
-            if (item.deleted_at) {
-              return (
-                <Pressable
-                  onLongPress={() => setMenu({ item })}
-                  {...menuProps(item)}
-                  style={[styles.bubble, styles.deleted, mine ? styles.mineSide : styles.theirs]}>
-                  <Text style={styles.deletedText}>This message was deleted</Text>
-                </Pressable>
-              );
-            }
-            return (
-              <Pressable
-                onLongPress={() => setMenu({ item })}
-                delayLongPress={350}
-                {...menuProps(item)}
-                style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-                {isCommunity && !mine && memberName(item.sender_id) ? (
-                  <Text style={styles.sender}>{memberName(item.sender_id)}</Text>
-                ) : null}
-                {item.forwarded ? <Text style={noteStyle}>↪ Forwarded</Text> : null}
-                {item.reply_to ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Go to the original message" onPress={() => jumpTo(item.reply_to!)} style={[styles.quote, mine && styles.quoteMine]}>
-                    {find(item.reply_to) ? (
-                      <>
-                        <Text style={[styles.quoteName, mine && styles.textMine]} numberOfLines={1}>{senderName(find(item.reply_to)!)}</Text>
-                        <Text style={[styles.quoteText, mine && styles.textMine]} numberOfLines={2}>{preview(find(item.reply_to)!)}</Text>
-                      </>
-                    ) : (
-                      <Text style={[styles.quoteText, mine && styles.textMine]}>Original message unavailable</Text>
-                    )}
-                  </Pressable>
-                ) : null}
-                {voice ? (
-                  Player && item.audio_path ? (
-                    <Player path={item.audio_path} seconds={item.duration_seconds} mine={mine} />
-                  ) : (
-                    <Text style={[styles.text, mine && styles.textMine]}>Voice note · update the app to play it</Text>
-                  )
-                ) : null}
-                {item.kind === 'image' || item.kind === 'video' || item.kind === 'file' ? (
-                  <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} conversation={id} messageId={item.id} mode={mediaMode} onLongPress={() => setMenu({ item })} />
-                ) : null}
-                {needs && translated && !same && text
-                  ? link(original ? 'Translate' : 'Show original', () => setOriginals((c) => ({ ...c, [item.id]: !original })))
-                  : needs && !translated && failed[item.id]
-                    ? link(`Couldn’t translate · ${failed[item.id]} · Retry`, () => {
-                        setFailed((c) => ({ ...c, [item.id]: '' }));
-                        setWanted((c) => ({ ...c, [item.id]: true }));
-                      })
-                    : needs && !translated && waiting
-                      ? <Text style={noteStyle}>Translating…</Text>
-                      : needs && !translated && differs && !out
-                        ? link('Translate', () => setWanted((c) => ({ ...c, [item.id]: true })))
-                        : null}
-                {item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url ? (
-                  <LinkCard preview={item.link_preview} mine={mine} onLongPress={() => setMenu({ item })} />
-                ) : null}
-                {body ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={() => setMenu({ item })} /> : null}
-                {same ? <Text style={noteStyle}>Already in your language</Text> : null}
-                {shown ? (
-                  <Text style={noteStyle}>
-                    {text ? 'Translated by AI · may not be exact' : 'Translated from voice by AI · may not be exact'}
-                  </Text>
-                ) : null}
-                {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
-                {(() => {
-                  const mine_ = reactions.filter((r) => r.message_id === item.id);
-                  if (!mine_.length) return null;
-                  const groups = REACTIONS.map((e) => [e, mine_.filter((r) => r.emoji === e)] as const).filter(([, list]) => list.length);
-                  return (
-                    <View style={styles.chips}>
-                      {groups.map(([emoji, list]) => {
-                        const own = list.some((r) => r.user_id === me);
-                        return (
-                          <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`${emoji} ${list.length}`} onPress={() => (own ? react(item, emoji) : undefined)} style={[styles.chip, own && styles.chipOwn]}>
-                            <Text style={styles.chipText}>{emoji}{list.length > 1 ? ` ${list.length}` : ''}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  );
-                })()}
-              </Pressable>
-            );
-          })())}
+          renderItem={({ item }) => withSelect(item, renderBubble(item))}
         />
         {notice ? <Text style={styles.warning}>{notice}</Text> : null}
         {iAsked ? <Text style={styles.warning}>Message request sent. They’ll see your messages if they accept. You can send up to 3 until then.</Text> : null}
@@ -1029,6 +1077,7 @@ const styles = StyleSheet.create({
   list: { gap: 8, paddingVertical: 8 },
   warning: { color: Brand.gray, fontSize: 12, textAlign: 'center' },
   sender: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
+  liftedBubble: { maxWidth: '100%', alignSelf: 'stretch' },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
   theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },
