@@ -25,7 +25,7 @@ import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
 import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
 import { tick } from '@/lib/haptics';
-import { fetchPreview, firstUrl, type LinkPreview } from '@/lib/link-preview';
+import { fetchPreview, firstUrl, isOnlyLink, looksFinished, type LinkPreview } from '@/lib/link-preview';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { useUsage } from '@/lib/translation';
@@ -103,6 +103,8 @@ export default function Chat() {
   const [draft, setDraft] = useState('');
   // The card shown above the message box while a link is typed. `dismissed` remembers a link the person closed.
   const [linkCard, setLinkCard] = useState<LinkPreview | null>(null);
+  // The address being looked up, shown in the bar until the site answers.
+  const [linkLoading, setLinkLoading] = useState('');
   const dismissed = useRef<string | null>(null);
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -150,24 +152,31 @@ export default function Chat() {
   useEffect(() => {
     if (editing || pending.length) {
       setLinkCard(null);
+      setLinkLoading('');
       return;
     }
     const url = firstUrl(draft);
-    if (!url) {
-      dismissed.current = null;
+    // Wait until the address looks finished: "https://go" is still being typed, "https://google.com" is not.
+    if (!url || !looksFinished(url)) {
+      if (!url) dismissed.current = null;
       setLinkCard(null);
+      setLinkLoading('');
       return;
     }
     if (url === dismissed.current || linkCard?.url === url) return;
     let alive = true;
     const timer = setTimeout(() => {
+      setLinkLoading(url);
       fetchPreview(url).then((found) => {
-        if (alive) setLinkCard(found && (found.title || found.image) ? found : null);
+        if (!alive) return;
+        setLinkLoading('');
+        setLinkCard(found && (found.title || found.image) ? found : null);
       });
-    }, 700);
+    }, 500);
     return () => {
       alive = false;
       clearTimeout(timer);
+      setLinkLoading('');
     };
   }, [draft, editing, pending.length, linkCard?.url]);
 
@@ -795,7 +804,7 @@ export default function Chat() {
         {item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url ? (
           <LinkCard preview={item.link_preview} mine={mine} onLongPress={lifted ? undefined : () => openMenu(item)} />
         ) : null}
-        {body ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={lifted ? undefined : () => openMenu(item)} /> : null}
+        {body && !(item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url && isOnlyLink(body)) ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={lifted ? undefined : () => openMenu(item)} /> : null}
         {same ? <Text style={noteStyle}>Already in your language</Text> : null}
         {shown ? (
           <Text style={noteStyle}>
@@ -1025,7 +1034,7 @@ export default function Chat() {
           <Recorder onSend={sendVoice} onCancel={() => setRecording(false)} onError={setError} />
         ) : (
           <>
-          {linkCard ? <LinkPreviewBar preview={linkCard} onClose={() => { dismissed.current = linkCard.url; setLinkCard(null); }} /> : null}
+          {linkCard || linkLoading ? <LinkPreviewBar preview={linkCard} loading={linkLoading} onClose={() => { dismissed.current = linkCard?.url ?? linkLoading; setLinkCard(null); setLinkLoading(''); }} /> : null}
           <ComposerBar
             value={draft}
             onChange={setDraft}

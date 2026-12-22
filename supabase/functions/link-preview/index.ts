@@ -137,17 +137,24 @@ function parse(html: string, base: URL) {
   const titleTag = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
   const title = decode(meta['og:title'] ?? meta['twitter:title'] ?? titleTag ?? '').slice(0, 200);
   const site = decode(meta['og:site_name'] ?? '').slice(0, 80);
-  const rawImage = meta['og:image'] ?? meta['og:image:url'] ?? meta['twitter:image'] ?? icon;
-  let image: string | null = null;
-  if (rawImage) {
+  const description = decode(meta['og:description'] ?? meta['twitter:description'] ?? meta['description'] ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const httpsUrl = (raw: string | undefined, max: number): string | null => {
+    if (!raw) return null;
     try {
-      const resolved = new URL(decode(rawImage), base);
-      if (resolved.protocol === 'https:') image = resolved.toString().slice(0, 600);
+      const resolved = new URL(decode(raw), base);
+      return resolved.protocol === 'https:' ? resolved.toString().slice(0, max) : null;
     } catch {
-      image = null;
+      return null;
     }
-  }
-  return { title: title || null, site: site || null, image };
+  };
+  const picture = meta['og:image'] ?? meta['og:image:url'] ?? meta['twitter:image'];
+  const image = httpsUrl(picture, 600) ?? httpsUrl(icon, 600);
+  const siteIcon = httpsUrl(icon, 300);
+  // A small square card is used when the only picture is the site's icon, or the page says its picture is not wide.
+  const width = Number(meta['og:image:width']);
+  const height = Number(meta['og:image:height']);
+  const small = !httpsUrl(picture, 600) || (width > 0 && height > 0 && width / height < 1.3);
+  return { title: title || null, site: site || null, image, description: description || null, icon: siteIcon, small };
 }
 
 Deno.serve(async (request) => {
@@ -175,10 +182,10 @@ Deno.serve(async (request) => {
     const host = url.hostname.replace(/^www\./, '');
     // A link straight to a picture previews as that picture.
     if (/^image\//i.test(type) && finalUrl.protocol === 'https:') {
-      return reply({ url: input, title: null, image: finalUrl.toString(), site: host });
+      return reply({ url: input, title: null, image: finalUrl.toString(), site: host, small: false });
     }
     const found = parse(html, finalUrl);
-    return reply({ url: input, title: found.title, image: found.image, site: found.site ?? host });
+    return reply({ url: input, title: found.title, image: found.image, site: found.site ?? host, description: found.description, icon: found.icon, small: found.small });
   } catch {
     // Slow, blocked or broken sites simply get no card. The link itself still works.
     return reply({ url: input, title: null, image: null, site: url.hostname.replace(/^www\./, '') });
