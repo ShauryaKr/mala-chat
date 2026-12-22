@@ -95,6 +95,14 @@ export const pickVideos = pickFrom(['videos']);
 /** The phone's own camera, for a photo or a short video. */
 export async function takeWithCamera(): Promise<Picked> {
   const out: Picked = { files: [], skipped: [] };
+  if (Platform.OS === 'web') {
+    // Computers have no "take a photo" picker, so the website shows its own camera screen.
+    const { openWebCamera } = require('@/lib/web-camera') as typeof import('@/lib/web-camera');
+    const shot = await openWebCamera();
+    if (shot.file) out.files.push(shot.file);
+    if (shot.problem) out.skipped.push(shot.problem);
+    if (!shot.pickFile) return out;
+  }
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
     out.skipped.push('Allow the camera in your phone’s settings to take photos here.');

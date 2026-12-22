@@ -11,6 +11,7 @@ import { AttachPanel } from '@/components/attach-panel';
 import { ComposerBar } from '@/components/composer-bar';
 import { LiftedMenu, type Rect } from '@/components/lifted-menu';
 import { MediaPreview } from '@/components/media-preview';
+import { WebCamera } from '@/components/web-camera';
 import { LinkCard, LinkPreviewBar, LinkText } from '@/components/link-text';
 import { ReportSheet } from '@/components/report-sheet';
 import { GlassDialog, GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
@@ -1066,6 +1067,7 @@ export default function Chat() {
         )}
         </View>
       </KeyboardAvoidingView>
+      {Platform.OS === 'web' ? <WebCamera /> : null}
       {previewOpen && pending.length ? (
         <MediaPreview
           items={pending}
