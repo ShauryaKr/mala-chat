@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
-import { Image, Platform } from 'react-native';
+import { Image, Platform, TurboModuleRegistry } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
@@ -22,6 +22,11 @@ export type Attachment = {
   type: string;
   size: number;
   seconds?: number;
+  /** Videos only: full length in milliseconds, the chosen part (milliseconds) and whether the sound is removed. */
+  durationMs?: number;
+  trimStart?: number;
+  trimEnd?: number;
+  muted?: boolean;
   /** The caption typed for this one item in the preview screen. */
   caption?: string;
 };
@@ -31,6 +36,9 @@ export type Attachment = {
 const native = (name: string) => Platform.OS === 'web' || !!requireOptionalNativeModule(name);
 export const canPickFiles = native('ExpoDocumentPicker');
 export const canRecord = native('ExpoAudio');
+// A phone that can cut and shrink videos accepts long and big ones; they are cut to 30 s and made small before sending.
+const canEditVideos = Platform.OS !== 'web' && !!TurboModuleRegistry.get('VideoTrim');
+const PICK_VIDEO_BYTES = 400 * 1024 * 1024;
 
 const megabytes = (bytes: number) => `${Math.round(bytes / MB)} MB`;
 const extension = (name: string, fallback: string) => {
@@ -47,10 +55,10 @@ function photoOrVideo(asset: ImagePicker.ImagePickerAsset): Attachment | string 
   const video = asset.type === 'video';
   const size = asset.fileSize ?? 0;
   const seconds = asset.duration ? Math.round(asset.duration / 1000) : undefined;
-  if (video && seconds !== undefined && seconds > LIMITS.videoSeconds) {
+  if (video && !canEditVideos && seconds !== undefined && seconds > LIMITS.videoSeconds) {
     return `A video is longer than ${LIMITS.videoSeconds} seconds.`;
   }
-  if (video && size > LIMITS.videoBytes) return `A video is over ${megabytes(LIMITS.videoBytes)}.`;
+  if (video && size > (canEditVideos ? PICK_VIDEO_BYTES : LIMITS.videoBytes)) return `A video is over ${megabytes(canEditVideos ? PICK_VIDEO_BYTES : LIMITS.videoBytes)}.`;
   return {
     kind: video ? 'video' : 'image',
     uri: asset.uri,
@@ -58,6 +66,7 @@ function photoOrVideo(asset: ImagePicker.ImagePickerAsset): Attachment | string 
     type: asset.mimeType ?? (video ? 'video/mp4' : 'image/jpeg'),
     size,
     seconds,
+    durationMs: video && asset.duration ? Math.round(asset.duration) : undefined,
   };
 }
 
@@ -139,12 +148,12 @@ export async function resolveGallery(chosen: GalleryAsset[]): Promise<Picked> {
       const uri = info.localUri ?? info.uri;
       const size = new File(uri).size ?? 0;
       const video = item.kind === 'video';
-      if (video && item.seconds > LIMITS.videoSeconds) {
+      if (video && !canEditVideos && item.seconds > LIMITS.videoSeconds) {
         out.skipped.push(`A video is longer than ${LIMITS.videoSeconds} seconds.`);
         continue;
       }
-      if (video && size > LIMITS.videoBytes) {
-        out.skipped.push(`A video is over ${megabytes(LIMITS.videoBytes)}.`);
+      if (video && size > (canEditVideos ? PICK_VIDEO_BYTES : LIMITS.videoBytes)) {
+        out.skipped.push(`A video is over ${megabytes(canEditVideos ? PICK_VIDEO_BYTES : LIMITS.videoBytes)}.`);
         continue;
       }
       out.files.push({
@@ -154,6 +163,7 @@ export async function resolveGallery(chosen: GalleryAsset[]): Promise<Picked> {
         type: video ? (/\.mp4$/i.test(uri) ? 'video/mp4' : 'video/quicktime') : 'image/jpeg',
         size,
         seconds: video ? item.seconds : undefined,
+        durationMs: video && item.seconds ? Math.round(item.seconds * 1000) : undefined,
       });
     } catch {
       out.skipped.push('One item could not be read from your photos.');

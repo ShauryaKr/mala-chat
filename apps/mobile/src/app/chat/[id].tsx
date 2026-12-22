@@ -6,6 +6,7 @@ import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, S
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMedia } from '@/components/chat-media';
+import { prepareVideo } from '@/lib/video-edit';
 import { AttachPanel } from '@/components/attach-panel';
 import { ComposerBar } from '@/components/composer-bar';
 import { LiftedMenu, type Rect } from '@/components/lifted-menu';
@@ -419,8 +420,9 @@ export default function Chat() {
       for (let index = 0; index < queue.length; index++) {
         const file = queue[index];
         setProgress(`Sending ${index + 1} of ${queue.length}…`);
-        const ready = file.kind === 'image' ? await preparePhoto(file, hd) : file;
-        const path = await uploadToChat('chat-media', id, ready, ready.kind === 'image' ? 'jpg' : 'bin');
+        if (file.kind === 'video') setProgress(`Getting video ${index + 1} ready…`);
+        const ready = file.kind === 'image' ? await preparePhoto(file, hd) : file.kind === 'video' ? await prepareVideo(file, hd) : file;
+        const path = await uploadToChat('chat-media', id, ready, ready.kind === 'image' ? 'jpg' : ready.kind === 'video' ? 'mp4' : 'bin');
         await insert({
           kind: ready.kind,
           media_path: path,

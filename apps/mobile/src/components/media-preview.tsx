@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MediaViewer } from '@/components/media-viewer';
 import { useVideoPoster } from '@/components/video-poster';
 import { Brand } from '@/constants/brand';
-import { sizeText } from '@/lib/media';
+import { TrimStrip } from '@/components/trim-strip';
+import { LIMITS, sizeText } from '@/lib/media';
+import { canEditVideo, chosenRange, estimateSend, videoFrames, videoLength } from '@/lib/video-edit';
+import { clock as timeText, type Range } from '@/lib/trim-math';
 import type { Attachment } from '@/lib/media';
 
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 function Glass({ children, onPress, label, wide, on }: { children: React.ReactNode; onPress: () => void; label: string; wide?: boolean; on?: boolean }) {
   return (
@@ -62,6 +64,32 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
   const [playing, setPlaying] = useState(false);
   const at = Math.min(index, Math.max(items.length - 1, 0));
   const file = items[at];
+  const editable = canEditVideo && file?.kind === 'video';
+  const [frames, setFrames] = useState<Record<string, (string | undefined)[]>>({});
+  const setItem = (position: number, change: Partial<Attachment>) => onChange(items.map((item, i) => (i === position ? { ...item, ...change } : item)));
+  // Learn the exact length of a video, then fetch the little pictures for its trim strip.
+  useEffect(() => {
+    if (!editable || !file) return;
+    let alive = true;
+    const uri = file.uri;
+    (async () => {
+      let total = file.durationMs ?? 0;
+      if (!total) {
+        total = await videoLength(uri);
+        if (alive && total) setItem(at, { durationMs: total });
+      }
+      if (frames[uri] || !total) return;
+      const got: (string | undefined)[] = [];
+      await videoFrames(uri, total, 10, (position, picture) => {
+        got[position] = picture;
+        setFrames((current) => ({ ...current, [uri]: [...got] }));
+      }, () => alive);
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file?.uri, editable]);
   const poster = useVideoPoster(`pending-${file?.uri}`, file?.kind === 'video' ? file.uri : undefined);
   useEffect(() => setPlaying(false), [at, file?.uri]);
   useEffect(() => {
@@ -74,8 +102,13 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
     if (items.length === 1) return onClose();
     onChange(items.filter((_, i) => i !== at));
   };
-  const hasPhoto = items.some((item) => item.kind === 'image');
-  const chip = file.kind === 'video' ? [file.seconds ? clock(file.seconds) : '', sizeText(file.size)].filter(Boolean).join(' · ') : [file.kind === 'image' ? '' : file.name, sizeText(file.size)].filter(Boolean).join(' · ');
+  const hasPhoto = items.some((item) => item.kind === 'image' || (item.kind === 'video' && canEditVideo));
+  const total = file.kind === 'video' ? (file.durationMs ?? (file.seconds ?? 0) * 1000) : 0;
+  const range: Range = chosenRange(file, total);
+  const span = range.end - range.start;
+  const chip = file.kind === 'video'
+    ? [total ? timeText(editable ? span : total) : '', editable ? `~${sizeText(Math.round(estimateSend(file, total, hd)))}` : sizeText(file.size)].filter(Boolean).join(' · ')
+    : [file.kind === 'image' ? '' : file.name, sizeText(file.size)].filter(Boolean).join(' · ');
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -108,10 +141,22 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
           ) : null}
         </View>
 
+        {editable && total > 0 ? (
+          <View style={[styles.stripBox, { top: insets.top + 68 }]}>
+            <TrimStrip frames={frames[file.uri] ?? []} total={total} range={range} maxSpan={LIMITS.videoSeconds * 1000} width={width - 32} onChange={(next) => setItem(at, { trimStart: next.start, trimEnd: next.end })} />
+          </View>
+        ) : null}
         {chip ? (
-          <View style={[styles.chip, { top: insets.top + 68 }]} pointerEvents="none">
-            <BlurView intensity={40} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
-            <Text style={styles.chipText}>{chip}</Text>
+          <View style={[styles.infoRow, { top: insets.top + 68 + (editable && total > 0 ? 82 : 0) }]} pointerEvents="box-none">
+            {editable ? (
+              <Glass label={file.muted ? 'Sound off' : 'Sound on'} on={!file.muted} onPress={() => setItem(at, { muted: !file.muted })}>
+                <Ionicons name={file.muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.white} />
+              </Glass>
+            ) : null}
+            <View style={styles.chip} pointerEvents="none">
+              <BlurView intensity={40} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+              <Text style={styles.chipText}>{chip}</Text>
+            </View>
           </View>
         ) : null}
 
@@ -161,7 +206,9 @@ const styles = StyleSheet.create({
   glassWide: { width: 72 },
   hd: { color: Brand.white, fontSize: 15, fontWeight: '800', opacity: 0.7 },
   hdOn: { color: Brand.saffron, opacity: 1 },
-  chip: { position: 'absolute', left: 16, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'rgba(40,40,44,0.45)' },
+  stripBox: { position: 'absolute', left: 16, right: 16 },
+  infoRow: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  chip: { borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'rgba(40,40,44,0.45)' },
   chipText: { color: Brand.white, fontSize: 15, fontWeight: '600' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 10 },
   note: { color: Brand.white, textAlign: 'center', fontSize: 14 },
