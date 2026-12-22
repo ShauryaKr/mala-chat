@@ -56,8 +56,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Mala.chat needs your photos so you can choose a profile picture.",
-          "microphonePermission": "Mala.chat uses the microphone for voice calls."
+          "photosPermission": "Mala.chat needs your photos so you can send them in chats and choose a profile picture.",
+          "cameraPermission": "Mala.chat needs the camera so you can take photos and videos to send.",
+          "microphonePermission": "Mala.chat uses the microphone for voice calls, voice notes and videos."
         }
       ],
       [

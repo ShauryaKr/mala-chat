@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
+import { useVideoPoster } from '@/components/video-poster';
 import { MediaViewer } from '@/components/media-viewer';
 import { canCache, openDocument, sourceFor, useChatMedia, type MediaMode } from '@/lib/media-cache';
 import { sizeText, useSignedUrl } from '@/lib/media';
@@ -22,6 +23,8 @@ type Item = {
  */
 type Props = { item: Item; mine: boolean; conversation: string; messageId: string; mode: MediaMode; onLongPress?: () => void };
 
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
 export function ChatMedia(props: Props) {
   const [viewer, setViewer] = useState<string>();
   // The full-screen viewer sits beside the bubble content, not inside it, so taps on it never reach the bubble.
@@ -38,6 +41,7 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
   const media = useChatMedia({ chat: conversation, id: messageId, path: item.media_path, kind: item.kind, mode, me: profile!.id });
   const remote = useSignedUrl('chat-media', media.hidden || item.kind === 'file' ? null : item.media_path);
   const [opening, setOpening] = useState(false);
+  const poster = useVideoPoster(`${messageId}`, item.kind === 'video' ? (media.uri ?? remote) : undefined);
   const [problem, setProblem] = useState('');
   // Photos and videos open full screen inside the app; documents go to the phone's "Open in…" sheet.
   const open = async () => {
@@ -95,6 +99,22 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
     );
   }
   const video = item.kind === 'video';
+  if (video) {
+    // A real still from the video with a play button and the length, like a photo.
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel="Open video" onPress={open} {...hold} style={[styles.photo, styles.hiddenTile]}>
+        {poster ? <Image source={{ uri: poster }} style={styles.photo} resizeMode="cover" /> : null}
+        <View style={styles.playDisc}>
+          <Ionicons name="play" size={28} color="#3A3A3E" style={styles.playNudge} />
+        </View>
+        <View style={styles.lengthTag}>
+          <Ionicons name="videocam" size={14} color={Brand.white} />
+          <Text style={styles.lengthText}>{[item.duration_seconds ? clock(item.duration_seconds) : '', size].filter(Boolean).join(' · ')}</Text>
+        </View>
+        {problem ? <Text style={styles.error}>{problem}</Text> : null}
+      </Pressable>
+    );
+  }
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={video ? 'Open video' : 'Open file'} onPress={open} {...hold} style={styles.tile}>
       <Ionicons name={video ? 'play-circle' : 'document-text'} size={36} color={mine ? Brand.onSaffron : Brand.saffron} />
@@ -116,6 +136,10 @@ const styles = StyleSheet.create({
   hiddenTile: { backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: 'rgba(30,30,34,0.85)' },
   pillText: { color: Brand.white, fontSize: 15, fontWeight: '600' },
+  playDisc: { position: 'absolute', width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(240,230,228,0.92)', alignItems: 'center', justifyContent: 'center' },
+  playNudge: { marginLeft: 3 },
+  lengthTag: { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  lengthText: { color: Brand.white, fontSize: 13, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 4 },
   cornerIcon: { position: 'absolute', left: 10, bottom: 10 },
   error: { position: 'absolute', bottom: 8, color: Brand.danger, fontSize: 12, paddingHorizontal: 8, textAlign: 'center' },
   tile: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200, minHeight: 44 },

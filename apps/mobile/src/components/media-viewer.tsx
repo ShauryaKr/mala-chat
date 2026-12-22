@@ -8,8 +8,8 @@ import { Brand } from '@/constants/brand';
 import { openLink } from '@/lib/link-preview';
 
 // Phone builds made before expo-video was added can't play video inside the app.
-const canPlayVideo = Platform.OS !== 'web' && !!requireOptionalNativeModule('ExpoVideo');
-const NativeVideo = canPlayVideo ? (require('@/components/video-player') as typeof import('@/components/video-player')).VideoPlayer : undefined;
+export const canPlayVideo = Platform.OS !== 'web' && !!requireOptionalNativeModule('ExpoVideo');
+export const NativeVideo = canPlayVideo ? (require('@/components/video-player') as typeof import('@/components/video-player')).VideoPlayer : undefined;
 
 /** A photo or video shown full screen inside the app, with a close button. */
 export function MediaViewer({ kind, uri, onClose }: { kind: 'image' | 'video'; uri: string; onClose: () => void }) {

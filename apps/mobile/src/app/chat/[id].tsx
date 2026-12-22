@@ -2,11 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChatMedia } from '@/components/chat-media';
+import { AttachPanel } from '@/components/attach-panel';
+import { ComposerBar } from '@/components/composer-bar';
 import { LiftedMenu, type Rect } from '@/components/lifted-menu';
+import { MediaPreview } from '@/components/media-preview';
 import { LinkCard, LinkPreviewBar, LinkText } from '@/components/link-text';
 import { ReportSheet } from '@/components/report-sheet';
 import { GlassDialog, GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
@@ -15,7 +18,7 @@ import { Page } from '@/components/page';
 import { UsageBar } from '@/components/usage';
 import { Brand } from '@/constants/brand';
 import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
-import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotosOrVideos, uploadToChat, type Attachment, type Picked } from '@/lib/media';
+import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotos, pickVideos, preparePhoto, resolveGallery, takeWithCamera, uploadToChat, type Attachment, type GalleryAsset, type Picked } from '@/lib/media';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
@@ -102,7 +105,11 @@ export default function Chat() {
   const dismissed = useRef<string | null>(null);
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [attaching, setAttaching] = useState(false);
+  // The + panel (replaces the keyboard) and the full-screen preview of what is about to be sent.
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const inputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
   const [pending, setPending] = useState<Attachment[]>([]);
   const [progress, setProgress] = useState('');
   const [menu, setMenu] = useState<{ item: Message; confirm?: boolean; note?: string; rect?: Rect } | null>(null);
@@ -393,7 +400,6 @@ export default function Chat() {
         setDraft('');
       });
     }
-    if (pending.length) return sendPending(text);
     if (!text) return;
     // The card only goes with the message if it is for the first link still in the text.
     const attach = linkCard && linkCard.url === firstUrl(text) ? linkCard : null;
@@ -405,27 +411,28 @@ export default function Chat() {
     });
   };
 
-  /** Sends everything in the tray, one message each. The typed text becomes the first one's caption. */
-  const sendPending = (caption: string) =>
+  /** Sends everything in the preview, one message each, each with its own caption. Photos are made ready first (HD or smaller). */
+  const sendPreview = (hd: boolean) =>
     run(async () => {
       const queue = [...pending];
       for (let index = 0; index < queue.length; index++) {
         const file = queue[index];
         setProgress(`Sending ${index + 1} of ${queue.length}…`);
-        const path = await uploadToChat('chat-media', id, file, file.kind === 'image' ? 'jpg' : 'bin');
+        const ready = file.kind === 'image' ? await preparePhoto(file, hd) : file;
+        const path = await uploadToChat('chat-media', id, ready, ready.kind === 'image' ? 'jpg' : 'bin');
         await insert({
-          kind: file.kind,
+          kind: ready.kind,
           media_path: path,
-          media_name: file.name.slice(0, 200),
-          media_type: file.type.slice(0, 100),
-          media_size: file.size || null,
-          duration_seconds: file.seconds ?? null,
-          original_text: index === 0 && caption ? caption : null,
+          media_name: ready.name.slice(0, 200),
+          media_type: ready.type.slice(0, 100),
+          media_size: ready.size || null,
+          duration_seconds: ready.seconds ?? null,
+          original_text: file.caption?.trim() || null,
         });
-        // Sent ones leave the tray, so a failure keeps only what is still unsent.
+        // Sent ones leave the preview, so a failure keeps only what is still unsent.
         setPending((current) => current.filter((item) => item !== file));
-        if (index === 0) setDraft('');
       }
+      setPreviewOpen(false);
     });
 
   const sendVoice = (recorded: { uri: string; seconds: number }) => {
@@ -437,26 +444,51 @@ export default function Chat() {
     });
   };
 
-  /** Adds the chosen items to the tray. Nothing is sent until Send is pressed. */
+  /** Adds chosen items and shows the full-screen preview. Nothing is sent until Send is pressed there. */
+  function addFiles(files: Attachment[], skipped: string[]) {
+    if (files.length) {
+      setPending((current) => [...current, ...files].slice(0, MAX_AT_ONCE));
+      setPanelOpen(false);
+      setPreviewOpen(true);
+    }
+    setError(skipped.join(' '));
+  }
   async function attach(pick: (room: number) => Promise<Picked>) {
-    setAttaching(false);
     setError('');
-    // The iPhone refuses to open its picker while the Send sheet is still closing, so give it a moment.
-    if (Platform.OS === 'ios') await new Promise((resolve) => setTimeout(resolve, 600));
     const room = MAX_AT_ONCE - pending.length;
     if (room <= 0) return setError(`You can send up to ${MAX_AT_ONCE} at a time.`);
     try {
       const { files, skipped } = await pick(room);
-      if (files.length) setPending((current) => [...current, ...files].slice(0, MAX_AT_ONCE));
-      if (skipped.length) setError(skipped.join(' '));
+      addFiles(files, skipped);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'Could not attach that.');
     }
   }
+  async function attachFromGallery(chosen: GalleryAsset[]) {
+    setError('');
+    setProgress('Getting your photos…');
+    try {
+      const { files, skipped } = await resolveGallery(chosen);
+      addFiles(files, skipped);
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Could not attach that.');
+    }
+    setProgress('');
+  }
+  const togglePanel = () => {
+    if (panelOpen) {
+      setPanelOpen(false);
+      inputRef.current?.focus();
+    } else {
+      Keyboard.dismiss();
+      setPanelOpen(true);
+    }
+  };
 
   function startEdit(message: Message) {
     setMenu(null);
     setPending([]);
+    setPanelOpen(false);
     setEditing(message);
     setDraft(message.original_text ?? '');
   }
@@ -824,15 +856,6 @@ export default function Chat() {
         <Button label="Yes, translate automatically" onPress={() => choose(true)} />
         <LinkButton label="Not now" onPress={() => choose(false)} />
       </GlassDialog>
-      <GlassModal visible={attaching} onClose={() => setAttaching(false)}>
-        <GlassPanel>
-          <Text style={styles.attachTitle}>Send</Text>
-          <GlassItem icon="images-outline" label="Photos or videos" onPress={() => attach(pickPhotosOrVideos)} />
-          {canPickFiles ? <GlassItem icon="document-outline" label="Files" onPress={() => attach(pickFiles)} /> : null}
-          <GlassDivider />
-          <GlassItem icon="close-outline" label="Cancel" onPress={() => setAttaching(false)} />
-        </GlassPanel>
-      </GlassModal>
       <ReportSheet visible={!!reporting} title="Report message" onClose={() => setReporting(null)} onPick={(reason, note) => reporting && report(reporting, reason, note)} />
       <GlassModal visible={forwardOpen} onClose={() => setForwardOpen(false)}>
         <GlassPanel style={styles.sendPanel}>
@@ -960,37 +983,6 @@ export default function Chat() {
           </View>
         ) : null}
         {progress ? <Text style={styles.warning}>{progress}</Text> : <ErrorText message={error} />}
-        {pending.length ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.trayScroll} contentContainerStyle={styles.tray}>
-            {pending.map((file, index) => (
-              <View key={`${file.uri}-${index}`} style={styles.tile}>
-                {file.kind === 'image' ? (
-                  <Image source={{ uri: file.uri }} style={styles.tileImage} resizeMode="cover" accessibilityLabel={`Photo ${index + 1}`} />
-                ) : (
-                  <View style={styles.tileInfo}>
-                    <Ionicons name={file.kind === 'video' ? 'videocam' : 'document-text'} size={26} color={Brand.saffron} />
-                    <Text style={styles.tileName} numberOfLines={2}>
-                      {file.kind === 'video' && file.seconds ? `${file.seconds}s` : file.name}
-                    </Text>
-                  </View>
-                )}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${file.name}`}
-                  onPress={() => setPending((current) => current.filter((_, i) => i !== index))}
-                  disabled={sending}
-                  style={styles.remove}>
-                  <Ionicons name="close" size={16} color={Brand.white} />
-                </Pressable>
-              </View>
-            ))}
-            {pending.length < MAX_AT_ONCE ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Add more" onPress={() => setAttaching(true)} disabled={sending} style={[styles.tile, styles.add]}>
-                <Ionicons name="add" size={28} color={Brand.saffron} />
-              </Pressable>
-            ) : null}
-          </ScrollView>
-        ) : null}
         {replyTo ? (
           <View style={styles.banner}>
             <View style={styles.replyWords}>
@@ -1029,41 +1021,48 @@ export default function Chat() {
         ) : (
           <>
           {linkCard ? <LinkPreviewBar preview={linkCard} onClose={() => { dismissed.current = linkCard.url; setLinkCard(null); }} /> : null}
-          <View style={styles.bar}>
-            {editing ? null : (
-              <Pressable accessibilityRole="button" accessibilityLabel="Attach" onPress={() => setAttaching(true)} disabled={sending} style={styles.round}>
-                <Ionicons name="add" size={26} color={Brand.saffron} />
-              </Pressable>
-            )}
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              onSubmitEditing={send}
-              submitBehavior="submit"
-              placeholder={pending.length ? 'Add a caption' : 'Message'}
-              placeholderTextColor={Brand.gray}
-              accessibilityLabel="Message"
-              maxLength={4000}
-              returnKeyType="send"
-              style={styles.input}
+          <ComposerBar
+            value={draft}
+            onChange={setDraft}
+            onSubmit={send}
+            inputRef={inputRef}
+            onFocus={() => setPanelOpen(false)}
+            panelOpen={panelOpen}
+            onTogglePanel={togglePanel}
+            onCamera={() => attach(takeWithCamera)}
+            onMic={() => { setError(''); setRecording(true); }}
+            hasMic={!!Recorder}
+            editing={!!editing}
+            busy={sending}
+            placeholder="Message"
+          />
+          {panelOpen && !editing ? (
+            <AttachPanel
+              height={Math.round(Math.min(460, windowHeight * 0.55))}
+              room={MAX_AT_ONCE - pending.length}
+              onPhotos={() => attach(pickPhotos)}
+              onVideos={() => attach(pickVideos)}
+              onCamera={() => attach(takeWithCamera)}
+              onLocation={() => setNotice('Sharing your location is coming soon.')}
+              onDocument={() => (canPickFiles ? attach(pickFiles) : setNotice('Update the app to send files.'))}
+              onNext={attachFromGallery}
             />
-            {draft.trim() || pending.length || editing || !Recorder ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={send}
-                disabled={sending || (!draft.trim() && !pending.length && !(editing && editing.kind !== 'text'))}
-                style={styles.send}>
-                <Text style={styles.sendText}>{editing ? 'Save' : 'Send'}</Text>
-              </Pressable>
-            ) : (
-              <Pressable accessibilityRole="button" accessibilityLabel="Record a voice note" onPress={() => { setError(''); setRecording(true); }} disabled={sending} style={styles.round}>
-                <Ionicons name="mic" size={24} color={Brand.saffron} />
-              </Pressable>
-            )}
-          </View>
+          ) : null}
           </>
         )}
       </KeyboardAvoidingView>
+      {previewOpen && pending.length ? (
+        <MediaPreview
+          items={pending}
+          onChange={setPending}
+          onClose={() => { setPending([]); setPreviewOpen(false); setError(''); }}
+          onAdd={() => { setPreviewOpen(false); setPanelOpen(true); }}
+          onSend={sendPreview}
+          sending={sending}
+          progress={progress}
+          error={error}
+        />
+      ) : null}
       {startCall.modal}
     </Page>
   );

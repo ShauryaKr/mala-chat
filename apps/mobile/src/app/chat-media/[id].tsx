@@ -5,6 +5,7 @@ import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassBack, GlassPill } from '@/components/glass-bars';
+import { useVideoPoster } from '@/components/video-poster';
 import { MediaViewer } from '@/components/media-viewer';
 import { Brand } from '@/constants/brand';
 import { sizeText, useSignedUrl } from '@/lib/media';
@@ -40,6 +41,8 @@ function Tile({ row, chat, onOpen }: { row: Row; chat: string; onOpen: (kind: 'i
   const tick = useCacheVersion();
   const url = useSignedUrl('chat-media', row.kind === 'image' ? row.media_path : null);
   const local = tick >= 0 ? cachedUri(chat, row.id, row.media_path) : undefined;
+  const videoUrl = useSignedUrl('chat-media', row.kind === 'video' ? row.media_path : null);
+  const poster = useVideoPoster(row.id, row.kind === 'video' ? (local ?? videoUrl) : undefined);
   const source = local ?? url;
   const open = async () => {
     if (!row.media_path) return;
@@ -48,7 +51,7 @@ function Tile({ row, chat, onOpen }: { row: Row; chat: string; onOpen: (kind: 'i
   };
   return (
     <Pressable accessibilityRole="imagebutton" accessibilityLabel={row.kind === 'video' ? 'Open video' : 'Open photo'} onPress={open} style={styles.tile}>
-      {row.kind === 'image' && source ? <Image source={{ uri: source }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, styles.empty]} />}
+      {row.kind === 'image' && source ? <Image source={{ uri: source }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, styles.empty]} />}
       {row.kind === 'video' ? (
         <View style={styles.videoTag}>
           <Ionicons name="videocam" size={18} color={Brand.white} />

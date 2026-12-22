@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Image, Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
@@ -22,6 +22,8 @@ export type Attachment = {
   type: string;
   size: number;
   seconds?: number;
+  /** The caption typed for this one item in the preview screen. */
+  caption?: string;
 };
 
 // Phone apps built before these were added don't have the native part. Check first,
@@ -48,8 +50,7 @@ function photoOrVideo(asset: ImagePicker.ImagePickerAsset): Attachment | string 
   if (video && seconds !== undefined && seconds > LIMITS.videoSeconds) {
     return `A video is longer than ${LIMITS.videoSeconds} seconds.`;
   }
-  const max = video ? LIMITS.videoBytes : LIMITS.imageBytes;
-  if (size > max) return `A ${video ? 'video' : 'photo'} is over ${megabytes(max)}.`;
+  if (video && size > LIMITS.videoBytes) return `A video is over ${megabytes(LIMITS.videoBytes)}.`;
   return {
     kind: video ? 'video' : 'image',
     uri: asset.uri,
@@ -60,11 +61,11 @@ function photoOrVideo(asset: ImagePicker.ImagePickerAsset): Attachment | string 
   };
 }
 
-/** Photos and short videos from the gallery, several at once. Ones that are too big are skipped. */
-export async function pickPhotosOrVideos(room: number): Promise<Picked> {
+const pickFrom = (types: ('images' | 'videos')[]) => async (room: number): Promise<Picked> => {
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images', 'videos'],
-    quality: 0.6,
+    mediaTypes: types,
+    // Full quality here: the HD switch in the preview screen decides what is actually sent.
+    quality: 1,
     allowsMultipleSelection: true,
     selectionLimit: room,
   });
@@ -76,6 +77,114 @@ export async function pickPhotosOrVideos(room: number): Promise<Picked> {
     else out.files.push(item);
   }
   return out;
+};
+/** Photos only. */
+export const pickPhotos = pickFrom(['images']);
+/** Videos only. */
+export const pickVideos = pickFrom(['videos']);
+
+/** The phone's own camera, for a photo or a short video. */
+export async function takeWithCamera(): Promise<Picked> {
+  const out: Picked = { files: [], skipped: [] };
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) {
+    out.skipped.push('Allow the camera in your phone’s settings to take photos here.');
+    return out;
+  }
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 1, videoMaxDuration: LIMITS.videoSeconds });
+  if (result.canceled) return out;
+  for (const asset of result.assets) {
+    const item = photoOrVideo(asset);
+    if (typeof item === 'string') out.skipped.push(item);
+    else out.files.push(item);
+  }
+  return out;
+}
+
+type Library = typeof import('expo-media-library/legacy');
+const libraryModule = () => require('expo-media-library/legacy') as Library;
+/** True on a phone build that has the photo library part. The website has no gallery grid. */
+export const canBrowseGallery = Platform.OS !== 'web' && !!requireOptionalNativeModule('ExpoMediaLibrary');
+
+export type GalleryAsset = { id: string; uri: string; kind: 'image' | 'video'; seconds: number; name: string; asset: import('expo-media-library/legacy').Asset };
+
+/** A page of the phone's photos and videos, newest first. */
+export async function loadGallery(after?: string): Promise<{ items: GalleryAsset[]; next?: string; allowed: boolean }> {
+  const Library = libraryModule();
+  const permission = await Library.requestPermissionsAsync(false);
+  if (!permission.granted) return { items: [], allowed: false };
+  const page = await Library.getAssetsAsync({ first: 60, after, mediaType: ['photo', 'video'], sortBy: [[Library.SortBy.creationTime, false]] });
+  return {
+    allowed: true,
+    next: page.hasNextPage ? page.endCursor : undefined,
+    items: page.assets.map((asset) => ({
+      id: asset.id,
+      uri: asset.uri,
+      kind: asset.mediaType === 'video' ? 'video' : 'image',
+      seconds: Math.round(asset.duration || 0),
+      name: asset.filename,
+      asset,
+    })),
+  };
+}
+
+/** Turns chosen gallery items into things that can be sent. Ones that are too long or big are skipped with a reason. */
+export async function resolveGallery(chosen: GalleryAsset[]): Promise<Picked> {
+  const Library = libraryModule();
+  const { File } = require('expo-file-system') as typeof import('expo-file-system');
+  const out: Picked = { files: [], skipped: [] };
+  for (const item of chosen) {
+    try {
+      const info = await Library.getAssetInfoAsync(item.asset, { shouldDownloadFromNetwork: true });
+      const uri = info.localUri ?? info.uri;
+      const size = new File(uri).size ?? 0;
+      const video = item.kind === 'video';
+      if (video && item.seconds > LIMITS.videoSeconds) {
+        out.skipped.push(`A video is longer than ${LIMITS.videoSeconds} seconds.`);
+        continue;
+      }
+      if (video && size > LIMITS.videoBytes) {
+        out.skipped.push(`A video is over ${megabytes(LIMITS.videoBytes)}.`);
+        continue;
+      }
+      out.files.push({
+        kind: item.kind,
+        uri,
+        name: item.name || `${video ? 'video' : 'photo'}.${extension(uri, video ? 'mov' : 'jpg')}`,
+        type: video ? (/\.mp4$/i.test(uri) ? 'video/mp4' : 'video/quicktime') : 'image/jpeg',
+        size,
+        seconds: video ? item.seconds : undefined,
+      });
+    } catch {
+      out.skipped.push('One item could not be read from your photos.');
+    }
+  }
+  return out;
+}
+
+/**
+ * Makes a photo ready to send. Always a JPEG (so it opens everywhere, not only on iPhones).
+ * HD keeps the full size; otherwise it is shrunk to 1600 px wide and compressed, which is much smaller.
+ */
+export async function preparePhoto(file: Attachment, hd: boolean): Promise<Attachment> {
+  // An older phone build can't resize; the picture goes as it is.
+  if (Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoImageManipulator')) return file;
+  const Manipulator = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
+  // Only shrink pictures that are bigger than 1600 px wide; never blow a small one up.
+  const wide = await new Promise<number>((resolve) => Image.getSize(file.uri, (w) => resolve(w), () => resolve(0)));
+  const result = await Manipulator.manipulateAsync(file.uri, hd || wide <= 1600 ? [] : [{ resize: { width: 1600 } }], {
+    compress: hd ? 0.95 : 0.6,
+    format: Manipulator.SaveFormat.JPEG,
+  });
+  let size = file.size;
+  try {
+    const response = await fetch(result.uri);
+    size = (await response.blob()).size;
+  } catch {
+    // Keep the old number.
+  }
+  if (size > LIMITS.imageBytes) throw new Error(`A photo is over ${megabytes(LIMITS.imageBytes)}. Turn HD off to send it smaller.`);
+  return { ...file, uri: result.uri, type: 'image/jpeg', name: file.name.replace(/\.[A-Za-z0-9]+$/, '') + '.jpg', size };
 }
 
 /** Files from the phone, several at once, up to 20 MB each. */
