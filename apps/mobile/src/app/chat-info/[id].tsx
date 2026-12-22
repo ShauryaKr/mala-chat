@@ -1,111 +1,92 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { BlockSheet, type BlockKind } from '@/components/block-sheet';
-import { Button, ErrorText, LinkButton } from '@/components/form';
+import { ErrorText, LinkButton } from '@/components/form';
 import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
+import { InfoCard, InfoRow, RoundAction } from '@/components/info-ui';
 import { Page } from '@/components/page';
 import { ReportSheet } from '@/components/report-sheet';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
-import { sizeText, useSignedUrl } from '@/lib/media';
+import { sizeText } from '@/lib/media';
+import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
 
-type Row = { id: string; kind: 'image' | 'video' | 'file' | 'text'; media_path: string | null; media_name: string | null; media_size: number | null; original_text: string | null; created_at: string };
-type Tab = 'media' | 'files' | 'links';
 type Person = { id: string; display_name: string; language: string; avatar_path: string | null; username: string | null };
-type Entry = { key: string; row?: Row; url?: string };
-const URL_PATTERN = /https?:\/\/[^\s]+/gi;
+type Mutual = { conversation_id: string; name: string; members: number; preview: string | null };
+type Addable = { conversation_id: string; name: string; members: number };
+type Storage = { media: number; files: number; links: number; bytes: number };
 
-function Thumb({ row }: { row: Row }) {
-  const url = useSignedUrl('chat-media', row.media_path);
-  const open = () => url && Linking.openURL(url);
-  return (
-    <Pressable accessibilityRole="imagebutton" accessibilityLabel={row.kind === 'video' ? 'Open video' : 'Open photo'} onPress={open} style={styles.thumb}>
-      {row.kind === 'image' && url ? <Image source={{ uri: url }} style={styles.thumb} resizeMode="cover" /> : <View style={[styles.thumb, styles.thumbEmpty]} />}
-      {row.kind === 'video' ? <Ionicons name="play-circle" size={32} color={Brand.white} style={styles.play} /> : null}
-    </Pressable>
-  );
-}
-
-function FileRow({ row }: { row: Row }) {
-  const url = useSignedUrl('chat-media', row.media_path);
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Open ${row.media_name ?? 'file'}`} style={styles.fileRow} onPress={() => url && Linking.openURL(url)}>
-      <Ionicons name="document-text" size={32} color={Brand.saffron} />
-      <View style={styles.words}>
-        <Text style={styles.name} numberOfLines={1}>{row.media_name ?? 'File'}</Text>
-        <Text style={styles.sub}>{[sizeText(row.media_size), new Date(row.created_at).toLocaleDateString()].filter(Boolean).join(' · ')}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-/** Opens when you tap a chat's name: who it is, mute, block or report, and everything shared in the chat. */
+/** Opens when you tap a chat's name: who it is, quick actions, shared things, groups in common, clear, block and report. */
 export default function ChatInfo() {
   const { id, name, person: personId, group } = useLocalSearchParams<{ id: string; name?: string; person?: string; group?: string }>();
   const isGroup = group === '1';
   const [person, setPerson] = useState<Person | null>();
+  const [storage, setStorage] = useState<Storage>();
   const [muted, setMuted] = useState(false);
-  const [muteOpen, setMuteOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>('media');
-  const [rows, setRows] = useState<Row[]>();
+  const [mutuals, setMutuals] = useState<Mutual[]>();
+  const [showAll, setShowAll] = useState(false);
+  const [addable, setAddable] = useState<Addable[]>();
+  const [addOpen, setAddOpen] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [blockOpen, setBlockOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reported, setReported] = useState(false);
-  const [done, setDone] = useState('');
+  const [clearAsk, setClearAsk] = useState(false);
+  const startCall = useStartCall(setError);
 
   useEffect(() => {
     if (isGroup || !personId) return;
     supabase.rpc('person_profile', { p_user: personId }).then(({ data }) => setPerson((data as Person[] | null)?.[0] ?? null));
+    supabase.rpc('mutual_groups', { p_user: personId }).then(({ data }) => setMutuals((data as Mutual[] | null) ?? []));
   }, [isGroup, personId]);
 
-  const loadMuted = useCallback(async () => {
-    const { data } = await supabase.rpc('chat_list');
-    const mine = (data as { conversation_id: string; muted: boolean }[] | null)?.find((c) => c.conversation_id === id);
+  const load = useCallback(async () => {
+    const [counts, list] = await Promise.all([supabase.rpc('chat_storage', { p_conversation: id }), supabase.rpc('chat_list')]);
+    const row = (counts.data as Storage[] | null)?.[0];
+    if (row) setStorage(row);
+    const mine = (list.data as { conversation_id: string; muted: boolean }[] | null)?.find((c) => c.conversation_id === id);
     if (mine) setMuted(mine.muted);
   }, [id]);
   useFocusEffect(
     useCallback(() => {
-      loadMuted();
-    }, [loadMuted]),
+      load();
+    }, [load]),
   );
 
-  useEffect(() => {
-    let alive = true;
-    setRows(undefined);
-    const base = supabase.from('messages').select('id, kind, media_path, media_name, media_size, original_text, created_at').eq('conversation_id', id).is('deleted_at', null).order('created_at', { ascending: false }).limit(300);
-    const query = tab === 'media' ? base.in('kind', ['image', 'video']) : tab === 'files' ? base.eq('kind', 'file') : base.eq('kind', 'text').ilike('original_text', '%http%');
-    query.then(({ data, error: failed }) => {
-      if (!alive) return;
-      if (failed) setError('Couldn’t load this. Check your internet.');
-      setRows((data as Row[] | null) ?? []);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [id, tab]);
-
-  async function mute(hours: number | null) {
-    setMuteOpen(false);
-    const { error: failed } = await supabase.rpc('mute_chat', { p_conversation: id, p_hours: hours });
-    if (failed) return setError('Couldn’t mute. Try again.');
-    setMuted(true);
+  async function openAdd() {
+    setError('');
+    setAddOpen(true);
+    const { data, error: failed } = await supabase.rpc('addable_groups', { p_user: personId });
+    if (failed) return setError(failed.message);
+    setAddable((data as Addable[] | null) ?? []);
   }
-  async function unmute() {
-    const { error: failed } = await supabase.rpc('unmute_chat', { p_conversation: id });
-    if (failed) return setError('Couldn’t unmute. Try again.');
-    setMuted(false);
+  async function addTo(target: Addable) {
+    setAddOpen(false);
+    const { data, error: failed } = await supabase.rpc('group_add_members', { p_conversation: target.conversation_id, p_users: [personId] });
+    if (failed) return setError(failed.message);
+    const result = (data as { added: number; invited: number }[] | null)?.[0];
+    setNotice(result?.added ? `Added to ${target.name}.` : result?.invited ? `Invitation sent for ${target.name}.` : `Couldn’t add them to ${target.name}.`);
+    setAddable(undefined);
+  }
+  async function clear() {
+    if (!clearAsk) return setClearAsk(true);
+    setClearAsk(false);
+    const { error: failed } = await supabase.rpc('clear_chat', { p_conversation: id });
+    if (failed) return setError('Couldn’t clear the chat. Try again.');
+    setNotice('Chat cleared. The other people still have their messages.');
+    load();
   }
   async function block(kind: BlockKind) {
     setBlockOpen(false);
     const { error: failed } = await supabase.rpc('block_user', { p_user: personId, p_kind: kind });
     if (failed) return setError('Couldn’t block. Try again.');
-    setDone(`${person?.display_name ?? 'This person'} is blocked.`);
+    setNotice(`${person?.display_name ?? 'This person'} is blocked.`);
   }
   async function report(reason: string, note?: string) {
     setReportOpen(false);
@@ -114,108 +95,124 @@ export default function ChatInfo() {
     setReported(true);
   }
 
-  const data: Entry[] = (rows ?? []).flatMap<Entry>((row) =>
-    tab === 'links' ? (row.original_text?.match(URL_PATTERN) ?? []).map((url, index) => ({ key: `${row.id}-${index}`, url })) : [{ key: row.id, row }],
-  );
   const title = isGroup ? name ?? 'Group' : person?.display_name ?? name ?? 'Chat';
-
-  const header = (
-    <View style={styles.head}>
-      {isGroup ? (
-        <View style={styles.groupIcon}><Ionicons name="people" size={44} color={Brand.saffron} /></View>
-      ) : (
-        <Avatar path={person?.avatar_path ?? null} name={title} size={88} />
-      )}
-      <Text style={styles.title}>{title}</Text>
-      {!isGroup && person ? <Text style={styles.sub}>{[person.username ? `@${person.username}` : '', `Speaks ${languageName(person.language)}`].filter(Boolean).join(' · ')}</Text> : null}
-      {isGroup ? (
-        <Button label="Members and group settings" onPress={() => router.push({ pathname: '/group/[id]', params: { id, name: name ?? '' } })} />
-      ) : personId ? (
-        <Button label="View profile" onPress={() => router.push({ pathname: '/person/[id]', params: { id: personId } })} />
-      ) : null}
-      <ErrorText message={error} />
-      {done ? <Text style={styles.notice} accessibilityRole="alert">{done}</Text> : null}
-      <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={styles.line} onPress={() => (muted ? unmute() : setMuteOpen(true))}>
-        <Ionicons name={muted ? 'notifications-outline' : 'notifications-off-outline'} size={22} color={Brand.saffron} />
-        <Text style={styles.lineText}>{muted ? 'Unmute notifications' : 'Mute notifications'}</Text>
-      </Pressable>
-      <View style={styles.tabs}>
-        {(['media', 'files', 'links'] as Tab[]).map((t) => (
-          <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[styles.tab, tab === t && styles.tabOn]} onPress={() => setTab(t)}>
-            <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>{t === 'media' ? 'Media' : t === 'files' ? 'Files' : 'Links'}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {rows === undefined ? <Text style={styles.sub}>Loading…</Text> : data.length === 0 ? <Text style={styles.sub}>{tab === 'media' ? 'No photos or videos yet.' : tab === 'files' ? 'No files yet.' : 'No links yet.'}</Text> : null}
-    </View>
-  );
-
-  const footer = !isGroup && personId ? (
-    <View style={styles.footer}>
-      <LinkButton label="Block this person" onPress={() => setBlockOpen(true)} />
-      <LinkButton label={reported ? 'Reported. Thanks, we’ll review it.' : 'Report this person'} disabled={reported} onPress={() => setReportOpen(true)} />
-    </View>
-  ) : undefined;
+  const shown = showAll ? (mutuals ?? []) : (mutuals ?? []).slice(0, 3);
+  const params = { id, name: name ?? '', ...(personId ? { person: personId } : {}), ...(isGroup ? { group: '1' } : {}) };
+  const withName = person?.username ? `@${person.username}` : title;
 
   return (
     <Page title="Chat info" back>
-      <FlatList
-        key={tab}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        data={data}
-        keyExtractor={(item) => item.key}
-        numColumns={tab === 'media' ? 3 : 1}
-        columnWrapperStyle={tab === 'media' ? styles.grid : undefined}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={header}
-        ListFooterComponent={footer}
-        renderItem={({ item }) =>
-          item.row ? (
-            tab === 'media' ? <Thumb row={item.row} /> : <FileRow row={item.row} />
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <View style={styles.head}>
+          {isGroup ? (
+            <View style={styles.groupIcon}><Ionicons name="people" size={44} color={Brand.saffron} /></View>
           ) : (
-            <Pressable accessibilityRole="link" style={styles.fileRow} onPress={() => Linking.openURL(item.url!)}>
-              <Ionicons name="link" size={26} color={Brand.saffron} />
-              <Text style={styles.link} numberOfLines={2}>{item.url}</Text>
+            <Avatar path={person?.avatar_path ?? null} name={title} size={88} />
+          )}
+          <Text style={styles.title}>{title}</Text>
+          {!isGroup && person ? <Text style={styles.sub}>{[person.username ? `@${person.username}` : '', `Speaks ${languageName(person.language)}`].filter(Boolean).join(' · ')}</Text> : null}
+        </View>
+
+        <View style={styles.actions}>
+          {isGroup ? (
+            <RoundAction icon="people-outline" label="Members" onPress={() => router.push({ pathname: '/group/[id]', params: { id, name: name ?? '' } })} />
+          ) : (
+            <>
+              <RoundAction icon="person-outline" label="Profile" onPress={() => personId && router.push({ pathname: '/person/[id]', params: { id: personId } })} />
+              <RoundAction icon="call-outline" label="Voice" onPress={() => startCall.start(id)} />
+              <RoundAction icon="videocam-outline" label="Video" onPress={() => setNotice('Video calls are coming soon.')} />
+            </>
+          )}
+          <RoundAction icon="search-outline" label="Search" onPress={() => router.push({ pathname: '/chat-search/[id]', params })} />
+        </View>
+
+        <ErrorText message={error} />
+        {notice ? <Text style={styles.notice} accessibilityRole="alert">{notice}</Text> : null}
+
+        <InfoCard>
+          <InfoRow icon="images-outline" label="Media, links and docs" value={storage ? String(storage.media + storage.files + storage.links) : undefined} onPress={() => router.push({ pathname: '/chat-media/[id]', params })} />
+          <InfoRow icon="server-outline" label="Manage storage" value={storage ? sizeText(storage.bytes) || '0 KB' : undefined} onPress={() => router.push({ pathname: '/chat-storage/[id]', params })} />
+          <InfoRow icon="notifications-outline" label="Notifications" value={muted ? 'Muted' : undefined} last onPress={() => router.push({ pathname: '/chat-sounds/[id]', params })} />
+        </InfoCard>
+
+        {!isGroup && personId ? (
+          <InfoCard title={mutuals && mutuals.length > 0 ? `${mutuals.length} ${mutuals.length === 1 ? 'group' : 'groups'} in common` : 'Groups'}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Create group with ${withName}`} style={[styles.groupRow, styles.line]} onPress={() => router.push({ pathname: '/group/new', params: { with: personId } })}>
+              <View style={styles.round}><Ionicons name="add" size={26} color={Brand.white} /></View>
+              <Text style={styles.rowText} numberOfLines={1}>Create group with {withName}</Text>
             </Pressable>
-          )
-        }
-      />
-      <GlassModal visible={muteOpen} onClose={() => setMuteOpen(false)}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Add to group" style={[styles.groupRow, shown.length > 0 && styles.line]} onPress={openAdd}>
+              <View style={styles.round}><Ionicons name="person-add-outline" size={22} color={Brand.white} /></View>
+              <Text style={styles.rowText}>Add to group</Text>
+            </Pressable>
+            {shown.map((g, index) => (
+              <Pressable
+                key={g.conversation_id}
+                accessibilityRole="button"
+                accessibilityLabel={`Open group ${g.name}`}
+                style={[styles.groupRow, (index < shown.length - 1 || (mutuals ?? []).length > 3) && styles.line]}
+                onPress={() => router.push({ pathname: '/chat/[id]', params: { id: g.conversation_id, name: g.name, community: '1', group: '1' } })}>
+                <View style={styles.round}><Ionicons name="people" size={22} color={Brand.saffron} /></View>
+                <View style={styles.flex}>
+                  <Text style={styles.rowText} numberOfLines={1}>{g.name}</Text>
+                  {g.preview ? <Text style={styles.sub} numberOfLines={1}>{g.preview}</Text> : null}
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={Brand.gray} />
+              </Pressable>
+            ))}
+            {(mutuals ?? []).length > 3 ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={showAll ? 'Show fewer' : 'See all'} style={styles.groupRow} onPress={() => setShowAll(!showAll)}>
+                <Text style={styles.rowText}>{showAll ? 'Show fewer' : 'See all'}</Text>
+              </Pressable>
+            ) : null}
+          </InfoCard>
+        ) : null}
+
+        <InfoCard>
+          <InfoRow icon="trash-outline" label={clearAsk ? 'Tap again to clear this chat for you' : 'Clear chat'} danger last onPress={clear} />
+        </InfoCard>
+
+        {!isGroup && personId ? (
+          <View style={styles.bottom}>
+            <LinkButton label="Block this person" onPress={() => setBlockOpen(true)} />
+            <LinkButton label={reported ? 'Reported. Thanks, we’ll review it.' : 'Report this person'} disabled={reported} onPress={() => setReportOpen(true)} />
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <GlassModal visible={addOpen} onClose={() => setAddOpen(false)}>
         <GlassPanel>
-          <GlassItem icon="time-outline" label="For 8 hours" onPress={() => mute(8)} />
-          <GlassItem icon="time-outline" label="For 1 week" onPress={() => mute(168)} />
-          <GlassItem icon="notifications-off-outline" label="Always" onPress={() => mute(null)} />
-          <GlassItem icon="close-outline" label="Cancel" onPress={() => setMuteOpen(false)} />
+          <Text style={styles.sheetTitle}>Add {title} to a group</Text>
+          {addable === undefined ? <Text style={styles.sheetNote}>Loading…</Text> : null}
+          {addable && addable.length === 0 ? <Text style={styles.sheetNote}>No groups to add them to. You must be a manager or admin, and they must not be in the group already.</Text> : null}
+          {(addable ?? []).map((g) => (
+            <GlassItem key={g.conversation_id} icon="people-outline" label={g.name} sub={`${g.members} people`} onPress={() => addTo(g)} />
+          ))}
+          <GlassItem icon="close-outline" label="Cancel" onPress={() => setAddOpen(false)} />
         </GlassPanel>
       </GlassModal>
       <BlockSheet visible={blockOpen} name={person?.display_name ?? 'this person'} onClose={() => setBlockOpen(false)} onChoose={block} />
       <ReportSheet visible={reportOpen} title="Report this person" onClose={() => setReportOpen(false)} onPick={report} />
+      {startCall.modal}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { paddingBottom: 48 },
-  head: { alignItems: 'center', gap: 10, paddingVertical: 16 },
+  // flexGrow lets the last block sit at the very bottom of the screen even when the page above is short.
+  content: { flexGrow: 1, gap: 16, paddingTop: 8, paddingBottom: 32 },
+  head: { alignItems: 'center', gap: 6 },
   groupIcon: { width: 88, height: 88, borderRadius: 26, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
   title: { color: Brand.white, fontSize: 24, fontWeight: '700', textAlign: 'center' },
-  sub: { color: Brand.gray, fontSize: 14, textAlign: 'center' },
+  sub: { color: Brand.gray, fontSize: 14 },
   notice: { color: Brand.saffron, fontSize: 14, textAlign: 'center' },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, alignSelf: 'stretch' },
-  lineText: { color: Brand.white, fontSize: 16 },
-  tabs: { flexDirection: 'row', gap: 8, alignSelf: 'stretch', marginTop: 8 },
-  tab: { flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.surface },
-  tabOn: { backgroundColor: Brand.saffron },
-  tabText: { color: Brand.silver, fontSize: 15, fontWeight: '600' },
-  tabTextOn: { color: Brand.onSaffron },
-  grid: { gap: 4, marginBottom: 4 },
-  thumb: { flex: 1, aspectRatio: 1, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  thumbEmpty: { backgroundColor: Brand.raised },
-  play: { position: 'absolute' },
-  fileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
-  words: { flex: 1, gap: 2 },
-  name: { color: Brand.white, fontSize: 16, fontWeight: '600' },
-  link: { flex: 1, color: Brand.saffron, fontSize: 15 },
-  footer: { gap: 8, paddingTop: 24, alignItems: 'center' },
+  actions: { flexDirection: 'row', gap: 8 },
+  flex: { flex: 1, gap: 2 },
+  groupRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 8 },
+  line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.raised },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
+  rowText: { color: Brand.white, fontSize: 16, flexShrink: 1 },
+  bottom: { marginTop: 'auto', paddingTop: 24, alignItems: 'center', gap: 4 },
+  sheetTitle: { color: Brand.white, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
+  sheetNote: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingVertical: 8 },
 });

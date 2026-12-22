@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -16,6 +16,7 @@ const MIN_OTHERS = 2;
 
 /** Make a group: a name, then at least 2 other people. The creator becomes the group's creator. */
 export default function NewGroup() {
+  const { with: withId } = useLocalSearchParams<{ with?: string }>();
   const { profile } = useSession();
   const me = profile!.id;
   const [name, setName] = useState('');
@@ -43,6 +44,15 @@ export default function NewGroup() {
       clearTimeout(timer);
     };
   }, [key]);
+
+  // Coming from someone's chat info page: they are already chosen.
+  useEffect(() => {
+    if (!withId) return;
+    supabase.rpc('person_profile', { p_user: withId }).then(({ data }) => {
+      const found = (data as Person[] | null)?.[0];
+      if (found) setPicked((current) => (current.some((p) => p.id === found.id) ? current : [...current, found]));
+    });
+  }, [withId]);
 
   const isPicked = (person: Person) => picked.some((p) => p.id === person.id);
   const toggle = (person: Person) =>

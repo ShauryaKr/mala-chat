@@ -77,7 +77,7 @@ function merge(current: Message[], incoming: Message[]) {
 }
 
 export default function Chat() {
-  const { id, name, community, group } = useLocalSearchParams<{ id: string; name?: string; community?: string; group?: string }>();
+  const { id, name, community, group, at } = useLocalSearchParams<{ id: string; name?: string; community?: string; group?: string; at?: string }>();
   // A community is a group chat. Everything else works as in a one-to-one chat.
   const isGroup = group === '1';
   const isCommunity = community === '1' || isGroup;
@@ -548,6 +548,16 @@ export default function Chat() {
     if (failedTargets) setError(failedTargets === targets.length ? 'You can’t send to those chats right now.' : `Couldn’t send to ${failedTargets} of ${targets.length} chats.`);
     else setNotice('Forwarded');
   }
+
+  // Coming from Search chat: scroll to the message that was tapped, once.
+  const jumped = useRef('');
+  useEffect(() => {
+    if (!at || jumped.current === at || messages.length === 0) return;
+    const index = messages.findIndex((m) => m.id === at);
+    jumped.current = at;
+    if (index < 0) return setNotice('That message is further up.');
+    setTimeout(() => listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true }), 300);
+  }, [at, messages]);
 
   function jumpTo(messageId: string) {
     const index = messages.findIndex((m) => m.id === messageId);
