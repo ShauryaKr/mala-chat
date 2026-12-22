@@ -12,17 +12,22 @@ const TILES = 10;
  * The strip of pictures along a video with a handle at each end. Drag the handles to choose the part to send.
  * `frames` are little pictures that arrive one by one; the strip works before they do.
  */
-export function TrimStrip({ frames, total, range, maxSpan, width, onChange }: {
+export function TrimStrip({ frames, total, range, maxSpan, width, playhead, onChange, onDragStart, onScrub }: {
   frames: (string | undefined)[];
   total: number;
   range: Range;
   maxSpan: number;
   width: number;
   onChange: (range: Range) => void;
+  /** Where the video is now (milliseconds): shown as a thin white bar moving along the strip. */
+  playhead?: number;
+  onDragStart?: () => void;
+  /** The moment under the handle being dragged, so the picture can jump there. */
+  onScrub?: (ms: number) => void;
 }) {
   const track = width - HANDLE * 2;
-  const live = useRef({ range, total, maxSpan, track, onChange });
-  live.current = { range, total, maxSpan, track, onChange };
+  const live = useRef({ range, total, maxSpan, track, onChange, onDragStart, onScrub });
+  live.current = { range, total, maxSpan, track, onChange, onDragStart, onScrub };
   const [dragging, setDragging] = useState(false);
   const from = useRef<Range>(range);
 
@@ -34,13 +39,16 @@ export function TrimStrip({ frames, total, range, maxSpan, width, onChange }: {
       onPanResponderGrant: () => {
         from.current = live.current.range;
         setDragging(true);
+        live.current.onDragStart?.();
       },
       onPanResponderMove: (_, gesture) => {
         const { total: all, maxSpan: span, track: pixels, onChange: change } = live.current;
         if (pixels <= 0 || all <= 0) return;
         const shift = (gesture.dx / pixels) * all;
         const base = from.current;
-        change(side === 'start' ? moveStart(base, base.start + shift, all, span) : moveEnd(base, base.end + shift, all, span));
+        const next = side === 'start' ? moveStart(base, base.start + shift, all, span) : moveEnd(base, base.end + shift, all, span);
+        change(next);
+        live.current.onScrub?.(side === 'start' ? next.start : Math.max(next.end - 100, next.start));
       },
       onPanResponderRelease: () => setDragging(false),
       onPanResponderTerminate: () => setDragging(false),
@@ -69,6 +77,9 @@ export function TrimStrip({ frames, total, range, maxSpan, width, onChange }: {
         <View style={[styles.dim, { left: HANDLE, width: startX }]} pointerEvents="none" />
         <View style={[styles.dim, { left: HANDLE + endX, width: Math.max(track - endX, 0) }]} pointerEvents="none" />
         <View style={[styles.frame, { left: startX, width: endX - startX + HANDLE * 2 }]} pointerEvents="none" />
+        {playhead !== undefined && playhead >= range.start - 50 && playhead <= range.end + 50 ? (
+          <View accessibilityLabel="Playback position" style={[styles.playhead, { left: HANDLE + x(Math.min(Math.max(playhead, range.start), range.end)) - 2 }]} pointerEvents="none" />
+        ) : null}
         <View accessibilityLabel="Trim start" accessibilityRole="adjustable" style={[styles.handle, styles.handleLeft, { left: startX }]} hitSlop={{ top: 14, bottom: 14, left: 18, right: 10 }} {...left.panHandlers}>
           <View style={styles.grip} />
         </View>
@@ -91,5 +102,6 @@ const styles = StyleSheet.create({
   handle: { position: 'absolute', top: 0, bottom: 0, width: HANDLE, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   handleLeft: { borderTopLeftRadius: 8, borderBottomLeftRadius: 8 },
   handleRight: { borderTopRightRadius: 8, borderBottomRightRadius: 8 },
+  playhead: { position: 'absolute', top: -4, bottom: -4, width: 4, borderRadius: 2, backgroundColor: Brand.white },
   grip: { width: 3, height: 22, borderRadius: 2, backgroundColor: Brand.onSaffron },
 });

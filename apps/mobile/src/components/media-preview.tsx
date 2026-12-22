@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MediaViewer } from '@/components/media-viewer';
+import { canPlayVideo, MediaViewer } from '@/components/media-viewer';
+const PreviewVideo = canPlayVideo ? (require('@/components/preview-video') as typeof import('@/components/preview-video')).PreviewVideo : undefined;
 import { useVideoPoster } from '@/components/video-poster';
 import { Brand } from '@/constants/brand';
 import { TrimStrip } from '@/components/trim-strip';
@@ -62,9 +63,14 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
   const [index, setIndex] = useState(0);
   const [hd, setHd] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [playhead, setPlayhead] = useState(0);
+  const [seek, setSeek] = useState<{ ms: number; n: number } | null>(null);
+  const jump = (ms: number) => setSeek((current) => ({ ms, n: (current?.n ?? 0) + 1 }));
   const at = Math.min(index, Math.max(items.length - 1, 0));
   const file = items[at];
   const editable = canEditVideo && file?.kind === 'video';
+  // On a phone that can play videos the video plays right here in the preview.
+  const inline = !!PreviewVideo && file?.kind === 'video';
   const [frames, setFrames] = useState<Record<string, (string | undefined)[]>>({});
   const setItem = (position: number, change: Partial<Attachment>) => onChange(items.map((item, i) => (i === position ? { ...item, ...change } : item)));
   // Learn the exact length of a video, then fetch the little pictures for its trim strip.
@@ -91,7 +97,11 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file?.uri, editable]);
   const poster = useVideoPoster(`pending-${file?.uri}`, file?.kind === 'video' ? file.uri : undefined);
-  useEffect(() => setPlaying(false), [at, file?.uri]);
+  useEffect(() => {
+    setPlaying(false);
+    setSeek(null);
+    setPlayhead(0);
+  }, [at, file?.uri]);
   useEffect(() => {
     if (index > items.length - 1) setIndex(Math.max(items.length - 1, 0));
   }, [index, items.length]);
@@ -114,14 +124,33 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
         <View style={styles.stage}>
-          {playing && file.kind === 'video' ? <MediaViewer kind="video" uri={file.uri} onClose={() => setPlaying(false)} /> : null}
+          {playing && file.kind === 'video' && !inline ? <MediaViewer kind="video" uri={file.uri} onClose={() => setPlaying(false)} /> : null}
           {file.kind === 'image' ? (
             <Image source={{ uri: file.uri }} accessibilityLabel="Preview" style={styles.fill} resizeMode="contain" />
           ) : file.kind === 'video' ? (
             <>
               {poster ? <Image source={{ uri: poster }} style={styles.fill} resizeMode="contain" /> : null}
-              <Pressable accessibilityRole="button" accessibilityLabel="Play video" onPress={() => setPlaying(true)} style={styles.play}>
-                <Ionicons name="play" size={44} color="#3A3A3E" style={styles.playIcon} />
+              {inline && PreviewVideo ? (
+                <PreviewVideo
+                  key={file.uri}
+                  uri={file.uri}
+                  start={range.start}
+                  end={range.end}
+                  muted={!!file.muted}
+                  playing={playing}
+                  seek={seek}
+                  onTime={setPlayhead}
+                  onEnded={() => setPlaying(false)}
+                  onReady={() => undefined}
+                />
+              ) : null}
+              {/* Tapping the picture plays or pauses; the big button shows only while paused. */}
+              <Pressable accessibilityRole="button" accessibilityLabel={playing && inline ? 'Pause video' : 'Play video'} onPress={() => setPlaying((on) => (inline ? !on : true))} style={styles.tapArea}>
+                {playing && inline ? null : (
+                  <View style={styles.play}>
+                    <Ionicons name="play" size={44} color="#3A3A3E" style={styles.playIcon} />
+                  </View>
+                )}
               </Pressable>
             </>
           ) : (
@@ -143,7 +172,17 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
 
         {editable && total > 0 ? (
           <View style={[styles.stripBox, { top: insets.top + 68 }]}>
-            <TrimStrip frames={frames[file.uri] ?? []} total={total} range={range} maxSpan={LIMITS.videoSeconds * 1000} width={width - 32} onChange={(next) => setItem(at, { trimStart: next.start, trimEnd: next.end })} />
+            <TrimStrip
+              frames={frames[file.uri] ?? []}
+              total={total}
+              range={range}
+              maxSpan={LIMITS.videoSeconds * 1000}
+              width={width - 32}
+              playhead={inline ? playhead : undefined}
+              onDragStart={() => setPlaying(false)}
+              onScrub={inline ? jump : undefined}
+              onChange={(next) => setItem(at, { trimStart: next.start, trimEnd: next.end })}
+            />
           </View>
         ) : null}
         {chip ? (
@@ -197,7 +236,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   stage: { flex: 1, backgroundColor: '#000' },
   fill: { ...StyleSheet.absoluteFill },
-  play: { position: 'absolute', alignSelf: 'center', top: '45%', width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(240,230,228,0.92)', alignItems: 'center', justifyContent: 'center' },
+  tapArea: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  play: { alignSelf: 'center', width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(240,230,228,0.92)', alignItems: 'center', justifyContent: 'center' },
   playIcon: { marginLeft: 5 },
   fileBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 },
   fileName: { color: Brand.white, fontSize: 18, fontWeight: '600', textAlign: 'center' },
