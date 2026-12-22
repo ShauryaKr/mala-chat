@@ -5,7 +5,8 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'rea
 import { Brand } from '@/constants/brand';
 import { useVideoPoster } from '@/components/video-poster';
 import { MediaViewer } from '@/components/media-viewer';
-import { canCache, openDocument, sourceFor, useChatMedia, type MediaMode } from '@/lib/media-cache';
+import { useDocumentOpener } from '@/components/document-viewer';
+import { canCache, sourceFor, useChatMedia, type MediaMode } from '@/lib/media-cache';
 import { sizeText, useSignedUrl } from '@/lib/media';
 import { useSession } from '@/lib/session';
 
@@ -27,16 +28,18 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 
 export function ChatMedia(props: Props) {
   const [viewer, setViewer] = useState<string>();
+  const docs = useDocumentOpener();
   // The full-screen viewer sits beside the bubble content, not inside it, so taps on it never reach the bubble.
   return (
     <>
-      <MediaBody {...props} showViewer={setViewer} />
+      <MediaBody {...props} showViewer={setViewer} openDoc={docs.open} />
+      {docs.viewer}
       {viewer ? <MediaViewer kind={props.item.kind === 'video' ? 'video' : 'image'} uri={viewer} onClose={() => setViewer(undefined)} /> : null}
     </>
   );
 }
 
-function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, showViewer }: Props & { showViewer: (uri: string) => void }) {
+function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, showViewer, openDoc }: Props & { showViewer: (uri: string) => void; openDoc: (chat: string, id: string, path: string, name: string) => Promise<string | undefined> }) {
   const { profile } = useSession();
   const media = useChatMedia({ chat: conversation, id: messageId, path: item.media_path, kind: item.kind, mode, me: profile!.id });
   const remote = useSignedUrl('chat-media', media.hidden || item.kind === 'file' ? null : item.media_path);
@@ -49,7 +52,7 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
     setProblem('');
     if (item.kind === 'file') {
       setOpening(true);
-      const failed = await openDocument(conversation, messageId, item.media_path, item.media_name ?? 'file');
+      const failed = await openDoc(conversation, messageId, item.media_path, item.media_name ?? 'file');
       setOpening(false);
       if (failed) setProblem(failed);
       return;

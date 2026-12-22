@@ -153,19 +153,12 @@ const canShare = Platform.OS !== 'web' && canCache && !!requireOptionalNativeMod
  * Opens a document. On a phone it is downloaded (or taken from the copy already on the phone) and handed to the
  * phone's own "Open in…" sheet. On the website it opens in a new tab. Returns a message if it could not be opened.
  */
-export async function openDocument(chat: string, id: string, path: string, name: string): Promise<string | undefined> {
+export async function fetchDocument(chat: string, id: string, path: string, name: string): Promise<{ uri?: string; problem?: string }> {
   try {
-    if (!canShare) {
-      const { data } = await supabase.storage.from('chat-media').createSignedUrl(path, 600);
-      if (!data) return 'Couldn’t open. Check your internet.';
-      if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-      else Linking.openURL(data.signedUrl);
-      return undefined;
-    }
     let uri = cachedUri(chat, id, path);
     if (!uri) {
       const { data, error } = await supabase.storage.from('chat-media').createSignedUrl(path, 600);
-      if (error || !data) return 'Couldn’t open. Check your internet.';
+      if (error || !data) return { problem: 'Couldn’t open. Check your internet.' };
       const { Directory, File, Paths } = fs();
       const folderForOpen = new Directory(Paths.cache, 'open');
       folderForOpen.create({ intermediates: true, idempotent: true });
@@ -174,12 +167,38 @@ export async function openDocument(chat: string, id: string, path: string, name:
       if (target.exists) target.delete();
       uri = (await File.downloadFileAsync(data.signedUrl, target)).uri;
     }
+    return { uri };
+  } catch {
+    return { problem: 'Couldn’t open this file.' };
+  }
+}
+
+/** Hands a file on the phone to the "Open in…" sheet. */
+export async function shareFile(uri: string, name: string): Promise<string | undefined> {
+  try {
     const Sharing = require('expo-sharing') as typeof import('expo-sharing');
     await Sharing.shareAsync(uri, { dialogTitle: name });
     return undefined;
   } catch {
     return 'Couldn’t open this file.';
   }
+}
+
+export async function openDocument(chat: string, id: string, path: string, name: string): Promise<string | undefined> {
+  if (!canShare) {
+    try {
+      const { data } = await supabase.storage.from('chat-media').createSignedUrl(path, 600);
+      if (!data) return 'Couldn’t open. Check your internet.';
+      if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+      else Linking.openURL(data.signedUrl);
+      return undefined;
+    } catch {
+      return 'Couldn’t open this file.';
+    }
+  }
+  const got = await fetchDocument(chat, id, path, name);
+  if (!got.uri) return got.problem;
+  return shareFile(got.uri, name);
 }
 
 /** The website can't keep files, so it offers a normal browser download instead. */

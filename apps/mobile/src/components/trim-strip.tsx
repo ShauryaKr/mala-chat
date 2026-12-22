@@ -53,6 +53,29 @@ export function TrimStrip({ frames, total, range, maxSpan, width, playhead, onCh
       onPanResponderRelease: () => setDragging(false),
       onPanResponderTerminate: () => setDragging(false),
     });
+  // Touching or dragging anywhere between the handles moves the playing position there.
+  const seekFrom = useRef(0);
+  const place = (ms: number) => {
+    const { range: now, onScrub: scrub } = live.current;
+    scrub?.(Math.min(Math.max(ms, now.start), Math.max(now.end - 50, now.start)));
+  };
+  const body = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (event) => {
+        const { range: now, total: all, track: pixels, onDragStart: pause } = live.current;
+        pause?.();
+        seekFrom.current = pixels > 0 ? now.start + (event.nativeEvent.locationX / pixels) * all : now.start;
+        place(seekFrom.current);
+      },
+      onPanResponderMove: (_, gesture) => {
+        const { total: all, track: pixels } = live.current;
+        if (pixels > 0) place(seekFrom.current + (gesture.dx / pixels) * all);
+      },
+    }),
+  ).current;
   const left = useRef(make('start')).current;
   const right = useRef(make('end')).current;
 
@@ -77,6 +100,7 @@ export function TrimStrip({ frames, total, range, maxSpan, width, playhead, onCh
         <View style={[styles.dim, { left: HANDLE, width: startX }]} pointerEvents="none" />
         <View style={[styles.dim, { left: HANDLE + endX, width: Math.max(track - endX, 0) }]} pointerEvents="none" />
         <View style={[styles.frame, { left: startX, width: endX - startX + HANDLE * 2 }]} pointerEvents="none" />
+        {onScrub ? <View accessibilityLabel="Scrub playback" accessibilityRole="adjustable" style={[styles.body, { left: HANDLE + startX, width: Math.max(endX - startX, 0) }]} {...body.panHandlers} /> : null}
         {playhead !== undefined && playhead >= range.start - 50 && playhead <= range.end + 50 ? (
           <View accessibilityLabel="Playback position" style={[styles.playhead, { left: HANDLE + x(Math.min(Math.max(playhead, range.start), range.end)) - 2 }]} pointerEvents="none" />
         ) : null}
@@ -103,5 +127,6 @@ const styles = StyleSheet.create({
   handleLeft: { borderTopLeftRadius: 8, borderBottomLeftRadius: 8 },
   handleRight: { borderTopRightRadius: 8, borderBottomRightRadius: 8 },
   playhead: { position: 'absolute', top: -4, bottom: -4, width: 4, borderRadius: 2, backgroundColor: Brand.white },
+  body: { position: 'absolute', top: 0, bottom: 0 },
   grip: { width: 3, height: 22, borderRadius: 2, backgroundColor: Brand.onSaffron },
 });

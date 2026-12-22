@@ -9,7 +9,8 @@ import { useVideoPoster } from '@/components/video-poster';
 import { MediaViewer } from '@/components/media-viewer';
 import { Brand } from '@/constants/brand';
 import { sizeText, useSignedUrl } from '@/lib/media';
-import { cachedUri, openDocument, sourceFor, useCacheVersion } from '@/lib/media-cache';
+import { useDocumentOpener } from '@/components/document-viewer';
+import { cachedUri, sourceFor, useCacheVersion } from '@/lib/media-cache';
 import { openLink, type LinkPreview } from '@/lib/link-preview';
 import { supabase } from '@/lib/supabase';
 
@@ -88,6 +89,7 @@ export default function ChatMedia() {
   const [rows, setRows] = useState<Row[]>();
   const [error, setError] = useState('');
   const [viewer, setViewer] = useState<{ kind: 'image' | 'video'; uri: string }>();
+  const docs = useDocumentOpener();
 
   useEffect(() => {
     let alive = true;
@@ -158,7 +160,7 @@ export default function ChatMedia() {
                 label={`Open ${row.media_name ?? 'file'}`}
                 onPress={async () => {
                   if (!row.media_path) return;
-                  const failed = await openDocument(id, row.id, row.media_path, row.media_name ?? 'file');
+                  const failed = await docs.open(id, row.id, row.media_path, row.media_name ?? 'file');
                   if (failed) setError(failed);
                 }}
                 onView={() => viewMessage(row)}
@@ -181,6 +183,7 @@ export default function ChatMedia() {
         <View style={styles.spacer} />
       </View>
       {viewer ? <MediaViewer kind={viewer.kind} uri={viewer.uri} onClose={() => setViewer(undefined)} /> : null}
+      {docs.viewer}
     </View>
   );
 }
