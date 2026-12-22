@@ -18,7 +18,7 @@ export const MEDIA_MODES: { mode: MediaMode; title: string; text: string }[] = [
 ];
 
 // Older phone builds don't have these native parts yet. Check first so nothing shows a red error.
-export const canCache = Platform.OS !== 'web' && !!requireOptionalNativeModule('ExpoFileSystem');
+export const canCache = Platform.OS !== 'web' && !!requireOptionalNativeModule('FileSystem');
 export const canSaveToGallery = Platform.OS !== 'web' && !!requireOptionalNativeModule('ExpoMediaLibrary');
 
 const modeKey = (me: string, chat: string) => `mala-media-mode-${me}-${chat}`;
