@@ -72,17 +72,7 @@ export function WebCamera() {
           element.play().catch(() => undefined);
         }
       })
-      .catch((error: unknown) => {
-        if (!alive) return;
-        const name = error instanceof Error ? error.name : 'Error';
-        const policy = (document as unknown as { permissionsPolicy?: { allowsFeature: (f: string) => boolean } }).permissionsPolicy;
-        let why = 'Mala.chat can’t use the camera.';
-        if (policy && !policy.allowsFeature('camera')) why = 'This page is not allowed to use the camera (site setting). Refresh with Cmd+Shift+R after the latest update.';
-        else if (name === 'NotAllowedError' || name === 'SecurityError') why = 'The camera is blocked for this site. Click the icon at the left of the address bar, set Camera to Allow, then reload the page.';
-        else if (name === 'NotFoundError' || name === 'OverconstrainedError') why = 'No camera was found on this computer.';
-        else if (name === 'NotReadableError' || name === 'AbortError') why = 'The camera is busy. Close other apps or tabs using it (Zoom, Meet, FaceTime) and try again.';
-        setProblem(`${why} (${name})`);
-      });
+      .catch(() => alive && setProblem('Mala.chat can’t use the camera. Allow it in the browser’s address bar, or choose a file instead.'));
     return () => {
       alive = false;
       stopStream();
