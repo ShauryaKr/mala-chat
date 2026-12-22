@@ -132,7 +132,6 @@ function AppLayout() {
           </Stack.Protected>
           <Stack.Protected guard={!!session && !!profile}>
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="new" />
             <Stack.Screen name="requests" />
             <Stack.Screen name="restricted" />
             <Stack.Screen name="my-reports" />
