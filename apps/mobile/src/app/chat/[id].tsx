@@ -987,7 +987,7 @@ export default function Chat() {
           renderItem={({ item }) => withSelect(item, renderBubble(item))}
         />
         {/* Everything under the messages floats over them, so messages scroll visibly (blurred) beneath the glass buttons. */}
-        <View style={styles.floor} onLayout={(event) => setFloorHeight(event.nativeEvent.layout.height)}>
+        <View style={[styles.floor, { marginTop: -floorHeight }]} pointerEvents="box-none" onLayout={(event) => setFloorHeight(event.nativeEvent.layout.height)}>
         {notice ? <Text style={styles.warning}>{notice}</Text> : null}
         {iAsked ? <Text style={styles.warning}>Message request sent. They’ll see your messages if they accept. You can send up to 3 until then.</Text> : null}
         {notActive && !iAsked ? (
@@ -1085,7 +1085,8 @@ export default function Chat() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  floor: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // Sits in the normal flow (so the keyboard pushes it up) but is pulled up over the bottom of the message list.
+  floor: {},
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
   cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },

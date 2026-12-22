@@ -69,7 +69,10 @@ export function hostOf(url: string) {
 export async function fetchPreview(url: string): Promise<LinkPreview | null> {
   try {
     const { data, error } = await supabase.functions.invoke('link-preview', { body: { url } });
-    if (error || !data) return null;
+    if (error || !data) {
+      console.warn('[link-preview] lookup failed', error?.message ?? 'no answer');
+      return null;
+    }
     const image = typeof data.image === 'string' && data.image.startsWith('https://') ? data.image : null;
     const title = typeof data.title === 'string' && data.title ? data.title : null;
     // The card belongs to the link as typed, not to whatever address the server tidied it into.
@@ -78,7 +81,8 @@ export async function fetchPreview(url: string): Promise<LinkPreview | null> {
     const card: LinkPreview = { url, title, image, site: typeof data.site === 'string' ? data.site : null, description, icon, small: data.small === true };
     // The database keeps only small previews: drop the extras if the whole thing would be too long.
     return JSON.stringify(card).length > 1900 ? { ...card, description: null, icon: null } : card;
-  } catch {
+  } catch (problem) {
+    console.warn('[link-preview] lookup crashed', problem instanceof Error ? problem.message : problem);
     return null;
   }
 }
