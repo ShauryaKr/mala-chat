@@ -239,6 +239,46 @@ export default function SettingsScreen() {
             text="Everyone sends an invitation first. Nobody can add you without your OK"
             onPress={async () => setError((await saveSettings({ group_add: 'nobody' })) ?? '')}
           />
+          <Text style={styles.hint}>Last seen and online</Text>
+          <Choice
+            on={settings.last_seen_mode === 'exact'}
+            title="Exact time"
+            text="People you chat with see when you are online, and when you were last active"
+            onPress={async () => setError((await saveSettings({ last_seen_mode: 'exact' })) ?? '')}
+          />
+          <Choice
+            on={settings.last_seen_mode === 'online'}
+            title="Only when online"
+            text="People see that you are online, but never when you were last active"
+            onPress={async () => setError((await saveSettings({ last_seen_mode: 'online' })) ?? '')}
+          />
+          <Choice
+            on={settings.last_seen_mode === 'nobody'}
+            title="Nobody"
+            text="No one sees if you are online or when you were last active"
+            onPress={async () => setError((await saveSettings({ last_seen_mode: 'nobody' })) ?? '')}
+          />
+          <Text style={styles.hint}>It works both ways: you only see what you share. If you hide yours, you can’t see other people’s either.</Text>
+          <Text style={styles.hint}>Read receipts</Text>
+          <Choice
+            on={settings.read_receipts === 'sent'}
+            title="Only sent"
+            text="People only see one tick for their messages to you, never that you received or read them"
+            onPress={async () => setError((await saveSettings({ read_receipts: 'sent' })) ?? '')}
+          />
+          <Choice
+            on={settings.read_receipts === 'delivered'}
+            title="Sent and delivered"
+            text="People see two grey ticks when your phone gets their message, but never blue ticks"
+            onPress={async () => setError((await saveSettings({ read_receipts: 'delivered' })) ?? '')}
+          />
+          <Choice
+            on={settings.read_receipts === 'read'}
+            title="Sent, delivered and read"
+            text="People see two blue ticks once you have read their message"
+            onPress={async () => setError((await saveSettings({ read_receipts: 'read' })) ?? '')}
+          />
+          <Text style={styles.hint}>This works both ways too. Message requests, communities and people you have blocked never show ticks.</Text>
           <Text style={styles.hint}>Who can see my profile photo</Text>
           <Choice
             on={settings.photo_visibility === 'everyone'}

@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { NavTrail } from '@/lib/nav';
+import { PresenceProvider } from '@/lib/presence';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -66,7 +67,7 @@ function AppLayout() {
     setLoaded({
       userId,
       profile: found.data ? ({ bio: null, username: null, ...found.data } as Profile) : null,
-      settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone', ...(hidden.data as Partial<Settings> | null) },
+      settings: { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone', read_receipts: 'read', last_seen_mode: 'exact', ...(hidden.data as Partial<Settings> | null) },
     });
   }, [userId]);
 
@@ -78,7 +79,7 @@ function AppLayout() {
   const ready = session !== undefined && (!userId || (loaded?.userId === userId && others?.userId === userId));
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
 
-  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone' };
+  const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone', read_receipts: 'read', last_seen_mode: 'exact' };
 
   const saveSettings = useCallback(
     async (changes: Partial<Settings> & { terms_accepted_at?: string }) => {
@@ -89,7 +90,7 @@ function AppLayout() {
         .select('*')
         .single();
       if (failed) return failed.message;
-      setLoaded((current) => current && { ...current, settings: { photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone', understood: [], ...(data as Partial<Settings>) } as Settings });
+      setLoaded((current) => current && { ...current, settings: { photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone', read_receipts: 'read', last_seen_mode: 'exact', understood: [], ...(data as Partial<Settings>) } as Settings });
       return null;
     },
     [userId],
@@ -120,6 +121,7 @@ function AppLayout() {
   return (
     <SessionContext.Provider value={{ session, profile, settings, saveSettings, reloadProfile }}>
       <LiveProvider userId={profile?.id}>
+      <PresenceProvider enabled={!!profile}>
       <UnreadProvider enabled={!!profile}>
       <HyperlocalProvider enabled={!!profile}>
       <ThemeProvider value={DarkTheme}>
@@ -162,6 +164,7 @@ function AppLayout() {
       </ThemeProvider>
       </HyperlocalProvider>
       </UnreadProvider>
+      </PresenceProvider>
       </LiveProvider>
     </SessionContext.Provider>
   );

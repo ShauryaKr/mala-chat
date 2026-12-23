@@ -13,6 +13,7 @@ import { ReportSheet } from '@/components/report-sheet';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { sizeText } from '@/lib/media';
+import { usePresence } from '@/lib/presence';
 import { canCache, getMode, MEDIA_MODES, setMode, type MediaMode } from '@/lib/media-cache';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
@@ -101,6 +102,7 @@ export default function ChatInfo() {
     setReported(true);
   }
 
+  const presence = usePresence(!isGroup ? personId : undefined);
   const title = isGroup ? name ?? 'Group' : person?.display_name ?? name ?? 'Chat';
   const shown = showAll ? (mutuals ?? []) : (mutuals ?? []).slice(0, 3);
   const params = { id, name: name ?? '', ...(personId ? { person: personId } : {}), ...(isGroup ? { group: '1' } : {}) };
@@ -116,7 +118,7 @@ export default function ChatInfo() {
             <Avatar path={person?.avatar_path ?? null} name={title} size={88} />
           )}
           <Text style={styles.title}>{title}</Text>
-          {!isGroup && person ? <Text style={styles.sub}>{[person.username ? `@${person.username}` : '', `Speaks ${languageName(person.language)}`].filter(Boolean).join(' · ')}</Text> : null}
+          {!isGroup && person ? <Text style={styles.sub}>{[presence, person.username ? `@${person.username}` : '', `Speaks ${languageName(person.language)}`].filter(Boolean).join(' · ')}</Text> : null}
         </View>
 
         <View style={styles.actions}>

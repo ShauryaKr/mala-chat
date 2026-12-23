@@ -17,10 +17,13 @@ import { ReportSheet } from '@/components/report-sheet';
 import { GlassDialog, GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page } from '@/components/page';
+import { Ticks, type TickState } from '@/components/ticks';
 import { UsageBar } from '@/components/usage';
 import { Brand } from '@/constants/brand';
 import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
 import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotos, pickVideos, preparePhoto, resolveGallery, takeWithCamera, uploadToChat, type Attachment, type GalleryAsset, type Picked } from '@/lib/media';
+import { emojiOnly, emojiSize } from '@/lib/emoji';
+import { usePresence } from '@/lib/presence';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
@@ -296,6 +299,30 @@ export default function Chat() {
       supabase.rpc('chat_person', { p_conversation: id }).then(({ data }) => setPersonId((data as string | null) ?? undefined));
     }
   }, [id, isCommunity]);
+
+  // Ticks: which of my messages the others have received and read. Asked again every few seconds while the chat is open.
+  // (Groups count as communities in this screen, but they do get ticks; Hyperlocal and public communities don't.)
+  type Receipts = { show_delivered: boolean; show_read: boolean; delivered_upto: string | null; read_upto: string | null };
+  const [receipts, setReceipts] = useState<Receipts | null>(null);
+  const showTicks = !isCommunity || isGroup;
+  const loadReceipts = useCallback(() => {
+    if (!showTicks) return;
+    supabase.rpc('chat_receipts', { p_conversation: id }).then(({ data }) => setReceipts((data as Receipts[] | null)?.[0] ?? null));
+  }, [id, showTicks]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadReceipts();
+    const timer = setInterval(loadReceipts, 4000);
+    return () => clearInterval(timer);
+  }, [loadReceipts, messages.length]);
+  const tickFor = (item: Message): TickState => {
+    const sentAt = Date.parse(item.created_at);
+    const upTo = (value: string | null | undefined) => (value ? Date.parse(value) : Number.NaN);
+    if (receipts?.show_read && sentAt <= upTo(receipts.read_upto)) return 'read';
+    if (receipts?.show_delivered && sentAt <= upTo(receipts.delivered_upto)) return 'delivered';
+    return 'sent';
+  };
+  const presence = usePresence(!isCommunity && !isGroup ? personId : undefined);
 
   const loadMembers = useCallback(async () => {
     const { data } = await supabase.rpc(isGroup ? 'group_members_list' : 'community_members_list', { p_conversation: id });
@@ -731,6 +758,15 @@ export default function Chat() {
     const translated = mine ? undefined : translations[item.id];
     const original = originals[item.id];
     const needs = translatable(item);
+    // Only emoji: one alone sits big with no bubble, several sit big in a snug bubble.
+    const emojis = item.kind === 'text' && !item.reply_to && !item.forwarded && !item.link_preview ? emojiOnly(item.original_text) : 0;
+    const clock = new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const meta = (onDark: boolean) => (
+      <View style={styles.meta}>
+        <Text style={[styles.time, mine && !onDark && styles.timeMine]}>{clock}</Text>
+        {mine && showTicks ? <Ticks state={tickFor(item)} onDark={onDark} /> : null}
+      </View>
+    );
     // Only a message in another language gets a visible link. In your own language, use the hold menu.
     const differs = !readable(item.original_language);
     const waiting = item.id === next || wanted[item.id];
@@ -757,13 +793,38 @@ export default function Chat() {
         </Pressable>
       );
     }
+    if (emojis === 1) {
+      return (
+        <Pressable
+          onLongPress={lifted ? undefined : () => openMenu(item)}
+          delayLongPress={350}
+          {...(lifted ? {} : menuProps(item))}
+          ref={lifted ? undefined : (node: ComponentRef<typeof View> | null) => { bubbleRefs.current[item.id] = node; }}
+          style={[styles.bigEmoji, mine ? styles.mineSide : styles.theirs, styles.noBackground, lifted && styles.liftedBubble]}>
+          <Text style={{ fontSize: emojiSize(1), lineHeight: emojiSize(1) + 14 }}>{item.original_text?.trim()}</Text>
+          <View style={styles.timePill}>{meta(true)}</View>
+          {(() => {
+            const reacted = reactions.filter((r) => r.message_id === item.id);
+            if (!reacted.length) return null;
+            const groups = REACTIONS.map((e) => [e, reacted.filter((r) => r.emoji === e)] as const).filter(([, list]) => list.length);
+            return (
+              <View style={styles.chips}>
+                {groups.map(([emoji, list]) => (
+                  <Text key={emoji} style={styles.chipText}>{emoji}{list.length > 1 ? ` ${list.length}` : ''}</Text>
+                ))}
+              </View>
+            );
+          })()}
+        </Pressable>
+      );
+    }
     return (
       <Pressable
         onLongPress={lifted ? undefined : () => openMenu(item)}
         delayLongPress={350}
         {...(lifted ? {} : menuProps(item))}
         ref={lifted ? undefined : (node: ComponentRef<typeof View> | null) => { bubbleRefs.current[item.id] = node; }}
-        style={[styles.bubble, mine ? styles.mine : styles.theirs, lifted && styles.liftedBubble]}>
+        style={[styles.bubble, mine ? styles.mine : styles.theirs, lifted && styles.liftedBubble, emojis > 1 && styles.emojiBubble]}>
         {isCommunity && !mine && memberName(item.sender_id) ? (
           <Text style={styles.sender}>{memberName(item.sender_id)}</Text>
         ) : null}
@@ -805,7 +866,8 @@ export default function Chat() {
         {item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url ? (
           <LinkCard preview={item.link_preview} mine={mine} onLongPress={lifted ? undefined : () => openMenu(item)} />
         ) : null}
-        {body && !(item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url && isOnlyLink(body)) ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={lifted ? undefined : () => openMenu(item)} /> : null}
+        {emojis > 1 ? <Text style={{ fontSize: emojiSize(emojis), lineHeight: emojiSize(emojis) + 8 }}>{item.original_text?.trim()}</Text> : null}
+        {!emojis && body && !(item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url && isOnlyLink(body)) ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={lifted ? undefined : () => openMenu(item)} /> : null}
         {same ? <Text style={noteStyle}>Already in your language</Text> : null}
         {shown ? (
           <Text style={noteStyle}>
@@ -813,6 +875,7 @@ export default function Chat() {
           </Text>
         ) : null}
         {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
+        {meta(false)}
         {(() => {
           const mine_ = reactions.filter((r) => r.message_id === item.id);
           if (!mine_.length) return null;
@@ -840,7 +903,7 @@ export default function Chat() {
       subtitle={
         isCommunity
           ? members.length ? `${members.length} ${members.length === 1 ? 'member' : 'members'}` : undefined
-          : peer ? `Speaks ${languageName(peer.language)}` : undefined
+          : [presence, peer ? `Speaks ${languageName(peer.language)}` : ''].filter(Boolean).join(' · ') || undefined
       }
       back
       onTitlePress={isGroup ? () => router.push({ pathname: '/chat-info/[id]', params: { id, name: name ?? '', group: '1' } }) : !isCommunity ? () => router.push({ pathname: '/chat-info/[id]', params: { id, name: name ?? '', ...(personId ? { person: personId } : {}) } }) : undefined}
@@ -1096,6 +1159,13 @@ const styles = StyleSheet.create({
   warning: { color: Brand.gray, fontSize: 12, textAlign: 'center' },
   sender: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
   liftedBubble: { maxWidth: '100%', alignSelf: 'stretch' },
+  meta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 4 },
+  time: { color: Brand.white, opacity: 0.6, fontSize: 11 },
+  timeMine: { color: Brand.onSaffron, opacity: 0.65 },
+  timePill: { backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2, alignSelf: 'flex-end' },
+  bigEmoji: { maxWidth: '80%', gap: 2 },
+  noBackground: { backgroundColor: 'transparent' },
+  emojiBubble: { paddingVertical: 6 },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
   theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },
