@@ -1,12 +1,12 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { PageList } from '@/components/page-list';
 import { Brand, themed } from '@/constants/brand';
-import { SMOOTH } from '@/lib/lists';
 import { languageName } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 import { closeMini } from '@/lib/mini-chats';
@@ -85,7 +85,7 @@ export default function CommunityInfo() {
   const title = info?.name ?? name ?? 'Community';
   return (
     <Page title="Community" back>
-      <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+      <PageList onRefresh={load} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={members}
         keyExtractor={(m) => m.user_id}
         contentContainerStyle={[styles.list, pageScroll.sheet]}

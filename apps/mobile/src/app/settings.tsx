@@ -2,12 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { BlockedPeople } from '@/components/blocked-people';
 import { GlassDialog } from '@/components/glass';
 import { Page, pageScroll } from '@/components/page';
+import { PageScroll } from '@/components/page-list';
 import { Section } from '@/components/section';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { UsageBar } from '@/components/usage';
@@ -40,7 +41,7 @@ function Choice({ on, title, text, onPress }: { on: boolean; title: string; text
 }
 
 export default function SettingsScreen() {
-  const { session, profile, settings, saveSettings } = useSession();
+  const { session, profile, settings, saveSettings, reloadProfile } = useSession();
   const [email, setEmail] = useState(settings.email ?? '');
   const [emailNote, setEmailNote] = useState('');
   const [error, setError] = useState('');
@@ -133,7 +134,7 @@ export default function SettingsScreen() {
 
   return (
     <Page title="Settings" back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, pageScroll.sheet]} keyboardShouldPersistTaps="handled">
+      <PageScroll onRefresh={reloadProfile} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, pageScroll.sheet]} keyboardShouldPersistTaps="handled">
         <Section title="Account">
           {phone ? (
             <View>
@@ -361,7 +362,7 @@ export default function SettingsScreen() {
             <Text style={styles.deleteText}>Delete account</Text>
           </Pressable>
         </Section>
-      </ScrollView>
+      </PageScroll>
       <GlassDialog visible={confirming} onClose={() => !deleting && setConfirming(false)}>
         <Text style={styles.cardTitle}>Delete your account?</Text>
         <Text style={styles.label}>

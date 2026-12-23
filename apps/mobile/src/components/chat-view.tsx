@@ -26,6 +26,8 @@ import { usePresence } from '@/lib/presence';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { keepSame } from '@/lib/lists';
+import { COLUMNS, merge, useMessages, useOlderOnScroll } from '@/lib/messages';
+import { GlassRing } from '@/components/glass-ring';
 import { useLiveReload } from '@/lib/live';
 import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
 import { draftOf, keepDraft } from '@/lib/drafts';
@@ -35,14 +37,10 @@ import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { useUsage } from '@/lib/translation';
 
-const COLUMNS =
-  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_type, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, link_preview, created_at';
-
 // The recorder needs expo-audio, which an older phone app may not have.
 const Recorder = canRecord
   ? (require('@/components/voice-recorder') as typeof import('@/components/voice-recorder')).VoiceRecorder
   : undefined;
-type Row = Message & { message_translations?: { language: string; body: string }[] };
 
 const MAX_FORWARD_CHATS = 5;
 const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -68,22 +66,6 @@ function reasonOf(problem: unknown) {
   return 'Try again';
 }
 
-const FIELDS = COLUMNS.split(', ') as (keyof Message)[];
-const sameMessage = (a: Message, b: Message) => FIELDS.every((f) => (a[f] ?? null) === (b[f] ?? null) || (f === 'link_preview' && JSON.stringify(a[f]) === JSON.stringify(b[f])));
-
-/** Newest first, without duplicates. A message that didn't change stays the very same object, so it isn't drawn again. */
-function merge(current: Message[], incoming: Message[]) {
-  const byId = new Map(current.map((m) => [m.id, m]));
-  let changed = false;
-  for (const m of incoming) {
-    const old = byId.get(m.id);
-    if (old && sameMessage(old, m)) continue;
-    byId.set(m.id, m);
-    changed = true;
-  }
-  if (!changed) return current;
-  return [...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
-}
 /** A whole chat: messages, message box and menus. Fills a page, or with `mini` a small window on the website. */
 export function ChatView({ id, name, community, group, at, visits, mini }: { id: string; name?: string; community?: string; group?: string; at?: string; visits?: number; mini?: Mini }) {
   // A community is a group chat. Everything else works as in a one-to-one chat.
@@ -92,8 +74,6 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   const { profile, settings, saveSettings } = useSession();
   const { usage, refresh, reset } = useUsage();
   const [wanted, setWanted] = useState<Record<string, boolean>>({});
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [translations, setTranslations] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<Record<string, string>>({});
   const [originals, setOriginals] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState(() => draftOf(id));
@@ -125,6 +105,9 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   useEffect(() => () => clearTimeout(settle.current), []);
   const [editing, setEditing] = useState<Message | null>(null);
   const [error, setError] = useState('');
+  const me = profile!.id;
+  const language = profile!.language;
+  const { messages, setMessages, translations, setTranslations, more, loadingOlder, load, loadOlder, loadUntil } = useMessages({ me, id, language, onError: setError });
   const [personId, setPersonId] = useState<string>();
   // 'request' or 'declined' = not a normal chat yet (a message request).
   const [chatState, setChatState] = useState<{ status: string; requested_by: string | null }>();
@@ -143,14 +126,12 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   const [notice, setNotice] = useState('');
   const triedMembers = useRef('');
   const startCall = useStartCall(setError);
-  const me = profile!.id;
   const [mediaMode, setMediaMode] = useState<MediaMode>(() => getMode(profile!.id, id));
   // The setting is changed on the chat info page; pick it up when coming back.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMediaMode(getMode(me, id));
   }, [me, id, visits]);
-  const language = profile!.language;
 
   // Unsent text goes along when the chat moves between its page and its mini window (but not text of a message being edited).
   useEffect(() => {
@@ -188,29 +169,6 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
       setLinkLoading('');
     };
   }, [draft, editing, pending.length, linkCard?.url]);
-
-  const load = useCallback(async () => {
-    const { data, error: problem } = await supabase
-      .from('messages')
-      .select(`${COLUMNS}, message_translations(language, body)`)
-      .eq('conversation_id', id)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (problem) return setError(problem.message);
-    const rows = data as Row[];
-    setMessages((current) => merge(current, rows));
-    setTranslations((current) => {
-      const next = { ...current };
-      let changed = false;
-      for (const row of rows) {
-        const saved = row.message_translations?.find((t) => t.language === language);
-        if (!saved || next[row.id] === saved.body) continue;
-        next[row.id] = saved.body;
-        changed = true;
-      }
-      return changed ? next : current;
-    });
-  }, [id, language]);
 
   const loadReactions = useCallback(async () => {
     const { data } = await supabase.rpc('chat_reactions', { p_conversation: id });
@@ -268,7 +226,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [id, load]);
+  }, [id, load, setMessages, setTranslations]);
 
   useEffect(() => {
     refresh();
@@ -710,21 +668,43 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
     if (message.media_path) downloadInBrowser(message.media_path, message.media_name ?? (message.kind === 'image' ? 'photo.jpg' : 'file'));
   }
 
-  // Coming from Search chat: scroll to the message that was tapped, once.
-  const jumped = useRef('');
-  useEffect(() => {
-    if (!at || jumped.current === at || messages.length === 0) return;
-    const index = messages.findIndex((m) => m.id === at);
-    jumped.current = at;
-    if (index < 0) return setNotice('That message is further up.');
-    setTimeout(() => listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true }), 300);
-  }, [at, messages]);
-
-  function jumpTo(messageId: string) {
+  // Go to one message (a tapped quote, or a search result), loading back to it first if needed.
+  const target = useRef('');
+  const tries = useRef(0);
+  const scrollToTarget = useCallback((index: number) => listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: tries.current === 0 }), []);
+  async function jumpTo(messageId: string) {
+    target.current = messageId;
+    tries.current = 0;
     const index = messages.findIndex((m) => m.id === messageId);
-    if (index < 0) return setNotice('That message is further up.');
-    listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+    if (index >= 0) {
+      target.current = '';
+      return scrollToTarget(index);
+    }
+    if (!(await loadUntil(messageId))) {
+      target.current = '';
+      setNotice('That message is too far up.');
+    }
+    // The effect below scrolls once it has been added to the list.
   }
+  useEffect(() => {
+    if (!target.current) return;
+    const index = messages.findIndex((m) => m.id === target.current);
+    if (index < 0) return;
+    target.current = '';
+    setTimeout(() => scrollToTarget(index), 80);
+  }, [messages, scrollToTarget]);
+  const jumped = useRef('');
+  const jump = useRef(jumpTo);
+  useEffect(() => {
+    jump.current = jumpTo;
+  });
+  const any = messages.length > 0;
+  useEffect(() => {
+    if (!at || jumped.current === at || !any) return;
+    jumped.current = at;
+    const timer = setTimeout(() => jump.current(at), 300);
+    return () => clearTimeout(timer);
+  }, [at, any]);
 
   const canEdit = (m: Message) =>
     m.sender_id === me && !m.deleted_at && m.kind !== 'voice' && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
@@ -806,7 +786,17 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
     [id, mediaMode, actions, selected],
   );
   const listStyle = useMemo(() => [styles.list, pageScroll.content, { paddingTop: floorHeight + 8, paddingBottom: headerHeight + 8 }], [floorHeight, headerHeight]);
-  const tooFar = useCallback(() => setNotice('That message is further up.'), []);
+  // The message isn't drawn yet: move close to it by estimate, then try again.
+  const tooFar = useCallback(
+    ({ index, averageItemLength }: { index: number; averageItemLength: number }) => {
+      if (tries.current++ > 12) return setNotice('That message is too far up.');
+      listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+      setTimeout(() => scrollToTarget(index), 90);
+    },
+    [scrollToTarget],
+  );
+  // Older messages, 15 at a time, as you scroll up. A chat too short to scroll fills the screen first.
+  const older = useOlderOnScroll(loadOlder);
 
   return (
     <Page
@@ -956,6 +946,8 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
           inverted
           data={rows}
           onScrollToIndexFailed={tooFar}
+          {...older}
+          ListFooterComponent={more ? <View style={styles.older} accessibilityLabel="Loading older messages">{loadingOlder ? <GlassRing size={26} /> : null}</View> : undefined}
           keyExtractor={rowKey}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={VIEWABILITY}
@@ -1073,6 +1065,7 @@ const styles = themed(() => StyleSheet.create({
   card: { backgroundColor: Brand.bubble, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
   cardTitle: { color: Brand.text, fontSize: 20, fontWeight: '700' },
   list: { gap: 8, paddingVertical: 8 },
+  older: { height: 40, alignItems: 'center', justifyContent: 'center' },
   // Words that float over the wallpaper sit on a dark strip so they stay readable.
   strip: { alignSelf: 'center', maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 7, marginVertical: 3, borderRadius: 14, backgroundColor: Brand.picture ? Brand.bubble : Brand.glass },
   stripLast: { marginVertical: 14 },

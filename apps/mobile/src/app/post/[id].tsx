@@ -6,7 +6,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AskAi } from '@/components/ask-ai';
 import { Avatar } from '@/components/avatar';
+import { PictureCount, PictureDots, PostPictures } from '@/components/post-pictures';
 import { Night as Brand } from '@/constants/brand';
 import { DEMO_POSTS } from '@/lib/demo-posts';
 import { useDesktop } from '@/lib/layout';
@@ -22,11 +24,12 @@ function Count({ icon, count, label }: { icon: ReactNode; count: number; label: 
 
 /** One photo or video, full screen, in its original shape. Controls sit on top of it. */
 export default function PostViewer() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, n } = useLocalSearchParams<{ id: string; n?: string }>();
   const post = DEMO_POSTS.find((candidate) => candidate.id === id);
   const [translated, setTranslated] = useState(false);
   const [muted, setMuted] = useState(true);
   const [more, setMore] = useState(false);
+  const [picture, setPicture] = useState(Number(n) || 0);
   const desktop = useDesktop();
   const window = useWindowDimensions();
   const index = DEMO_POSTS.findIndex((candidate) => candidate.id === id);
@@ -60,7 +63,10 @@ export default function PostViewer() {
     );
   }
 
-  const canTranslate = post.translation !== '';
+  const pictures = post.pictures && post.pictures.length > 1 ? post.pictures : undefined;
+  const slides = pictures ? <PostPictures key={post.id} pictures={pictures} start={Number(n) || 0} name={post.name} onIndex={setPicture} /> : null;
+  const count = pictures ? <PictureCount index={Math.min(picture, pictures.length - 1)} total={pictures.length} /> : null;
+  const dots = pictures ? <PictureDots index={Math.min(picture, pictures.length - 1)} total={pictures.length} onPhoto /> : null;
   const caption = translated ? post.translation : post.caption;
 
   const info = (
@@ -79,12 +85,10 @@ export default function PostViewer() {
       <Pressable accessibilityRole="button" accessibilityLabel={more ? 'Show less' : 'Show more'} onPress={() => setMore((on) => !on)}>
         <Text style={styles.caption} numberOfLines={more ? undefined : 2}>{caption}</Text>
       </Pressable>
-      {canTranslate ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={translated ? 'See original' : 'Translate'} style={styles.translate} onPress={() => setTranslated((on) => !on)}>
-          <MaterialCommunityIcons name="translate" size={17} color={Brand.onSaffron} />
-          <Text style={styles.translateText}>{translated ? 'See original' : 'Translate'}</Text>
-        </Pressable>
+      {translated ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="See original" onPress={() => setTranslated(false)} hitSlop={6}><Text style={styles.original}>Translated · See original</Text></Pressable>
       ) : null}
+      <View style={styles.askAi}><AskAi translatable={post.translation !== '' && !translated} onTranslate={() => setTranslated(true)} /></View>
     </View>
   );
   const rail = (
@@ -111,13 +115,14 @@ export default function PostViewer() {
         </Pressable>
         <View style={styles.deskStage}>
           <View style={[styles.deskMedia, { width: mediaWidth, height: mediaHeight, backgroundColor: post.tint }]} accessibilityLabel={`${post.kind} by ${post.name}, full screen`}>
-            <Text style={styles.mediaLabel}>{post.label.replace(/ \(.*\)$/, '')}</Text>
+            {slides ?? <Text style={styles.mediaLabel}>{post.label.replace(/ \(.*\)$/, '')}</Text>}
             {post.kind === 'video' ? (
               <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={[styles.back, styles.muteDesktop]} onPress={() => setMuted((on) => !on)}>
                 <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.text} />
               </Pressable>
             ) : null}
-            <View style={styles.deskInfo} pointerEvents="box-none">{info}</View>
+            {count ? <View style={styles.muteDesktop} pointerEvents="none">{count}</View> : null}
+            <View style={styles.deskInfo} pointerEvents="box-none">{dots}{info}</View>
             {post.kind === 'video' ? <View style={[styles.progress, styles.progressDesktop]} accessibilityLabel="Video progress"><View style={styles.progressDone} /></View> : null}
           </View>
           <View style={styles.deskRail}>{rail}</View>
@@ -139,7 +144,7 @@ export default function PostViewer() {
       {/* The whole photo or video, never cropped: its own shape, as large as fits. */}
       <View style={styles.stage}>
         <View style={[styles.media, { aspectRatio: post.width / post.height, backgroundColor: post.tint }]} accessibilityLabel={`${post.kind} by ${post.name}, full screen`}>
-          <Text style={styles.mediaLabel}>{post.label.replace(/ \(.*\)$/, '')}</Text>
+          {slides ?? <Text style={styles.mediaLabel}>{post.label.replace(/ \(.*\)$/, '')}</Text>}
         </View>
       </View>
 
@@ -148,6 +153,7 @@ export default function PostViewer() {
           <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => goBack()}>
             <Ionicons name="chevron-back" size={26} color={Brand.text} />
           </Pressable>
+          {count}
           {post.kind === 'video' ? (
             <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={styles.back} onPress={() => setMuted((on) => !on)}>
               <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.text} />
@@ -155,6 +161,8 @@ export default function PostViewer() {
           ) : null}
         </View>
 
+        <View pointerEvents="box-none">
+        {dots ? <View style={styles.dotsPlace} pointerEvents="none">{dots}</View> : null}
         <View style={styles.bottom} pointerEvents="box-none">
           <View style={styles.info} pointerEvents="box-none">
             <View style={styles.who}>
@@ -171,12 +179,10 @@ export default function PostViewer() {
             <Pressable accessibilityRole="button" accessibilityLabel={more ? 'Show less' : 'Show more'} onPress={() => setMore((on) => !on)}>
               <Text style={styles.caption} numberOfLines={more ? undefined : 2}>{caption}</Text>
             </Pressable>
-            {canTranslate ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={translated ? 'See original' : 'Translate'} style={styles.translate} onPress={() => setTranslated((on) => !on)}>
-                <MaterialCommunityIcons name="translate" size={17} color={Brand.onSaffron} />
-                <Text style={styles.translateText}>{translated ? 'See original' : 'Translate'}</Text>
-              </Pressable>
+            {translated ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="See original" onPress={() => setTranslated(false)} hitSlop={6}><Text style={styles.original}>Translated · See original</Text></Pressable>
             ) : null}
+            <View style={styles.askAi}><AskAi translatable={post.translation !== '' && !translated} onTranslate={() => setTranslated(true)} /></View>
           </View>
 
           <View style={styles.rail}>
@@ -188,6 +194,7 @@ export default function PostViewer() {
           </View>
         </View>
 
+        </View>
         {post.kind === 'video' ? (
           <View style={styles.progress} accessibilityLabel="Video progress"><View style={styles.progressDone} /></View>
         ) : null}
@@ -203,7 +210,7 @@ const styles = StyleSheet.create({
   media: { width: '100%', maxHeight: '100%', alignItems: 'center', justifyContent: 'center' },
   mediaLabel: { color: Brand.silver, fontSize: 15, fontWeight: '600', textAlign: 'center', paddingHorizontal: 20 },
   overlay: { flex: 1, justifyContent: 'space-between' },
-  top: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 4 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 4 },
   back: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   missing: { color: Brand.silver, textAlign: 'center', marginTop: 40 },
   bottom: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 14, paddingBottom: 18, backgroundColor: 'rgba(0,0,0,0.35)', paddingTop: 12 },
@@ -216,8 +223,9 @@ const styles = StyleSheet.create({
   follow: { borderWidth: 1.5, borderColor: Brand.text, borderRadius: 12, paddingHorizontal: 12, height: 34, alignItems: 'center', justifyContent: 'center' },
   followText: { color: Brand.text, fontSize: 13, fontWeight: '800' },
   caption: { color: Brand.text, fontSize: 15, lineHeight: 21 },
-  translate: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: Brand.saffron, borderRadius: 12, paddingHorizontal: 12, height: 34 },
-  translateText: { color: Brand.onSaffron, fontSize: 13, fontWeight: '800' },
+  original: { color: Brand.saffronBright, fontSize: 13, fontWeight: '600' },
+  askAi: { alignSelf: 'flex-start' },
+  dotsPlace: { paddingBottom: 10 },
   rail: { alignItems: 'center', gap: 18, paddingBottom: 4 },
   count: { alignItems: 'center', gap: 3 },
   countText: { color: Brand.text, fontSize: 13, fontWeight: '700' },
@@ -225,7 +233,7 @@ const styles = StyleSheet.create({
   muteDesktop: { position: 'absolute', top: 12, right: 12 },
   deskStage: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   deskMedia: { borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  deskInfo: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingTop: 40, backgroundColor: 'rgba(0,0,0,0.4)' },
+  deskInfo: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingTop: 16, gap: 10, backgroundColor: 'rgba(0,0,0,0.4)' },
   deskRail: { width: 96, alignSelf: 'flex-end', paddingBottom: 24, alignItems: 'center' },
   progressDesktop: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   arrows: { position: 'absolute', right: 24, top: 0, bottom: 0, justifyContent: 'center', gap: 12 },

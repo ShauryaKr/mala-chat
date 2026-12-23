@@ -2,12 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassBack, GlassPill } from '@/components/glass-bars';
+import { PageList } from '@/components/page-list';
 import { Brand, themed } from '@/constants/brand';
-import { SMOOTH } from '@/lib/lists';
 import { sizeText } from '@/lib/media';
 import { cachedBytes, cachedUri, canCache, removeDownloaded, useCacheVersion } from '@/lib/media-cache';
 import { MENU_SPACE, useDesktop } from '@/lib/layout';
@@ -84,7 +84,7 @@ export default function ChatStorage() {
           <Text style={styles.note}>The website doesn’t keep copies of media. Use the phone app to manage storage. On the website, right-click a photo or file to download it.</Text>
         </View>
       ) : (
-        <FlatList {...SMOOTH}
+        <PageList flush topSpace={top + 60} onRefresh={load}
           data={cells}
           numColumns={COLUMNS}
           keyExtractor={(cell) => cell.id}

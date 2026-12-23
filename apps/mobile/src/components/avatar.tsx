@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -46,6 +47,16 @@ export function Avatar({ path, uri, name, size = 44, bucket = 'avatars', circle 
   ) : (
     <View style={[styles.blank, round]}>
       <Text style={[styles.letter, { fontSize: size * 0.4 }]}>{name.trim().charAt(0).toUpperCase() || '+'}</Text>
+    </View>
+  );
+}
+
+/** A group's photo, or the people icon while it has none. */
+export function GroupFace({ path, name, size = 44, circle }: { path?: string | null; name: string; size?: number; circle?: boolean }) {
+  if (path) return <Avatar path={path} name={name} size={size} circle={circle} bucket="group-avatars" />;
+  return (
+    <View accessibilityLabel="Group" style={[styles.blank, { width: size, height: size, borderRadius: circle ? size / 2 : Math.round(size * 0.3) }]}>
+      <Ionicons name="people" size={Math.round(size * 0.52)} color={Brand.accent} />
     </View>
   );
 }

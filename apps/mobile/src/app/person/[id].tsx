@@ -3,11 +3,12 @@ import { ReportSheet } from '@/components/report-sheet';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { PageScroll } from '@/components/page-list';
 import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
 import { Stats } from '@/components/stats';
@@ -159,7 +160,7 @@ export default function PersonScreen() {
       {person === undefined || (person === null && safety === undefined) ? (
         <ActivityIndicator color={Brand.accent} style={styles.wait} />
       ) : safety?.block_kind ? (
-        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
+        <PageScroll onRefresh={loadAll} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
           <View style={styles.top}>
             <Avatar path={safety.avatar_path} name="?" size={88} circle />
             <Stats posts={0} followers={0} following={0} />
@@ -179,14 +180,14 @@ export default function PersonScreen() {
             />
             <PressableLabel label="Restrict instead" onPress={() => safetyAction('restrict_user', {})} />
           </View>
-        </ScrollView>
+        </PageScroll>
       ) : person === null ? (
         <View style={styles.content}>
           <Text style={styles.bio}>This profile isn’t available.</Text>
           <ErrorText message={error} />
         </View>
       ) : (
-        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
+        <PageScroll onRefresh={loadAll} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
           {relation?.asked_me && person.id !== profile!.id ? (
             <View style={styles.asked} accessibilityLabel={`${person.display_name} requested to follow you`}>
               <Text style={styles.askedText}>
@@ -253,7 +254,7 @@ export default function PersonScreen() {
               <LinkButton label={reported ? 'Reported. Thanks, we’ll review it.' : 'Report this person'} disabled={reported} onPress={() => setReportOpen(true)} />
             </>
           ) : null}
-        </ScrollView>
+        </PageScroll>
       )}
       <BlockSheet visible={blockOpen} name={person?.display_name ?? 'this person'} onClose={() => setBlockOpen(false)} onChoose={block} />
       <ReportSheet visible={reportOpen} title="Report this person" onClose={() => setReportOpen(false)} onPick={reportPerson} />

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Animated, BackHandler, Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar } from '@/components/avatar';
+import { Avatar, GroupFace } from '@/components/avatar';
 import { ChatBubble } from '@/components/chat-bubble';
 import { ChatView } from '@/components/chat-view';
 import { Brand, ink, themed } from '@/constants/brand';
@@ -33,6 +33,7 @@ const fullPage = (chat: MiniChat) =>
 
 function Face({ chat, about, size, round }: { chat: MiniChat; about: About; size: number; round?: boolean }) {
   if (chat.group === '1') {
+    if (about[chat.id]?.path) return <GroupFace path={about[chat.id].path} name={chat.name} size={size} circle={round} />;
     return <View style={[styles.groupFace, { width: size, height: size, borderRadius: size * (round ? 0.5 : 0.3) }]}><Ionicons name="people" size={size * 0.5} color={Brand.accent} /></View>;
   }
   return <Avatar path={about[chat.id]?.path} name={chat.name} size={size} circle={round} bucket={chat.community === '1' ? 'community-avatars' : 'avatars'} />;

@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
  *  - The temporary link is remembered for a day (and kept across a refresh on the website), so the app doesn't ask for a new one each time.
  *  - A photo you just chose is shown straight from your own phone, before it has even finished uploading.
  */
-export type AvatarBucket = 'avatars' | 'community-avatars';
+export type AvatarBucket = 'avatars' | 'community-avatars' | 'group-avatars';
 type Entry = { url: string; exp: number };
 
 const DAY = 24 * 60 * 60 * 1000;

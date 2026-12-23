@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { PageScroll } from '@/components/page-list';
 import { SmallButton } from '@/components/small-button';
 import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
@@ -79,7 +80,7 @@ export default function Notifications() {
 
   return (
     <Page title="Notifications" back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
+      <PageScroll onRefresh={load} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <ErrorText message={error} />
         {items === undefined ? (
           error ? null : <ActivityIndicator color={Brand.accent} style={styles.wait} />
@@ -182,7 +183,7 @@ export default function Notifications() {
             })}
           </>
         )}
-      </ScrollView>
+      </PageScroll>
     </Page>
   );
 }

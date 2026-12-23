@@ -7,13 +7,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { Brand, themed, ink } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';
+import { tapHere } from '@/lib/page-top';
 import { useSession } from '@/lib/session';
 import { badgeText, useUnread } from '@/lib/unread';
 
 /** Room to leave at the bottom of a tab's list so the floating bar never covers the last row. */
 export const TAB_BAR_SPACE = 120;
 
-const MAX_WIDTH = 360;
+const MAX_WIDTH = 420;
 const HEIGHT = 58;
 const PADDING = 6;
 
@@ -34,8 +35,10 @@ const glass = loadGlass();
 type Meta = { label: string; icon: keyof typeof Ionicons.glyphMap };
 const TABS: Record<string, Meta> = {
   index: { label: 'Home', icon: 'home' },
+  reels: { label: 'Reels', icon: 'film' },
   chats: { label: 'Chats', icon: 'chatbubbles' },
   communities: { label: 'Communities', icon: 'people' },
+  marketplace: { label: 'Marketplace', icon: 'storefront' },
   search: { label: 'Search', icon: 'search' },
   profile: { label: 'Profile', icon: 'person-circle' },
 };
@@ -92,7 +95,8 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
             accessibilityLabel={count > 0 ? `${meta.label}, ${count} unread` : meta.label}
             style={styles.tab}
             onPress={() => {
-              if (!focused) navigateToTab(route.key);
+              if (focused) tapHere();
+              else navigateToTab(route.key);
             }}>
             <View style={styles.iconBox}>
               {route.name === 'profile' && profile ? (
@@ -100,7 +104,7 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
                   <Avatar path={profile.avatar_path} name={profile.display_name} size={26} circle />
                 </View>
               ) : (
-                <Ionicons name={focused ? meta.icon : (`${meta.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={27} color={color} />
+                <Ionicons name={focused ? meta.icon : (`${meta.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={25} color={color} />
               )}
               {count > 0 ? (
                 <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -128,7 +132,7 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
 }
 
 const styles = themed(() => StyleSheet.create({
-  wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
+  wrap: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
   pill: { width: '100%', maxWidth: MAX_WIDTH, height: HEIGHT, borderRadius: HEIGHT / 2, padding: PADDING, overflow: 'hidden' },
   pillGlass: {},
   pillFlat: {
@@ -155,14 +159,14 @@ const styles = themed(() => StyleSheet.create({
   badge: {
     position: 'absolute',
     top: -6,
-    right: -14,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    paddingHorizontal: 5,
+    right: -10,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
     backgroundColor: Brand.green,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: Brand.onSaffron, fontSize: 12, fontWeight: '800' },
+  badgeText: { color: Brand.onSaffron, fontSize: 11, fontWeight: '800' },
 }));

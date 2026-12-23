@@ -10,6 +10,7 @@ import { CountryPicker, flag } from '@/components/country-picker';
 import { LinkButton } from '@/components/form';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page, pageScroll } from '@/components/page';
+import { PageScroll } from '@/components/page-list';
 import { Brand, themed } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import {
@@ -180,6 +181,16 @@ export default function SearchTab() {
     if (next === 'ai' && key && ai?.query !== key) askAi(query);
   }
 
+  /** Pulled down: asks again for whatever is on the screen. (The AI is only asked by tapping it.) */
+  async function reload() {
+    setRecents(loadRecents(me));
+    setQueries(loadQueries(me));
+    if (numberMode || !key) return;
+    if (submitted === key) return submit();
+    const { data, error: failed } = await supabase.rpc('search_people', { p_query: key, p_limit: 5 });
+    if (!failed) setPeople({ query: key, list: (data as Person[]) ?? [] });
+  }
+
   function open(person: Person) {
     setRecents(addRecent(me, person));
     router.push({ pathname: '/person/[id]', params: { id: person.id } });
@@ -203,7 +214,7 @@ export default function SearchTab() {
 
   return (
     <Page title="">
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_SPACE }, pageScroll.tabSheet]} keyboardShouldPersistTaps="handled">
+      <PageScroll onRefresh={reload} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_SPACE }, pageScroll.tabSheet]} keyboardShouldPersistTaps="handled">
         <View style={styles.bar}>
           <Animated.View style={{ width: chipWidth, marginRight: chipGap, opacity: slide, overflow: 'hidden' }} pointerEvents={numberMode ? 'auto' : 'none'}>
             <Pressable
@@ -389,7 +400,7 @@ export default function SearchTab() {
         {chip === 'audio' || chip === 'tags' ? (
           <Text style={styles.none}>{chip === 'audio' ? 'Audio' : 'Tags'} search is coming soon.</Text>
         ) : null}
-      </ScrollView>
+      </PageScroll>
 
       <CountryPicker visible={picker} onClose={() => setPicker(false)} onPick={(code) => { setCountry(code); setPicker(false); }} />
     </Page>

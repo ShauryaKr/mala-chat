@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 
-import { rememberLocalPhoto } from '@/lib/avatar-cache';
+import { rememberLocalPhoto, type AvatarBucket } from '@/lib/avatar-cache';
 import { supabase } from '@/lib/supabase';
 
 export type Photo = { uri: string; type: string };
@@ -17,12 +17,12 @@ export async function pickPhoto(): Promise<Photo | null> {
   return { uri: asset.uri, type: asset.mimeType ?? 'image/jpeg' };
 }
 
-/** Uploads to <user id>/<time> and returns the stored path. */
-export async function uploadPhoto(userId: string, photo: Photo, bucket: 'avatars' | 'community-avatars' = 'avatars') {
+/** Uploads to <folder>/<time> and returns the stored path. The folder is your own id, or for a group photo the group's. */
+export async function uploadPhoto(folder: string, photo: Photo, bucket: AvatarBucket = 'avatars') {
   const file = await (await fetch(photo.uri)).arrayBuffer();
-  const path = `${userId}/${Date.now()}`;
+  const path = `${folder}/${Date.now()}`;
   const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: photo.type });
-  if (error) throw new Error('Could not upload the photo. Use a JPG, PNG or WebP under ' + (bucket === 'avatars' ? '5' : '2') + ' MB.');
+  if (error) throw new Error('Could not upload the photo. Use a JPG, PNG or WebP under ' + (bucket === 'community-avatars' ? '2' : '5') + ' MB.');
   // Show the new photo everywhere straight away, from this device.
   rememberLocalPhoto(bucket, path, photo.uri);
   return path;

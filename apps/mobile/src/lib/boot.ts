@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Font from 'expo-font';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
+import { WORDMARK } from '@/constants/wordmark';
 import { activeTheme, Brand, type ThemeName } from '@/constants/brand';
 
 /**
@@ -37,7 +39,7 @@ function check() {
   quiet = setTimeout(finish, 160);
 }
 
-Ionicons.loadFont().then(
+Promise.all([Ionicons.loadFont(), Font.loadAsync({ [WORDMARK]: require('../../assets/fonts/mala-wordmark.ttf') })]).then(
   () => undefined,
   () => undefined,
 ).then(() => {

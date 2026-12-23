@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { PageScroll } from '@/components/page-list';
 import { SmallButton } from '@/components/small-button';
 import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
@@ -53,7 +54,7 @@ export default function RestrictedScreen() {
       {chats === undefined ? (
         <ActivityIndicator color={Brand.accent} style={styles.wait} />
       ) : (
-        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
+        <PageScroll onRefresh={load} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
           <Text style={styles.hint}>
             These people can still message you, but you get no badge or notification. They can’t call you or see your stories.
           </Text>
@@ -74,7 +75,7 @@ export default function RestrictedScreen() {
               <SmallButton quiet label="Unrestrict" accessibilityLabel={`Unrestrict ${chat.name}`} disabled={busy === chat.user_id} onPress={() => unrestrict(chat)} />
             </View>
           ))}
-        </ScrollView>
+        </PageScroll>
       )}
     </Page>
   );

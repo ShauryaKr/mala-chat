@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { PageScroll } from '@/components/page-list';
 import { Brand, themed } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { useLiveReload } from '@/lib/live';
@@ -33,7 +34,7 @@ export default function FollowList() {
 
   return (
     <Page title={which === 'followers' ? 'Followers' : 'Following'} back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
+      <PageScroll onRefresh={load} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <ErrorText message={error} />
         {people === undefined ? (
           error ? null : <ActivityIndicator color={Brand.accent} style={styles.wait} />
@@ -50,7 +51,7 @@ export default function FollowList() {
             </Pressable>
           ))
         )}
-      </ScrollView>
+      </PageScroll>
     </Page>
   );
 }

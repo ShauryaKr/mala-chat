@@ -1,24 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
+import { Avatar, GroupFace } from '@/components/avatar';
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Page, pageScroll } from '@/components/page';
+import { PageList } from '@/components/page-list';
 import { Brand, themed } from '@/constants/brand';
-import { SMOOTH } from '@/lib/lists';
 import { languageName } from '@/lib/calls';
 import { useLiveReload } from '@/lib/live';
 import { type RecentPerson } from '@/lib/recent-searches';
 import { useSession } from '@/lib/session';
 import { closeMini } from '@/lib/mini-chats';
+import { pickPhoto, uploadPhoto } from '@/lib/photo';
 import { supabase } from '@/lib/supabase';
 
 type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string | null; role: Role; banned_until: string | null };
 type Role = 'creator' | 'admin' | 'manager' | 'member';
-type Info = { name: string; description: string | null; my_role: Role; banned_until: string | null; members: number; invited: number };
+type Info = { name: string; description: string | null; my_role: Role; banned_until: string | null; members: number; invited: number; avatar_path?: string | null };
 
 const RANK: Record<Role, number> = { creator: 4, admin: 3, manager: 2, member: 1 };
 const ROLE_LABEL: Record<Role, string> = { creator: 'Creator', admin: 'Admin', manager: 'Manager', member: '' };
@@ -36,6 +37,7 @@ export default function GroupInfo() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState('');
   const [manage, setManage] = useState<{ member: Member; step: 'menu' | 'ban' | 'remove' } | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState('');
   const [draftAbout, setDraftAbout] = useState('');
@@ -105,6 +107,33 @@ export default function GroupInfo() {
     await run(supabase.rpc('edit_group', { p_conversation: id, p_name: draftName.trim(), p_description: draftAbout.trim() || null }), () => setEditing(false));
   }
 
+  async function changePhoto(remove?: boolean) {
+    setPhotoOpen(false);
+    setError('');
+    const old = info?.avatar_path;
+    let path: string | null = null;
+    try {
+      if (!remove) {
+        // An iPhone can't open the photo picker while the menu is still closing.
+        if (old && Platform.OS === 'ios') await new Promise((done) => setTimeout(done, 450));
+        const photo = await pickPhoto();
+        if (!photo) return;
+        setBusy(true);
+        path = await uploadPhoto(id, photo, 'group-avatars');
+      }
+      setBusy(true);
+      const { error: failed } = await supabase.rpc('set_group_photo', { p_conversation: id, p_avatar_path: path });
+      if (failed) throw new Error(failed.message);
+      setInfo((current) => current && { ...current, avatar_path: path });
+      if (old) supabase.storage.from('group-avatars').remove([old]);
+    } catch (problem) {
+      // Uploaded, but the group couldn't use it: don't leave the file behind.
+      if (path) supabase.storage.from('group-avatars').remove([path]);
+      setError(problem instanceof Error ? problem.message : 'Couldn’t change the photo. Try again.');
+    }
+    setBusy(false);
+  }
+
   function leave() {
     if (confirm !== 'leave') return setConfirm('leave');
     setConfirm('');
@@ -121,6 +150,7 @@ export default function GroupInfo() {
       const { data } = await supabase.storage.from(bucket).list(id, { limit: 1000 });
       if (data?.length) await supabase.storage.from(bucket).remove(data.map((file) => `${id}/${file.name}`));
     }
+    if (info?.avatar_path) await supabase.storage.from('group-avatars').remove([info.avatar_path]);
     const { error: failed } = await supabase.rpc('delete_group', { p_conversation: id });
     setBusy(false);
     if (failed) return setError(failed.message);
@@ -138,7 +168,7 @@ export default function GroupInfo() {
 
   return (
     <Page title="Group" back>
-      <FlatList {...SMOOTH} style={pageScroll.list}
+      <PageList onRefresh={load}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         data={members}
@@ -146,7 +176,14 @@ export default function GroupInfo() {
         contentContainerStyle={[styles.list, pageScroll.sheet]}
         ListHeaderComponent={
           <View style={styles.head}>
-            <View style={styles.icon}><Ionicons name="people" size={44} color={Brand.accent} /></View>
+            {myRank >= 3 ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={info?.avatar_path ? 'Change group photo' : 'Add group photo'} disabled={busy} onPress={() => (info?.avatar_path ? setPhotoOpen(true) : changePhoto())}>
+                <GroupFace path={info?.avatar_path} name={title} size={96} />
+                <View style={styles.camera}><Ionicons name="camera" size={17} color={Brand.onSaffron} /></View>
+              </Pressable>
+            ) : (
+              <GroupFace path={info?.avatar_path} name={title} size={96} />
+            )}
             {editing ? (
               <View style={styles.edit}>
                 <Field value={draftName} onChangeText={setDraftName} placeholder="Group name" maxLength={50} accessibilityLabel="Group name" />
@@ -234,6 +271,14 @@ export default function GroupInfo() {
         }
       />
 
+      <GlassModal visible={photoOpen} onClose={() => setPhotoOpen(false)}>
+        <GlassPanel>
+          <Text style={styles.sheetTitle}>Group photo</Text>
+          <GlassItem icon="image-outline" label="Choose a new photo" onPress={() => changePhoto()} />
+          <GlassItem icon="trash-outline" label="Remove photo" danger onPress={() => changePhoto(true)} />
+          <GlassItem icon="close-outline" label="Cancel" onPress={() => setPhotoOpen(false)} />
+        </GlassPanel>
+      </GlassModal>
       <GlassModal visible={!!manage} onClose={() => setManage(null)}>
         {manage ? (
           <GlassPanel>
@@ -277,7 +322,7 @@ export default function GroupInfo() {
 const styles = themed(() => StyleSheet.create({
   list: { paddingBottom: 48 },
   head: { alignItems: 'center', gap: 8, paddingVertical: 16 },
-  icon: { width: 88, height: 88, borderRadius: 26, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
+  camera: { position: 'absolute', right: -6, bottom: -6, width: 34, height: 34, borderRadius: 17, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   title: { color: Brand.text, fontSize: 24, fontWeight: '700', textAlign: 'center' },
   aboutText: { color: Brand.silver, fontSize: 15, textAlign: 'center' },
   count: { color: Brand.gray, fontSize: 13 },

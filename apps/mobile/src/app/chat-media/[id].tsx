@@ -1,15 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassBack, GlassPill } from '@/components/glass-bars';
 import { useVideoPoster } from '@/components/video-poster';
 import { MediaViewer } from '@/components/media-viewer';
+import { PageList } from '@/components/page-list';
 import { Brand, ink, themed } from '@/constants/brand';
-import { SMOOTH } from '@/lib/lists';
 import { sizeText, useSignedUrl } from '@/lib/media';
 import { useDocumentOpener } from '@/components/document-viewer';
 import { cachedUri, sourceFor, useCacheVersion } from '@/lib/media-cache';
@@ -94,20 +94,22 @@ export default function ChatMedia() {
   const [viewer, setViewer] = useState<{ kind: 'image' | 'video'; uri: string }>();
   const docs = useDocumentOpener();
 
-  useEffect(() => {
-    let alive = true;
-    setRows(undefined);
+  // Only the answer for the tab being looked at counts.
+  const asked = useRef(0);
+  const load = useCallback(async () => {
+    const mine = ++asked.current;
     const base = supabase.from('messages').select('id, kind, media_path, media_name, media_size, duration_seconds, original_text, link_preview, created_at').eq('conversation_id', id).is('deleted_at', null).order('created_at', { ascending: false }).limit(300);
     const query = tab === 'media' ? base.in('kind', ['image', 'video']) : tab === 'docs' ? base.eq('kind', 'file') : base.eq('kind', 'text').ilike('original_text', '%http%');
-    query.then(({ data, error: failed }) => {
-      if (!alive) return;
-      setError(failed ? 'Couldn’t load this. Check your internet.' : '');
-      setRows((data as Row[] | null) ?? []);
-    });
-    return () => {
-      alive = false;
-    };
+    const { data, error: failed } = await query;
+    if (mine !== asked.current) return;
+    setError(failed ? 'Couldn’t load this. Check your internet.' : '');
+    setRows((data as Row[] | null) ?? []);
   }, [id, tab]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRows(undefined);
+    load();
+  }, [load]);
 
   const viewMessage = (row: Row) =>
     router.push({ pathname: '/chat/[id]', params: { id, name: name ?? '', at: row.id, ...(group === '1' ? { community: '1', group: '1' } : {}) } });
@@ -144,7 +146,7 @@ export default function ChatMedia() {
   return (
     <View style={[styles.flex, { paddingLeft: desktop ? MENU_SPACE : 0 }]}>
     <View style={styles.screen}>
-      <FlatList {...SMOOTH}
+      <PageList flush topSpace={top + 60} onRefresh={load}
         key={tab}
         data={entries}
         numColumns={tab === 'media' ? COLUMNS : 1}

@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { PageScroll } from '@/components/page-list';
 import { SmallButton } from '@/components/small-button';
 import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
@@ -83,7 +84,7 @@ export default function Requests() {
           </Pressable>
         ))}
       </View>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
+      <PageScroll onRefresh={load} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <Text style={styles.note}>Open a chat to get more info about who’s messaging you. They won’t know that you’ve seen it until you accept.</Text>
         <Pressable accessibilityRole="link" style={styles.linkTap} onPress={() => router.push('/settings')}>
           <Text style={styles.link}>Decide who can message you</Text>
@@ -113,7 +114,7 @@ export default function Requests() {
             );
           })
         )}
-      </ScrollView>
+      </PageScroll>
       {selecting ? (
         <View style={styles.bar}>
           <View style={styles.flex}><SmallButton quiet label={`Delete (${picked.length})`} accessibilityLabel={`Delete ${picked.length} selected`} disabled={busy || picked.length === 0} onPress={() => respond(picked, 'decline')} /></View>

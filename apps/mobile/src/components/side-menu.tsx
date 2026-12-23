@@ -6,14 +6,17 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { Brand, ink, themed } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';
+import { tapHere } from '@/lib/page-top';
 import { sectionOf, type Section } from '@/lib/sections';
 import { useSession } from '@/lib/session';
 import { badgeText, useUnread } from '@/lib/unread';
 
-const ITEMS: { name: Section; label: string; icon: 'home' | 'chatbubbles' | 'people' | 'search' | 'person-circle'; href: Href }[] = [
+const ITEMS: { name: Section; label: string; icon: 'home' | 'film' | 'chatbubbles' | 'people' | 'storefront' | 'search' | 'person-circle'; href: Href }[] = [
   { name: 'index', label: 'Home', icon: 'home', href: '/' },
+  { name: 'reels', label: 'Reels', icon: 'film', href: '/reels' },
   { name: 'chats', label: 'Chats', icon: 'chatbubbles', href: '/chats' },
   { name: 'communities', label: 'Communities', icon: 'people', href: '/communities' },
+  { name: 'marketplace', label: 'Marketplace', icon: 'storefront', href: '/marketplace' },
   { name: 'search', label: 'Search', icon: 'search', href: '/search' },
   { name: 'profile', label: 'Profile', icon: 'person-circle', href: '/profile' },
 ];
@@ -71,7 +74,7 @@ export function SideMenu() {
                 accessibilityLabel={count > 0 ? `${item.label}, ${count} unread` : item.label}
                 style={styles.item}
                 // Goes back to the menu page if it is already open underneath, instead of piling up copies.
-                onPress={() => (path === item.href ? undefined : router.dismissTo(item.href))}>
+                onPress={() => (path === item.href ? tapHere() : router.dismissTo(item.href))}>
                 {on ? <View style={styles.on} /> : null}
                 <View style={[styles.grow, { transform: [{ scale }] }]}>
                   <View>

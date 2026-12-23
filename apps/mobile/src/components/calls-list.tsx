@@ -1,14 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { pageScroll } from '@/components/page';
+import { PageList } from '@/components/page-list';
 import { Brand, themed } from '@/constants/brand';
-import { keepSame, SMOOTH } from '@/lib/lists';
+import { keepSame } from '@/lib/lists';
 import { clock, type Call } from '@/lib/calls';
 import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
@@ -41,6 +42,8 @@ export function CallsList() {
     if (!failed) setCalls(keepSame<Call[] | undefined>(data as Call[]));
   }, []);
 
+  const reload = () => Promise.all([load(), loadFree('call_status')]);
+
   useFocusEffect(
     useCallback(() => {
       load();
@@ -70,7 +73,7 @@ export function CallsList() {
           ) : null}
         </View>
       ) : null}
-      <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+      <PageList onRefresh={reload} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={calls ?? []}
         contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE }, pageScroll.tabSheet]}
         keyExtractor={(call) => call.call_id}

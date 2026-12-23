@@ -1,14 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
+import { Avatar, GroupFace } from '@/components/avatar';
 import { BlockSheet, type BlockKind } from '@/components/block-sheet';
 import { ErrorText, LinkButton } from '@/components/form';
 import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { InfoCard, InfoRow, RoundAction } from '@/components/info-ui';
 import { Page, pageScroll } from '@/components/page';
+import { PageScroll } from '@/components/page-list';
 import { ReportSheet } from '@/components/report-sheet';
 import { Brand, themed } from '@/constants/brand';
 import { sizeText } from '@/lib/media';
@@ -17,6 +18,7 @@ import { usePresence } from '@/lib/presence';
 import { canCache, getMode, MEDIA_MODES, setMode, type MediaMode } from '@/lib/media-cache';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
+import { forgetMessages } from '@/lib/messages';
 import { supabase } from '@/lib/supabase';
 
 type Person = { id: string; display_name: string; language: string | null; avatar_path: string | null; username: string | null };
@@ -30,6 +32,7 @@ export default function ChatInfo() {
   const isGroup = group === '1';
   const [person, setPerson] = useState<Person | null>();
   const [storage, setStorage] = useState<Storage>();
+  const [photo, setPhoto] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [mutuals, setMutuals] = useState<Mutual[]>();
   const [showAll, setShowAll] = useState(false);
@@ -57,8 +60,11 @@ export default function ChatInfo() {
     const [counts, list] = await Promise.all([supabase.rpc('chat_storage', { p_conversation: id }), supabase.rpc('chat_list')]);
     const row = (counts.data as Storage[] | null)?.[0];
     if (row) setStorage(row);
-    const mine = (list.data as { conversation_id: string; muted: boolean }[] | null)?.find((c) => c.conversation_id === id);
-    if (mine) setMuted(mine.muted);
+    const mine = (list.data as { conversation_id: string; muted: boolean; avatar_path: string | null }[] | null)?.find((c) => c.conversation_id === id);
+    if (mine) {
+      setMuted(mine.muted);
+      setPhoto(mine.avatar_path);
+    }
   }, [id]);
   useFocusEffect(
     useCallback(() => {
@@ -86,6 +92,7 @@ export default function ChatInfo() {
     setClearAsk(false);
     const { error: failed } = await supabase.rpc('clear_chat', { p_conversation: id });
     if (failed) return setError('Couldn’t clear the chat. Try again.');
+    forgetMessages(id);
     setNotice('Chat cleared. The other people still have their messages.');
     load();
   }
@@ -111,10 +118,10 @@ export default function ChatInfo() {
 
   return (
     <Page title="Chat info" back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
+      <PageScroll onRefresh={load} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <View style={styles.head}>
           {isGroup ? (
-            <View style={styles.groupIcon}><Ionicons name="people" size={44} color={Brand.accent} /></View>
+            <GroupFace path={photo} name={title} size={88} />
           ) : (
             <Avatar path={person?.avatar_path ?? null} name={title} size={88} />
           )}
@@ -191,7 +198,7 @@ export default function ChatInfo() {
             <LinkButton label={reported ? 'Reported. Thanks, we’ll review it.' : 'Report this person'} disabled={reported} onPress={() => setReportOpen(true)} />
           </View>
         ) : null}
-      </ScrollView>
+      </PageScroll>
 
       <GlassModal visible={addOpen} onClose={() => setAddOpen(false)}>
         <GlassPanel>
@@ -234,7 +241,6 @@ const styles = themed(() => StyleSheet.create({
   // flexGrow lets the last block sit at the very bottom of the screen even when the page above is short.
   content: { flexGrow: 1, gap: 16, paddingTop: 8, paddingBottom: 32 },
   head: { alignItems: 'center', gap: 6 },
-  groupIcon: { width: 88, height: 88, borderRadius: 26, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
   title: { color: Brand.text, fontSize: 24, fontWeight: '700', textAlign: 'center' },
   sub: { color: Brand.gray, fontSize: 14 },
   notice: { color: Brand.accent, fontSize: 14, textAlign: 'center' },
