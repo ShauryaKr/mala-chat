@@ -3,15 +3,14 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, FlatList, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { GlassModal, GlassPanel } from '@/components/glass';
-import { Field, LinkButton } from '@/components/form';
+import { CountryPicker, flag } from '@/components/country-picker';
+import { LinkButton } from '@/components/form';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page, pageScroll } from '@/components/page';
 import { Brand, themed } from '@/constants/brand';
-import { Countries } from '@/constants/countries';
 import { languageName } from '@/lib/calls';
 import {
   addQuery, addRecent, clearQueries, clearRecents, loadQueries, loadRecents, removeQuery, removeRecent, type RecentPerson,
@@ -27,7 +26,6 @@ type Ai = { query: string; answer?: string; left?: number; error?: string; limit
 
 const CHIPS: [Chip, string][] = [['ai', 'AI'], ['profiles', 'Profiles'], ['audio', 'Audio'], ['tags', 'Tags']];
 const CHIP_WIDTH = 96;
-const flag = (code: string) => String.fromCodePoint(...[...code].map((letter) => 127397 + letter.charCodeAt(0)));
 
 // Sample tiles until real posts and reels exist.
 const SAMPLES = [
@@ -65,7 +63,6 @@ export default function SearchTab() {
   const [text, setText] = useState('');
   const [country, setCountry] = useState<CountryCode>('IN');
   const [picker, setPicker] = useState(false);
-  const [countrySearch, setCountrySearch] = useState('');
   const [chip, setChip] = useState<Chip | null>(null);
   const [submitted, setSubmitted] = useState('');
   const [people, setPeople] = useState<{ query: string; list: Person[] }>();
@@ -201,11 +198,6 @@ export default function SearchTab() {
   const liveList = people?.query === key ? people.list : undefined;
   const showResults = !!submitted && submitted === key;
   const profileList = more?.query === key ? more.list : liveList;
-  const countryMatches = Countries.filter(([code, name]) => {
-    const q = countrySearch.trim().toLowerCase().replace(/^\+/, '');
-    return name.toLowerCase().includes(q) || getCountryCallingCode(code).startsWith(q);
-  });
-
   const chipWidth = slide.interpolate({ inputRange: [0, 1], outputRange: [0, CHIP_WIDTH] });
   const chipGap = slide.interpolate({ inputRange: [0, 1], outputRange: [0, 8] });
 
@@ -219,7 +211,6 @@ export default function SearchTab() {
               accessibilityLabel="Country code"
               style={styles.code}
               onPress={() => {
-                setCountrySearch('');
                 setPicker(true);
               }}>
               <Text style={styles.codeText} numberOfLines={1}>{flag(country)} +{getCountryCallingCode(country)}</Text>
@@ -400,24 +391,7 @@ export default function SearchTab() {
         ) : null}
       </ScrollView>
 
-      <GlassModal visible={picker} onClose={() => setPicker(false)}>
-        <GlassPanel style={styles.sheet}>
-          <Field value={countrySearch} onChangeText={setCountrySearch} placeholder="Search country or code" accessibilityLabel="Search country" />
-          <FlatList keyboardDismissMode="on-drag"
-            style={styles.countryList}
-            data={countryMatches}
-            keyExtractor={([code]) => code}
-            keyboardShouldPersistTaps="handled"
-            renderItem={({ item: [code, name] }) => (
-              <Pressable accessibilityRole="button" style={styles.countryItem} onPress={() => { setCountry(code); setPicker(false); }}>
-                <Text style={[styles.name, styles.words]}>{flag(code)}  {name}</Text>
-                <Text style={styles.sub}>+{getCountryCallingCode(code)}</Text>
-              </Pressable>
-            )}
-          />
-          <LinkButton label="Close" onPress={() => setPicker(false)} />
-        </GlassPanel>
-      </GlassModal>
+      <CountryPicker visible={picker} onClose={() => setPicker(false)} onPick={(code) => { setCountry(code); setPicker(false); }} />
     </Page>
   );
 }
@@ -459,7 +433,4 @@ const styles = themed(() => StyleSheet.create({
   viewsText: { color: Brand.onPhoto, fontSize: 13, fontWeight: '700' },
   aiCard: { backgroundColor: Brand.surface, borderRadius: 16, padding: 16, gap: 10 },
   aiText: { color: Brand.text, fontSize: 16, lineHeight: 23 },
-  sheet: { padding: 16, gap: 8 },
-  countryList: { maxHeight: 360 },
-  countryItem: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8 },
 }));

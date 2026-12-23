@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Button, ErrorText, Field, Screen } from '@/components/form';
 import { Backdrop } from '@/components/backdrop';
-import { Brand } from '@/constants/brand';
+import { GlassRing } from '@/components/glass-ring';
+import { Shown } from '@/lib/boot';
 
 const PASS_KEY = 'mala-admin-pass';
 const GATE_URL = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/admin-gate`;
@@ -82,12 +83,13 @@ export function AdminGate({ children }: { children: ReactNode }) {
   if (state === 'checking') {
     return (
       <Backdrop>
-        <View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={Brand.accent} size="large" /></View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><GlassRing /></View>
       </Backdrop>
     );
   }
   return (
     <Backdrop>
+    <Shown />
     <Screen title="Mala.chat" subtitle="Private test version. Sign in as admin to continue.">
       <Field
         placeholder="Admin username"

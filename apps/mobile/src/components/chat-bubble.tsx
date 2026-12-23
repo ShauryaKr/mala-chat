@@ -115,9 +115,8 @@ export function ChatBubble({ at, pull, front, label, name, face, unread, count, 
         <View style={styles.inside}>
           <BlurView intensity={35} tint={Brand.scheme} blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
           <View pointerEvents="none" style={styles.face}>{face}</View>
-          {/* Light from above, shade below and a bright spot: this is what makes it look like a ball of glass. */}
+          {/* Light from above and shade below: this is what makes it look like a ball of glass. */}
           <View pointerEvents="none" style={styles.gloss} />
-          <View pointerEvents="none" style={styles.shine} />
         </View>
       </Pressable>
       {unread > 0 ? <View pointerEvents="none" style={styles.unread}><Text style={styles.unreadText}>{badgeText(unread)}</Text></View> : null}
@@ -134,7 +133,6 @@ export function ChatBubble({ at, pull, front, label, name, face, unread, count, 
 const RIM = 5;
 const styles = themed(() => {
   const dark = Brand.scheme === 'dark';
-  const glow = 'radial-gradient(circle at 32% 20%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.12) 26%, rgba(255,255,255,0) 48%)';
   return StyleSheet.create({
     place: { position: 'absolute', left: 0, top: 0, width: BUBBLE, height: BUBBLE, ...(Platform.OS === 'web' ? ({ cursor: 'grab', touchAction: 'none', userSelect: 'none' } as object) : {}) },
     ball: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, boxShadow: '0 10px 22px rgba(0,0,0,0.45), 0 3px 6px rgba(0,0,0,0.30)' },
@@ -150,10 +148,8 @@ const styles = themed(() => {
     gloss: {
       ...StyleSheet.absoluteFill,
       borderRadius: BUBBLE / 2,
-      boxShadow: 'inset 0 7px 10px rgba(255,255,255,0.45), inset 0 -10px 14px rgba(0,0,0,0.38), inset 0 0 0 1px rgba(255,255,255,0.18)',
-      ...((Platform.OS === 'web' ? { backgroundImage: glow } : { experimental_backgroundImage: glow }) as object),
+      boxShadow: 'inset 0 5px 9px rgba(255,255,255,0.30), inset 0 -10px 14px rgba(0,0,0,0.38), inset 0 0 0 1px rgba(255,255,255,0.18)',
     },
-    shine: { position: 'absolute', left: BUBBLE * 0.24, top: 5, width: BUBBLE * 0.36, height: BUBBLE * 0.15, borderRadius: BUBBLE, backgroundColor: 'rgba(255,255,255,0.42)', transform: [{ rotate: '-16deg' }] },
     unread: { position: 'absolute', top: -3, left: -3, minWidth: 21, height: 21, borderRadius: 11, paddingHorizontal: 5, backgroundColor: Brand.green, alignItems: 'center', justifyContent: 'center' },
     unreadText: { color: Brand.onSaffron, fontSize: 12, fontWeight: '800' },
     count: { position: 'absolute', bottom: -3, right: -3, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },

@@ -3,11 +3,12 @@ import { NavTrail } from '@/lib/nav';
 import { PresenceProvider } from '@/lib/presence';
 import { Stack } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { Backdrop } from '@/components/backdrop';
 import { AdminGate } from '@/components/admin-gate';
 import { Button, ErrorText, LinkButton, Screen } from '@/components/form';
+import { BootCover, GlassRing } from '@/components/glass-ring';
 import { MiniChats } from '@/components/mini-chats';
 import { SideMenu } from '@/components/side-menu';
 import { WebCamera } from '@/components/web-camera';
@@ -17,6 +18,7 @@ import { Brand } from '@/constants/brand';
 import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { useSessionWatch } from '@/lib/session-watch';
+import { Shown } from '@/lib/boot';
 import { HyperlocalProvider } from '@/lib/hyperlocal';
 import { chooseTheme, isChoice, ThemeRoot } from '@/lib/theme';
 import { LiveProvider } from '@/lib/live';
@@ -112,20 +114,20 @@ function AppLayout() {
 
   if (!ready) {
     return error ? (
-      <Backdrop><Screen title="Couldn't load your profile" subtitle="Check your internet and try again.">
+      <Backdrop><Shown /><Screen title="Couldn't load your profile" subtitle="Check your internet and try again.">
         <ErrorText message={error} />
         <Button label="Try again" onPress={reloadProfile} />
         <LinkButton label="Sign out" onPress={() => supabase.auth.signOut({ scope: 'local' })} />
       </Screen></Backdrop>
     ) : (
       <Backdrop>
-        <View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={Brand.accent} size="large" /></View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><GlassRing /></View>
       </Backdrop>
     );
   }
 
   if (userId && others?.userId === userId && others.list.length > 0) {
-    return <Backdrop><LoginLimit logins={others.list} onChange={(list) => setOthers({ userId, list })} /></Backdrop>;
+    return <Backdrop><Shown /><LoginLimit logins={others.list} onChange={(list) => setOthers({ userId, list })} /></Backdrop>;
   }
 
   return (
@@ -149,6 +151,7 @@ function AppLayout() {
 function Pages({ signedIn, profile }: { signedIn: boolean; profile: Profile | null }) {
   return (
     <>
+    <Shown />
     <NavTrail />
     <Stack
       screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.base } }}
@@ -207,6 +210,7 @@ export default function RootLayout() {
   return (
     <AdminGate>
       <AppLayout />
+      <BootCover />
     </AdminGate>
   );
 }

@@ -84,6 +84,8 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.body.style.backgroundColor = look.base;
+    // The loading cover, if it is still there, takes the look's colour too.
+    document.documentElement.style.setProperty('--mala-base', look.base);
     document.documentElement.style.colorScheme = look.scheme;
   }, [look]);
   const base = look.scheme === 'dark' ? DarkTheme : DefaultTheme;

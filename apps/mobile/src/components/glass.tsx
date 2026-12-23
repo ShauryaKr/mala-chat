@@ -4,13 +4,16 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Brand, themed, ink } from '@/constants/brand';
+import { useKeyboardHeight } from '@/lib/keyboard';
 
 /** A full-screen dimmed layer with floating glass panels on top. Tapping outside closes it. */
 export function GlassModal({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+  // While a keyboard is up, the panels stand in the space above it.
+  const keyboard = useKeyboardHeight();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       {/* The close area sits behind the panels, not around them, so lists inside a panel scroll from anywhere. */}
-      <View style={styles.shade}>
+      <View style={[styles.shade, keyboard > 0 && { paddingBottom: keyboard + 12, paddingTop: 50 }]}>
         <Pressable accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={styles.stack} pointerEvents="box-none">{children}</View>
       </View>
@@ -60,7 +63,7 @@ export const GlassDivider = () => <View style={styles.divider} />;
 
 const styles = themed(() => StyleSheet.create({
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 },
-  stack: { width: '100%', maxWidth: 360, alignSelf: 'center', gap: 12 },
+  stack: { flexShrink: 1, width: '100%', maxWidth: 360, alignSelf: 'center', gap: 12 },
   panel: {
     borderRadius: 24,
     overflow: 'hidden',

@@ -51,7 +51,9 @@ export function ReportSheet({ visible, title, onClose, onPick }: {
               autoFocus
             />
             <Text style={styles.count}>{note.length}/{REPORT_NOTE_MAX}</Text>
-            <Button label="Send report" disabled={note.trim().length === 0} onPress={() => onPick('other', note.trim())} />
+            <View style={styles.send}>
+              <Button label="Send report" disabled={note.trim().length === 0} onPress={() => onPick('other', note.trim())} />
+            </View>
             <LinkButton label="Back" onPress={() => setWriting(false)} />
           </View>
         ) : (
@@ -76,6 +78,7 @@ export function ReportSheet({ visible, title, onClose, onPick }: {
 const styles = themed(() => StyleSheet.create({
   title: { color: Brand.text, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
   noteText: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
+  send: { paddingHorizontal: 20 },
   box: { paddingBottom: 12, gap: 8 },
   input: { marginHorizontal: 20, minHeight: 100, textAlignVertical: 'top' },
   count: { color: Brand.gray, fontSize: 12, textAlign: 'right', paddingHorizontal: 20 },

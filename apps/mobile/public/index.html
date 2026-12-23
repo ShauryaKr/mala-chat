@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!-- The react-native-web style reset. -->
+    <style id="expo-reset">
+      html, body { height: 100%; }
+      body { overflow: hidden; }
+      #root { display: flex; height: 100%; flex: 1; }
+    </style>
+    <!-- The glass loading ring. It is here, not in the app's code, so it turns from the very first moment. The same
+         classes draw the ring inside the app (src/components/glass-ring.tsx). -->
+    <style id="mala-ring-style">
+      html { background: var(--mala-base, #0b0b0d); }
+      #mala-load { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; gap: 26px; align-items: center; justify-content: center; background: var(--mala-base, #0b0b0d); opacity: 1; transition: opacity 420ms ease, background-color 200ms linear; }
+      #mala-load.gone { opacity: 0; pointer-events: none; }
+      #mala-load p { margin: 0; min-height: 20px; padding: 0 24px; text-align: center; font: 500 15px -apple-system, system-ui, Roboto, sans-serif; color: var(--mala-words, #c6c6ce); opacity: 0; transition: opacity 400ms; }
+      #mala-load p.on { opacity: 1; }
+      .mala-ring { --s: 104px; position: relative; display: block; width: var(--s); height: var(--s); border-radius: 50%; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.35)); }
+      .mala-ring::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+        background: linear-gradient(155deg, rgba(255,255,255,.62), rgba(255,255,255,.16) 42%, rgba(255,255,255,.08) 62%, rgba(255,255,255,.34));
+        -webkit-mask: radial-gradient(closest-side, transparent 67%, #000 69%); mask: radial-gradient(closest-side, transparent 67%, #000 69%); }
+      .mala-ring::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), inset 0 3px 5px rgba(255,255,255,.45), inset 0 -4px 7px rgba(0,0,0,.28);
+        -webkit-mask: radial-gradient(closest-side, transparent 67%, #000 69%); mask: radial-gradient(closest-side, transparent 67%, #000 69%); }
+      .mala-ring > b { position: absolute; inset: 15.5%; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.34), inset 0 3px 6px rgba(0,0,0,.18); }
+      .mala-ring > span { position: absolute; inset: 0; border-radius: 50%; animation: mala-turn 1.25s cubic-bezier(.45,.2,.55,.8) infinite; will-change: transform; }
+      .mala-ring > span::before { content: ''; position: absolute; inset: 2.5%; border-radius: 50%;
+        background: conic-gradient(from 0deg, rgba(255,153,51,0) 0 52%, rgba(255,153,51,.30) 74%, #ff9933 97%, #ffc58a 100%);
+        -webkit-mask: radial-gradient(closest-side, transparent 72%, #000 74%); mask: radial-gradient(closest-side, transparent 72%, #000 74%); filter: blur(.6px); }
+      .mala-ring > span::after { content: ''; position: absolute; left: 50%; top: 1.2%; width: 14%; height: 14%; margin-left: -7%; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #fff0dd, #ffb35c 45%, #ff9933 75%); box-shadow: 0 0 12px 3px rgba(255,153,51,.75); }
+      @keyframes mala-turn { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .mala-ring > span { animation-duration: 4s; animation-timing-function: linear; } }
+    </style>
+    <script>
+      // The colour of the theme last used in this browser, before anything else has loaded (see src/constants/brand.ts).
+      (function () {
+        var base = { dark: '#0B0B0D', light: '#F6F4F0', waves: '#29553F', beach: '#8FD8DA', doodle: '#5A4632', moon: '#D2C4EC' };
+        var name;
+        try { name = localStorage.getItem('mala-theme'); } catch (e) {}
+        if (!base[name]) name = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        var pale = name === 'light' || name === 'beach' || name === 'moon';
+        document.documentElement.style.setProperty('--mala-base', base[name]);
+        document.documentElement.style.setProperty('--mala-words', pale ? '#3F3C48' : '#DADAE0');
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.<style>#mala-load{display:none}</style></noscript>
+    <div id="root"></div>
+    <div id="mala-load" role="status" aria-label="Loading Mala.chat">
+      <i class="mala-ring"><b></b><span></span></i>
+      <p id="mala-slow"></p>
+    </div>
+    <script>
+      setTimeout(function () {
+        var words = document.getElementById('mala-slow');
+        if (words) { words.textContent = 'Still loading. Your internet looks slow.'; words.className = 'on'; }
+      }, 15000);
+    </script>
+  </body>
+</html>

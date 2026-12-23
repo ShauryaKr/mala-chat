@@ -854,11 +854,11 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
               <Ionicons name="close" size={22} color={Brand.text} />
             </Pressable>
             <Text style={styles.sendTitle}>Send to</Text>
-            <View style={styles.sendClose} />
+            <View style={[styles.sendClose, { backgroundColor: 'transparent' }]} />
           </View>
           <View style={styles.searchBox}>
             <Ionicons name="search" size={18} color={Brand.gray} />
-            <TextInput value={search} onChangeText={setSearch} placeholder="Search" placeholderTextColor={Brand.gray} accessibilityLabel="Search chats" style={styles.searchInput} />
+            <TextInput value={search} onChangeText={setSearch} placeholder="Search" placeholderTextColor={Brand.gray} accessibilityLabel="Search chats" testID="pill-input" style={styles.searchInput} />
           </View>
           {!forwardList ? <Text style={styles.sendNote}>Loading…</Text> : null}
           {forwardList && forwardList.length === 0 ? <Text style={styles.sendNote}>You have no other chats yet.</Text> : null}

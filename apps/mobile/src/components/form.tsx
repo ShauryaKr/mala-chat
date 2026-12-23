@@ -35,7 +35,7 @@ export function Screen({ title, subtitle, children }: {
 }
 
 export function Field(props: TextInputProps) {
-  return <TextInput placeholderTextColor={Brand.gray} {...props} style={[styles.input, props.style]} />;
+  return <TextInput placeholderTextColor={Brand.gray} {...props} style={[styles.input, props.multiline && styles.tall, props.style]} />;
 }
 
 /**
@@ -107,6 +107,7 @@ const styles = themed(() => StyleSheet.create({
     minHeight: 52,
     fontSize: 18,
   },
+  tall: { paddingTop: 14, paddingBottom: 14 },
   button: {
     backgroundColor: Brand.saffron,
     borderRadius: 12,
