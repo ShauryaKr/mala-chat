@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { goBack } from '@/lib/nav';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -65,7 +66,7 @@ export default function RequestScreen() {
     if (failed) return setError('Couldn’t do that. Check your internet and try again.');
     if (action === 'block' && kind === 'complete' && request) await supabase.rpc('block_user', { p_user: request.user_id, p_kind: 'complete' });
     if (action === 'accept' && request) router.replace({ pathname: '/chat/[id]', params: { id, name: request.display_name } });
-    else router.back();
+    else goBack('/requests');
   }
 
   if (request === undefined) {

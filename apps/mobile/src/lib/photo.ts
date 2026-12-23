@@ -1,5 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 
+import { rememberLocalPhoto } from '@/lib/avatar-cache';
 import { supabase } from '@/lib/supabase';
 
 export type Photo = { uri: string; type: string };
@@ -22,5 +23,7 @@ export async function uploadPhoto(userId: string, photo: Photo, bucket: 'avatars
   const path = `${userId}/${Date.now()}`;
   const { error } = await supabase.storage.from(bucket).upload(path, file, { contentType: photo.type });
   if (error) throw new Error('Could not upload the photo. Use a JPG, PNG or WebP under ' + (bucket === 'avatars' ? '5' : '2') + ' MB.');
+  // Show the new photo everywhere straight away, from this device.
+  rememberLocalPhoto(bucket, path, photo.uri);
   return path;
 }

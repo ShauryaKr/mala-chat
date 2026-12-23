@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { goBack } from '@/lib/nav';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -39,7 +40,7 @@ export default function PostViewer() {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') router.back();
+      if (event.key === 'Escape') goBack();
       else if (event.key === 'ArrowDown') go(1);
       else if (event.key === 'ArrowUp') go(-1);
     };
@@ -51,7 +52,7 @@ export default function PostViewer() {
   if (!post) {
     return (
       <SafeAreaView style={styles.screen}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => router.back()}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => goBack()}>
           <Ionicons name="chevron-back" size={26} color={Brand.white} />
         </Pressable>
         <Text style={styles.missing}>This post isn’t available.</Text>
@@ -105,7 +106,7 @@ export default function PostViewer() {
     const mediaHeight = mediaWidth / ratio;
     return (
       <View style={styles.screen}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" style={[styles.back, styles.backDesktop]} onPress={() => router.back()}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" style={[styles.back, styles.backDesktop]} onPress={() => goBack()}>
           <Ionicons name="close" size={26} color={Brand.white} />
         </Pressable>
         <View style={styles.deskStage}>
@@ -144,7 +145,7 @@ export default function PostViewer() {
 
       <SafeAreaView style={styles.overlay} pointerEvents="box-none">
         <View style={styles.top} pointerEvents="box-none">
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => router.back()}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => goBack()}>
             <Ionicons name="chevron-back" size={26} color={Brand.white} />
           </Pressable>
           {post.kind === 'video' ? (

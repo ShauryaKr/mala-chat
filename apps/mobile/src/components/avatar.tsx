@@ -3,33 +3,46 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
-import { supabase } from '@/lib/supabase';
+import { cacheKeyFor, cachedFile, freshLink, knownAvatar, subscribeAvatars, type AvatarBucket } from '@/lib/avatar-cache';
 
 /** Shows the photo, or the first letter of the name. `uri` previews a photo not yet uploaded. */
 export function Avatar({ path, uri, name, size = 44, bucket = 'avatars', circle }: {
   path?: string | null;
   /** Storage bucket: people use 'avatars', communities use 'community-avatars'. */
-  bucket?: 'avatars' | 'community-avatars';
+  bucket?: AvatarBucket;
   uri?: string;
   name: string;
   size?: number;
   /** A full circle, for profile photos. Everywhere else photos are rounded squares. */
   circle?: boolean;
 }) {
-  const [signed, setSigned] = useState<{ path: string; url: string }>();
+  const [, redraw] = useState(0);
+  const [onPhone, setOnPhone] = useState<{ path: string; uri: string }>();
+
+  // Redraw when a link arrives or a new photo is chosen anywhere in the app.
+  useEffect(() => subscribeAvatars(() => redraw((n) => n + 1)), []);
 
   useEffect(() => {
-    if (!path) return;
-    supabase.storage.from(bucket).createSignedUrl(path, 3600).then(({ data }) => {
-      if (data) setSigned({ path, url: data.signedUrl });
-    });
-  }, [path, bucket]);
+    if (!path || uri) return;
+    let alive = true;
+    const known = knownAvatar(bucket, path);
+    if (!known?.fresh) {
+      // Show the copy the phone already has while a new link is fetched; then the cache hit keeps it from flashing.
+      if (!known) cachedFile(bucket, path).then((file) => alive && file && setOnPhone({ path, uri: file }));
+      freshLink(bucket, path);
+    }
+    return () => {
+      alive = false;
+    };
+  }, [path, bucket, uri]);
 
-  const source = uri ?? (path && signed?.path === path ? signed.url : undefined);
+  const known = path ? knownAvatar(bucket, path) : undefined;
+  const source = uri ?? known?.uri ?? (path && onPhone?.path === path ? onPhone.uri : undefined);
+  const cacheKey = path && !uri && !known?.local ? cacheKeyFor(bucket, path) : undefined;
   // Rounded squares, not circles: the Mala.chat look.
   const round = { width: size, height: size, borderRadius: circle ? size / 2 : Math.round(size * 0.3) };
   return source ? (
-    <Image source={{ uri: source }} style={round} contentFit="cover" />
+    <Image source={{ uri: source, cacheKey }} style={round} contentFit="cover" cachePolicy="disk" transition={0} />
   ) : (
     <View style={[styles.blank, round]}>
       <Text style={[styles.letter, { fontSize: size * 0.4 }]}>{name.trim().charAt(0).toUpperCase() || '+'}</Text>

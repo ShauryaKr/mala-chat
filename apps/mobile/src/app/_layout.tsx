@@ -1,4 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
+import { NavTrail } from '@/lib/nav';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -123,6 +124,7 @@ function AppLayout() {
       <HyperlocalProvider enabled={!!profile}>
       <ThemeProvider value={DarkTheme}>
         <StatusBar style="light" />
+        <NavTrail />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.black } }}>
           <Stack.Protected guard={!session}>
             <Stack.Screen name="sign-in" />

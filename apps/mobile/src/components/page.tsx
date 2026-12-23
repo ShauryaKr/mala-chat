@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { goBack } from '@/lib/nav';
 import type { ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,7 +30,7 @@ export function Page({ title, subtitle, back, leading, action, onTitlePress, chi
               accessibilityRole="button"
               accessibilityLabel="Back"
               style={styles.tap}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+              onPress={() => goBack()}>
               <Text style={styles.back}>‹</Text>
             </Pressable>
           ) : null}

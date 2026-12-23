@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { goBack } from '@/lib/nav';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -18,8 +19,7 @@ const RING_SECONDS = 45;
 const LIGHT_FILLS: string[] = [Brand.saffron, Brand.green, Brand.gray, Brand.silver];
 
 function leaveScreen() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/chats');
+  goBack('/chats');
 }
 
 export default function CallScreen() {

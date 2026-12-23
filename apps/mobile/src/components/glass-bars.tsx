@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import { router } from 'expo-router';
+import { goBack } from '@/lib/nav';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle, View } from 'react-native';
 
@@ -17,7 +17,7 @@ export function GlassPill({ children, style }: { children: ReactNode; style?: St
 /** The round glass back button. */
 export function GlassBack() {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBack()}>
       <GlassPill style={styles.round}>
         <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
       </GlassPill>

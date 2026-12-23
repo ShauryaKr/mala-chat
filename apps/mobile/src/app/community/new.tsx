@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { goBack } from '@/lib/nav';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -63,7 +64,7 @@ export default function CommunityForm() {
       if (id) {
         // The old photo is replaced, so remove it (this only works for the person who uploaded it).
         if (path && current) supabase.storage.from('community-avatars').remove([current]);
-        return router.back();
+        return goBack('/communities');
       }
       router.replace({ pathname: '/chat/[id]', params: { id: data as string, name: clean, community: '1' } });
     } catch (problem) {
