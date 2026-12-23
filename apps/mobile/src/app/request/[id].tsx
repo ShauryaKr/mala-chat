@@ -10,7 +10,6 @@ import { Page, pageScroll } from '@/components/page';
 import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
 import { Brand, themed } from '@/constants/brand';
-import { languageName } from '@/lib/calls';
 import { supabase } from '@/lib/supabase';
 import type { Request } from '../requests';
 
@@ -90,7 +89,7 @@ export default function RequestScreen() {
           <Avatar path={request.avatar_path} name={name} size={120} />
           <Text style={styles.big}>{name}</Text>
           {handle ? <Text style={styles.sub}>{handle}</Text> : null}
-          <Text style={styles.sub}>{relation ? `${relation.followers} follower${relation.followers === 1 ? '' : 's'} · ` : ''}Speaks {languageName(request.language)}</Text>
+          <Text style={styles.sub}>{relation ? `${relation.followers} follower${relation.followers === 1 ? '' : 's'}` : ''}</Text>
           <Text style={styles.sub}>{tie}</Text>
           <View style={styles.view}><PressableLabel label="View profile" onPress={() => router.push({ pathname: '/person/[id]', params: { id: request.user_id } })} /></View>
         </View>

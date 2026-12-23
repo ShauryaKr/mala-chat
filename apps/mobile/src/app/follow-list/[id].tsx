@@ -10,7 +10,7 @@ import { languageName } from '@/lib/calls';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
-type Person = { user_id: string; display_name: string; username: string | null; language: string; avatar_path: string | null };
+type Person = { user_id: string; display_name: string; username: string | null; language: string | null; avatar_path: string | null };
 
 /** Who follows a person, or who they follow. Private accounts show this only to the owner and their followers. */
 export default function FollowList() {
@@ -45,7 +45,7 @@ export default function FollowList() {
               <Avatar path={person.avatar_path} name={person.display_name} size={48} />
               <View style={styles.flex}>
                 <Text style={styles.name} numberOfLines={1}>{person.username ?? person.display_name}</Text>
-                <Text style={styles.sub} numberOfLines={1}>{person.display_name} · {languageName(person.language)}</Text>
+                <Text style={styles.sub} numberOfLines={1}>{[person.display_name, person.language ? languageName(person.language) : ''].filter(Boolean).join(' · ')}</Text>
               </View>
             </Pressable>
           ))

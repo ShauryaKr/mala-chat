@@ -11,15 +11,15 @@ import { InfoCard, InfoRow, RoundAction } from '@/components/info-ui';
 import { Page, pageScroll } from '@/components/page';
 import { ReportSheet } from '@/components/report-sheet';
 import { Brand, themed } from '@/constants/brand';
-import { languageName } from '@/lib/calls';
 import { sizeText } from '@/lib/media';
+import { spokenAll, useSpoken } from '@/lib/languages';
 import { usePresence } from '@/lib/presence';
 import { canCache, getMode, MEDIA_MODES, setMode, type MediaMode } from '@/lib/media-cache';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
 
-type Person = { id: string; display_name: string; language: string; avatar_path: string | null; username: string | null };
+type Person = { id: string; display_name: string; language: string | null; avatar_path: string | null; username: string | null };
 type Mutual = { conversation_id: string; name: string; members: number; preview: string | null };
 type Addable = { conversation_id: string; name: string; members: number };
 type Storage = { media: number; files: number; links: number; bytes: number };
@@ -103,6 +103,7 @@ export default function ChatInfo() {
   }
 
   const presence = usePresence(!isGroup ? personId : undefined);
+  const spoken = useSpoken(!isGroup ? personId : undefined);
   const title = isGroup ? name ?? 'Group' : person?.display_name ?? name ?? 'Chat';
   const shown = showAll ? (mutuals ?? []) : (mutuals ?? []).slice(0, 3);
   const params = { id, name: name ?? '', ...(personId ? { person: personId } : {}), ...(isGroup ? { group: '1' } : {}) };
@@ -118,7 +119,8 @@ export default function ChatInfo() {
             <Avatar path={person?.avatar_path ?? null} name={title} size={88} />
           )}
           <Text style={styles.title}>{title}</Text>
-          {!isGroup && person ? <Text style={styles.sub}>{[presence, person.username ? `@${person.username}` : '', `Speaks ${languageName(person.language)}`].filter(Boolean).join(' · ')}</Text> : null}
+          {!isGroup && person ? <Text style={styles.sub}>{[presence, person.username ? `@${person.username}` : ''].filter(Boolean).join(' · ')}</Text> : null}
+          {!isGroup && spoken ? <Text style={styles.sub}>{spokenAll(spoken)}</Text> : null}
         </View>
 
         <View style={styles.actions}>

@@ -1,26 +1,39 @@
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
 /**
- * The website's mini chats: chats you left that follow you to other pages, as a small window (open) or a rounded
- * square (minimised). Kept for the browser tab, so they survive a refresh, and separately for each account.
+ * Chats you left that follow you to other pages as floating bubbles, and open as a small glass window. On the website
+ * they are kept for the browser tab, on the phone until you remove them, and separately for each account.
  */
-export type MiniChat = { id: string; name: string; community?: string; group?: string; open: boolean };
-const MAX = 8;
+export type MiniChat = {
+  id: string;
+  name: string;
+  community?: string;
+  group?: string;
+  open: boolean;
+  /** Where the bubble was put: which edge, and how far down (0 to 1). Not set until it has a place. */
+  right?: boolean;
+  y?: number;
+};
+type Chat = Pick<MiniChat, 'id' | 'name' | 'community' | 'group'>;
+/** At most this many follow you; the oldest one drops off. */
+export const MAX_MINI = 5;
 const NONE: MiniChat[] = [];
 
 let owner = '';
 let list: MiniChat[] = NONE;
 /** The chat whose full page is open (or was, until its info pages are left too). */
-let current: Omit<MiniChat, 'open'> | undefined;
+let current: Chat | undefined;
 const listeners = new Set<() => void>();
 const key = () => `mala-mini-chats-${owner}`;
+const store = () => (Platform.OS === 'web' ? sessionStorage : localStorage);
 
 function set(next: MiniChat[]) {
   list = next;
   try {
-    sessionStorage.setItem(key(), JSON.stringify(list));
+    store().setItem(key(), JSON.stringify(list));
   } catch {
-    // Not kept across a refresh.
+    // Not kept for next time.
   }
   listeners.forEach((listener) => listener());
 }
@@ -42,35 +55,41 @@ export function loadMiniChats(user: string) {
   current = undefined;
   let saved: MiniChat[] = [];
   try {
-    const found = JSON.parse(sessionStorage.getItem(key()) ?? '[]');
-    if (Array.isArray(found)) saved = found.filter((c) => c && typeof c.id === 'string' && typeof c.name === 'string').slice(0, MAX);
+    const found = JSON.parse(store().getItem(key()) ?? '[]');
+    if (Array.isArray(found)) saved = found.filter((c) => c && typeof c.id === 'string' && typeof c.name === 'string').slice(0, MAX_MINI);
   } catch {
     // Start with none.
   }
-  set(saved);
+  // The phone app starts with bubbles only, never with a window over the page.
+  set(Platform.OS === 'web' ? saved : saved.map((c) => ({ ...c, open: false })));
 }
 
-/** Shows the small window. The newest one is first. */
-export function openMini(id: string) {
+/** Opens the small window. The newest one is first. `only` closes the others (on a phone there is room for one). */
+export function openMini(id: string, only?: boolean) {
   const chat = list.find((c) => c.id === id);
-  if (chat) set([{ ...chat, open: true }, ...list.filter((c) => c.id !== id)]);
+  if (chat) set([{ ...chat, open: true }, ...list.filter((c) => c.id !== id).map((c) => (only && c.open ? { ...c, open: false } : c))]);
 }
 export const minimiseMini = (id: string) => set(list.map((c) => (c.id === id ? { ...c, open: false } : c)));
 export function closeMini(id: string) {
   if (current?.id === id) current = undefined;
   if (list.some((c) => c.id === id)) set(list.filter((c) => c.id !== id));
 }
+/** Remembers where bubbles were put. */
+export const placeMini = (ids: string[], right: boolean, y: number) => set(list.map((c) => (ids.includes(c.id) ? { ...c, right, y } : c)));
 
 /**
- * Called whenever the page changes. `chat` is set when the new page is a chat. Leaving a chat turns it into a mini
- * window, or into a square when you went on to another chat, so nothing covers the chat you are reading.
+ * Called whenever the page changes. `chat` is set when the new page is a chat. Leaving a chat makes it follow you: as a
+ * window where there is room (`roomy`, the website on a computer), otherwise as a bubble. When you went on to another
+ * chat it is always a bubble, so nothing covers the chat you are reading.
  */
-export function pageChanged(path: string, chat?: Omit<MiniChat, 'open'>) {
+export function pageChanged(path: string, chat: Chat | undefined, roomy: boolean) {
   const left = current && !path.includes(current.id) ? current : undefined;
-  if (left || !current) current = chat;
-  else if (chat) current = chat;
+  if (left || !current || chat) current = chat;
   let next = list;
-  if (left) next = [{ ...left, open: !chat }, ...next.filter((c) => c.id !== left.id)].slice(0, MAX);
+  if (left) {
+    const before = next.find((c) => c.id === left.id);
+    next = [{ ...before, ...left, open: roomy && !chat }, ...next.filter((c) => c.id !== left.id)].slice(0, MAX_MINI);
+  }
   if (chat && next.some((c) => c.open)) next = next.map((c) => (c.open ? { ...c, open: false } : c));
   if (next !== list) set(next);
 }

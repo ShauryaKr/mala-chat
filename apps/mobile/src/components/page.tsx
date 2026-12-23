@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Backdrop } from '@/components/backdrop';
 import { Brand, ink, themed } from '@/constants/brand';
 import { MENU_SPACE, useDesktop } from '@/lib/layout';
 
@@ -32,9 +31,11 @@ export const pageScroll = themed(() => StyleSheet.create({
   strip: Brand.picture ? { marginHorizontal: -EDGE / 2, paddingHorizontal: EDGE / 2, marginTop: 6, borderRadius: 22, backgroundColor: Brand.sheet } : {},
 }));
 
-export function Page({ title, subtitle, back, leading, action, onTitlePress, under, onOverlap, mini, children }: {
+export function Page({ title, subtitle, detail, back, leading, action, onTitlePress, under, onOverlap, mini, children }: {
   title: string;
   subtitle?: string;
+  /** One more small line under the subtitle. */
+  detail?: string;
   back?: boolean;
   /** Something small before the title, such as a photo. */
   leading?: ReactNode;
@@ -55,13 +56,15 @@ export function Page({ title, subtitle, back, leading, action, onTitlePress, und
   const side = desktop && !mini && styles.beside;
   if (mini) {
     return (
-      <Backdrop small>
+      <View style={styles.miniGlass}>
+        <BlurView intensity={70} tint={Brand.scheme} blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
         <View style={styles.miniHeader}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title} as a full page`} onPress={mini.onFull} style={styles.miniWho}>
             {mini.face}
             <View style={styles.titles}>
               <Text style={styles.miniTitle} numberOfLines={1}>{title}</Text>
               {subtitle ? <Text style={styles.miniSub} numberOfLines={1}>{subtitle}</Text> : null}
+              {detail ? <Text style={styles.miniSub} numberOfLines={1}>{detail}</Text> : null}
             </View>
           </Pressable>
           {[action ?? []].flat().filter((item) => item.icon === 'call-outline').map((item) => (
@@ -79,13 +82,13 @@ export function Page({ title, subtitle, back, leading, action, onTitlePress, und
         <View style={styles.body}>
           <View style={[styles.column, styles.miniColumn]}>{children}</View>
         </View>
-      </Backdrop>
+      </View>
     );
   }
   const header = (
     <>
         {title || back || action ? (
-        <Pressable accessible={false} style={[styles.header, !onOverlap && styles.pane]} onPress={closeKeyboard}>
+        <Pressable accessible={false} style={[styles.header, !!detail && styles.tallHeader, !onOverlap && styles.pane]} onPress={closeKeyboard}>
           {back ? (
             <Pressable
               accessibilityRole="button"
@@ -99,6 +102,7 @@ export function Page({ title, subtitle, back, leading, action, onTitlePress, und
           <Pressable style={styles.titles} disabled={!onTitlePress} onPress={onTitlePress} accessibilityRole={onTitlePress ? 'button' : undefined} accessibilityLabel={onTitlePress ? `${title}, open profile` : undefined}>
             <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
             {subtitle ? <Text style={styles.subtitle} numberOfLines={1}>{subtitle}</Text> : null}
+            {detail ? <Text style={styles.subtitle} numberOfLines={1}>{detail}</Text> : null}
           </Pressable>
           {[action ?? []].flat().map((item) => (
             <Pressable
@@ -156,7 +160,8 @@ const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   // Room for the website's floating menu, the same on both sides so the page stays centred.
   beside: { paddingHorizontal: MENU_SPACE },
-  miniHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 10, paddingRight: 6, backgroundColor: Brand.picture ? Brand.bar : Brand.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.raised },
+  miniGlass: { flex: 1, backgroundColor: Brand.scheme === 'dark' ? 'rgba(18,20,22,0.62)' : 'rgba(255,255,255,0.62)' },
+  miniHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: 4, paddingLeft: 10, paddingRight: 6, backgroundColor: ink(0.06), borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ink(0.12) },
   miniWho: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   miniTitle: { color: Brand.text, fontSize: 16, fontWeight: '700' },
   miniSub: { color: Brand.gray, fontSize: 12 },
@@ -166,6 +171,7 @@ const styles = themed(() => StyleSheet.create({
   // Over a picture the header is its own pane of glass.
   pane: Brand.picture ? { marginHorizontal: -EDGE / 2, paddingHorizontal: EDGE / 2, marginTop: 6, borderRadius: 22, backgroundColor: Brand.sheet } : {},
   header: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 8 },
+  tallHeader: { paddingVertical: 5 },
   tap: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: Brand.text, fontSize: 32 },
   titles: { flex: 1 },

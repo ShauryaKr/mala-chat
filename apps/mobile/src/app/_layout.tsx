@@ -190,10 +190,10 @@ function Pages({ signedIn, profile }: { signedIn: boolean; profile: Profile | nu
     {Platform.OS === 'web' && profile ? (
       <>
         <SideMenu />
-        <MiniChats user={profile.id} />
         <WebCamera />
       </>
     ) : null}
+    {profile ? <MiniChats user={profile.id} /> : null}
     {profile ? <IncomingCalls /> : null}
     </>
   );

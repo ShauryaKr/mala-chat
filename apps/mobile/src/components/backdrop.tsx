@@ -14,12 +14,12 @@ export const PICTURES: Partial<Record<ThemeName, Picture>> = {
 };
 
 /** The look's picture (or plain colour) behind a page. Every page sits on its own, in the same place, so it seems to stand still. */
-export function Backdrop({ children, small }: { children: ReactNode; small?: boolean }) {
+export function Backdrop({ children }: { children: ReactNode }) {
   const desktop = useDesktop();
   const picture = PICTURES[activeTheme()];
   return (
     <View style={{ flex: 1, backgroundColor: Brand.base }}>
-      {picture ? <Image source={desktop && !small ? picture.wide : picture.tall} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} pointerEvents="none" accessible={false} /> : null}
+      {picture ? <Image source={desktop ? picture.wide : picture.tall} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} pointerEvents="none" accessible={false} /> : null}
       {children}
     </View>
   );

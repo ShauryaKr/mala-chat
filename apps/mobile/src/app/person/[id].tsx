@@ -12,13 +12,13 @@ import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
 import { Stats } from '@/components/stats';
 import { Brand, themed } from '@/constants/brand';
-import { languageName } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
+import { spokenAll, useSpoken } from '@/lib/languages';
 import { supabase } from '@/lib/supabase';
 
-type Person = { id: string; display_name: string; username: string | null; language: string; bio: string | null; avatar_path: string | null; conversation_id: string | null };
+type Person = { id: string; display_name: string; username: string | null; language: string | null; bio: string | null; avatar_path: string | null; conversation_id: string | null };
 
 type Safety = { block_kind: 'personal' | 'complete' | null; restricted: boolean; username: string | null; avatar_path: string | null };
 
@@ -150,6 +150,8 @@ export default function PersonScreen() {
   }
 
   // A private account's posts are hidden until they approve you.
+  // Asked again after a follow or an accepted request, which can show more.
+  const spoken = useSpoken(id, relation);
   const locked = !!relation && relation.is_private && !relation.i_follow && person?.id !== profile?.id;
 
   return (
@@ -203,7 +205,7 @@ export default function PersonScreen() {
           <View style={styles.words}>
             <Text style={styles.name} numberOfLines={2}>{person.display_name}</Text>
             {person.username ? <Text style={styles.username}>@{person.username}</Text> : null}
-            <View style={styles.chip}><Text style={styles.chipText}>Speaks {languageName(person.language)}</Text></View>
+            {spoken ? <View style={styles.chip}><Text style={styles.chipText}>{spokenAll(spoken)}</Text></View> : null}
           </View>
           {person.bio ? <Text style={styles.bio}>{person.bio}</Text> : null}
           <ErrorText message={error} />

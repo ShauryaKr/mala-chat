@@ -12,7 +12,7 @@ import { useSession } from '@/lib/session';
 import { closeMini } from '@/lib/mini-chats';
 import { supabase } from '@/lib/supabase';
 
-type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: string };
+type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string | null; role: string };
 type Info = { name: string; description: string | null; avatar_path: string | null; locality_id: string | null };
 
 export default function CommunityInfo() {
@@ -112,7 +112,7 @@ export default function CommunityInfo() {
               <Text style={styles.name} numberOfLines={1}>
                 {item.display_name}{item.user_id === profile!.id ? ' (you)' : ''}
               </Text>
-              <Text style={styles.muted}>{item.role === 'owner' ? 'Creator · ' : ''}{languageName(item.language)}</Text>
+              <Text style={styles.muted}>{[item.role === 'owner' ? 'Creator' : '', item.language ? languageName(item.language) : ''].filter(Boolean).join(' · ')}</Text>
             </View>
             </Pressable>
             {owner && item.user_id !== profile!.id ? (

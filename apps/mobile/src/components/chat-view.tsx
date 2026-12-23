@@ -19,8 +19,9 @@ import { Page, pageScroll } from '@/components/page';
 import type { TickState } from '@/components/ticks';
 import { UsageBar } from '@/components/usage';
 import { Brand, themed, ink } from '@/constants/brand';
-import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
+import { TRANSLATION_WARNING } from '@/lib/calls';
 import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotos, pickVideos, preparePhoto, resolveGallery, takeWithCamera, uploadToChat, type Attachment, type GalleryAsset, type Picked } from '@/lib/media';
+import { spokenShort, useSpoken } from '@/lib/languages';
 import { usePresence } from '@/lib/presence';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
@@ -124,7 +125,6 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   useEffect(() => () => clearTimeout(settle.current), []);
   const [editing, setEditing] = useState<Message | null>(null);
   const [error, setError] = useState('');
-  const [peer, setPeer] = useState<{ language: string }>();
   const [personId, setPersonId] = useState<string>();
   // 'request' or 'declined' = not a normal chat yet (a message request).
   const [chatState, setChatState] = useState<{ status: string; requested_by: string | null }>();
@@ -303,7 +303,6 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
 
   useEffect(() => {
     if (!isCommunity) {
-      supabase.rpc('chat_peer', { p_conversation: id }).then(({ data }) => setPeer(data?.[0]));
       supabase.rpc('chat_person', { p_conversation: id }).then(({ data }) => setPersonId((data as string | null) ?? undefined));
     }
   }, [id, isCommunity]);
@@ -331,6 +330,8 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
     return 'sent';
   };
   const presence = usePresence(!isCommunity && !isGroup ? personId : undefined);
+  // Asked again when the page comes back into view: a follow in between can show more languages.
+  const spoken = useSpoken(!isCommunity && !isGroup ? personId : undefined, visits);
 
   const loadMembers = useCallback(async () => {
     const { data } = await supabase.rpc(isGroup ? 'group_members_list' : 'community_members_list', { p_conversation: id });
@@ -813,8 +814,9 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
       subtitle={
         isCommunity
           ? members.length ? `${members.length} ${members.length === 1 ? 'member' : 'members'}` : undefined
-          : [presence, peer ? `Speaks ${languageName(peer.language)}` : ''].filter(Boolean).join(' · ') || undefined
+          : presence
       }
+      detail={!isCommunity && !notActive && spoken ? spokenShort(spoken) : undefined}
       back
       mini={mini}
       onOverlap={setHeaderHeight}
@@ -948,7 +950,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
       ) : null}
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+        behavior={Platform.OS === 'web' || mini ? undefined : 'padding'}>
         <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           ref={listRef}
           inverted

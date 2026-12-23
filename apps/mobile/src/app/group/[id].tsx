@@ -16,7 +16,7 @@ import { useSession } from '@/lib/session';
 import { closeMini } from '@/lib/mini-chats';
 import { supabase } from '@/lib/supabase';
 
-type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: Role; banned_until: string | null };
+type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string | null; role: Role; banned_until: string | null };
 type Role = 'creator' | 'admin' | 'manager' | 'member';
 type Info = { name: string; description: string | null; my_role: Role; banned_until: string | null; members: number; invited: number };
 
@@ -208,7 +208,7 @@ export default function GroupInfo() {
               <View style={styles.words}>
                 <Text style={styles.name} numberOfLines={1}>{item.display_name}{item.user_id === me ? ' (you)' : ''}</Text>
                 <Text style={styles.muted}>
-                  {ROLE_LABEL[item.role] ? `${ROLE_LABEL[item.role]} · ` : ''}{languageName(item.language)}
+                  {[ROLE_LABEL[item.role], item.language ? languageName(item.language) : ''].filter(Boolean).join(' · ')}
                   {item.banned_until ? ` · Can’t write until ${when(item.banned_until)}` : ''}
                 </Text>
               </View>

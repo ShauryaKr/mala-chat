@@ -175,6 +175,7 @@ export default function SettingsScreen() {
             })}
           </View>
           <Text style={styles.hint}>Messages in these languages won’t be offered for translation, which saves your daily count.</Text>
+          <Text style={styles.hint}>People you have a chat with see your main language. These other ones show only if you also follow each other.</Text>
           <ErrorText message={error} />
         </Section>
 

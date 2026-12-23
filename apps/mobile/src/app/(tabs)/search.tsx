@@ -46,7 +46,7 @@ function PersonRow({ person, onPress, onRemove }: { person: Person; onPress: () 
         <Avatar path={person.avatar_path} name={person.display_name} />
         <View style={styles.words}>
           <Text style={styles.name} numberOfLines={1}>{person.display_name}</Text>
-          <Text style={styles.sub} numberOfLines={1}>{person.username ? `@${person.username} · ` : ''}{languageName(person.language)}</Text>
+          <Text style={styles.sub} numberOfLines={1}>{[person.username ? `@${person.username}` : '', person.language ? languageName(person.language) : ''].filter(Boolean).join(' · ')}</Text>
         </View>
       </Pressable>
       {onRemove ? (
