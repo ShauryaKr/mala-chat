@@ -10,7 +10,7 @@ import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { InfoCard, InfoRow, RoundAction } from '@/components/info-ui';
 import { Page, pageScroll } from '@/components/page';
 import { ReportSheet } from '@/components/report-sheet';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { sizeText } from '@/lib/media';
 import { usePresence } from '@/lib/presence';
@@ -110,10 +110,10 @@ export default function ChatInfo() {
 
   return (
     <Page title="Chat info" back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <View style={styles.head}>
           {isGroup ? (
-            <View style={styles.groupIcon}><Ionicons name="people" size={44} color={Brand.saffron} /></View>
+            <View style={styles.groupIcon}><Ionicons name="people" size={44} color={Brand.accent} /></View>
           ) : (
             <Avatar path={person?.avatar_path ?? null} name={title} size={88} />
           )}
@@ -149,11 +149,11 @@ export default function ChatInfo() {
         {!isGroup && personId ? (
           <InfoCard title={mutuals && mutuals.length > 0 ? `${mutuals.length} ${mutuals.length === 1 ? 'group' : 'groups'} in common` : 'Groups'}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Create group with ${withName}`} style={[styles.groupRow, styles.line]} onPress={() => router.push({ pathname: '/group/new', params: { with: personId } })}>
-              <View style={styles.round}><Ionicons name="add" size={26} color={Brand.white} /></View>
+              <View style={styles.round}><Ionicons name="add" size={26} color={Brand.text} /></View>
               <Text style={styles.rowText} numberOfLines={1}>Create group with {withName}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Add to group" style={[styles.groupRow, shown.length > 0 && styles.line]} onPress={openAdd}>
-              <View style={styles.round}><Ionicons name="person-add-outline" size={22} color={Brand.white} /></View>
+              <View style={styles.round}><Ionicons name="person-add-outline" size={22} color={Brand.text} /></View>
               <Text style={styles.rowText}>Add to group</Text>
             </Pressable>
             {shown.map((g, index) => (
@@ -163,7 +163,7 @@ export default function ChatInfo() {
                 accessibilityLabel={`Open group ${g.name}`}
                 style={[styles.groupRow, (index < shown.length - 1 || (mutuals ?? []).length > 3) && styles.line]}
                 onPress={() => router.push({ pathname: '/chat/[id]', params: { id: g.conversation_id, name: g.name, community: '1', group: '1' } })}>
-                <View style={styles.round}><Ionicons name="people" size={22} color={Brand.saffron} /></View>
+                <View style={styles.round}><Ionicons name="people" size={22} color={Brand.accent} /></View>
                 <View style={styles.flex}>
                   <Text style={styles.rowText} numberOfLines={1}>{g.name}</Text>
                   {g.preview ? <Text style={styles.sub} numberOfLines={1}>{g.preview}</Text> : null}
@@ -228,21 +228,21 @@ export default function ChatInfo() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   // flexGrow lets the last block sit at the very bottom of the screen even when the page above is short.
   content: { flexGrow: 1, gap: 16, paddingTop: 8, paddingBottom: 32 },
   head: { alignItems: 'center', gap: 6 },
   groupIcon: { width: 88, height: 88, borderRadius: 26, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
-  title: { color: Brand.white, fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  title: { color: Brand.text, fontSize: 24, fontWeight: '700', textAlign: 'center' },
   sub: { color: Brand.gray, fontSize: 14 },
-  notice: { color: Brand.saffron, fontSize: 14, textAlign: 'center' },
+  notice: { color: Brand.accent, fontSize: 14, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 8 },
   flex: { flex: 1, gap: 2 },
   groupRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 8 },
   line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.raised },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
-  rowText: { color: Brand.white, fontSize: 16, flexShrink: 1 },
+  rowText: { color: Brand.text, fontSize: 16, flexShrink: 1 },
   bottom: { marginTop: 'auto', paddingTop: 24, alignItems: 'center', gap: 4 },
-  sheetTitle: { color: Brand.white, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
+  sheetTitle: { color: Brand.text, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
   sheetNote: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingVertical: 8 },
-});
+}));

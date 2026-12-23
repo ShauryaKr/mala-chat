@@ -1,7 +1,7 @@
 import { Text, StyleSheet } from 'react-native';
 
 import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 
 export type BlockKind = 'personal' | 'complete';
 
@@ -38,7 +38,7 @@ export function BlockSheet({ visible, name, onClose, onChoose }: {
   );
 }
 
-const styles = StyleSheet.create({
-  title: { color: Brand.white, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
+const styles = themed(() => StyleSheet.create({
+  title: { color: Brand.text, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
   note: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
-});
+}));

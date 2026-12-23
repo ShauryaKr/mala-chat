@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
@@ -10,12 +11,13 @@ import { Page, pageScroll } from '@/components/page';
 import { Section } from '@/components/section';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { UsageBar } from '@/components/usage';
-import { Brand, Languages } from '@/constants/brand';
+import { Brand, Languages, themed } from '@/constants/brand';
 import { disableBackgroundChecks, enableBackgroundChecks } from '@/lib/background-location';
 import { clock } from '@/lib/calls';
 import { getConsent, setConsent, type Consent } from '@/lib/hyperlocal';
 import { describeLogin, timeAgo, type Login } from '@/lib/logins';
 import { useSession } from '@/lib/session';
+import { setThemeNote } from '@/lib/theme';
 import { supabase } from '@/lib/supabase';
 import { useUsage } from '@/lib/translation';
 
@@ -131,7 +133,7 @@ export default function SettingsScreen() {
 
   return (
     <Page title="Settings" back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, pageScroll.content]} keyboardShouldPersistTaps="handled">
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, pageScroll.sheet]} keyboardShouldPersistTaps="handled">
         <Section title="Account">
           {phone ? (
             <View>
@@ -142,6 +144,13 @@ export default function SettingsScreen() {
           <Field value={email} onChangeText={setEmail} placeholder="Email (optional)" keyboardType="email-address" autoCapitalize="none" accessibilityLabel="Email" style={styles.inField} />
           {emailNote ? <Text style={styles.hint}>{emailNote}</Text> : null}
           <Button label="Save email" onPress={saveEmail} disabled={(settings.email ?? '') === email.trim()} />
+        </Section>
+
+        <Section title="Appearance">
+          <Pressable accessibilityRole="button" accessibilityLabel="Theme" onPress={() => { setThemeNote(''); router.push('/appearance'); }} style={styles.row}>
+            <Text style={styles.label}>Theme</Text>
+            <Ionicons name="chevron-forward" size={20} color={Brand.gray} />
+          </Pressable>
         </Section>
 
         <Section title="Languages">
@@ -176,7 +185,7 @@ export default function SettingsScreen() {
               accessibilityLabel="Translate messages automatically"
               value={settings.auto_translate === true}
               onValueChange={async (on) => setError((await saveSettings({ auto_translate: on })) ?? '')}
-              trackColor={{ true: Brand.saffron }} thumbColor={Brand.white} {...({ activeThumbColor: Brand.white } as object)}
+              trackColor={{ true: Brand.saffron }} thumbColor="#FFFFFF" {...({ activeThumbColor: '#FFFFFF' } as object)}
             />
           </View>
           <UsageBar usage={usage} onReset={reset} />
@@ -196,7 +205,7 @@ export default function SettingsScreen() {
               accessibilityLabel="Private account"
               value={settings.private_account}
               onValueChange={async (on) => setError((await saveSettings({ private_account: on })) ?? '')}
-              trackColor={{ true: Brand.saffron }} thumbColor={Brand.white} {...({ activeThumbColor: Brand.white } as object)}
+              trackColor={{ true: Brand.saffron }} thumbColor="#FFFFFF" {...({ activeThumbColor: '#FFFFFF' } as object)}
             />
           </View>
           <Text style={styles.hint}>When your account is private, people must send a follow request and you approve each one.</Text>
@@ -298,7 +307,7 @@ export default function SettingsScreen() {
               accessibilityLabel="Only people who have my number can find me"
               value={settings.number_only}
               onValueChange={async (on) => setError((await saveSettings({ number_only: on })) ?? '')}
-              trackColor={{ true: Brand.saffron }} thumbColor={Brand.white} {...({ activeThumbColor: Brand.white } as object)}
+              trackColor={{ true: Brand.saffron }} thumbColor="#FFFFFF" {...({ activeThumbColor: '#FFFFFF' } as object)}
             />
           </View>
           <Text style={styles.hint}>If this is on, you never appear when people search usernames. Only someone who types your phone number can find you. Your number is never shown to anyone.</Text>
@@ -365,13 +374,13 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { gap: 24, paddingTop: 8, paddingBottom: TAB_BAR_SPACE },
   inField: { backgroundColor: Brand.raised },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: Brand.raised, backgroundColor: Brand.raised },
   chosen: { borderColor: Brand.saffron },
-  chipText: { color: Brand.white, fontSize: 14 },
+  chipText: { color: Brand.text, fontSize: 14 },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: Brand.raised, backgroundColor: Brand.raised },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: Brand.gray },
   radioOn: { borderColor: Brand.saffron, backgroundColor: Brand.saffron },
@@ -383,8 +392,8 @@ const styles = StyleSheet.create({
   deleteText: { color: Brand.danger, fontSize: 16, fontWeight: '600' },
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 16, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
-  cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
+  cardTitle: { color: Brand.text, fontSize: 20, fontWeight: '700' },
   hint: { color: Brand.gray, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
-  label: { flex: 1, color: Brand.white, fontSize: 16 },
-});
+  label: { flex: 1, color: Brand.text, fontSize: 16 },
+}));

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { cacheKeyFor, cachedFile, freshLink, knownAvatar, subscribeAvatars, type AvatarBucket } from '@/lib/avatar-cache';
 
 /** Shows the photo, or the first letter of the name. `uri` previews a photo not yet uploaded. */
@@ -50,7 +50,7 @@ export function Avatar({ path, uri, name, size = 44, bucket = 'avatars', circle 
   );
 }
 
-const styles = StyleSheet.create({
-  blank: { backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
-  letter: { color: Brand.white, fontWeight: '700' },
-});
+const styles = themed(() => StyleSheet.create({
+  blank: { backgroundColor: Brand.scheme === 'light' && !Brand.picture ? Brand.raised : Brand.surface, alignItems: 'center', justifyContent: 'center' },
+  letter: { color: Brand.text, fontWeight: '700' },
+}));

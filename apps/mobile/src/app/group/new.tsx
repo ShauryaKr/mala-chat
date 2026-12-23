@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { loadRecents, type RecentPerson } from '@/lib/recent-searches';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -76,7 +76,7 @@ export default function NewGroup() {
 
   return (
     <Page title="New group" back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <Field value={name} onChangeText={setName} placeholder="Group name" maxLength={50} accessibilityLabel="Group name" />
         <Field value={about} onChangeText={setAbout} placeholder="What is this group about? (optional)" maxLength={300} multiline style={styles.about} accessibilityLabel="Description" />
 
@@ -110,7 +110,7 @@ export default function NewGroup() {
               <Text style={styles.name} numberOfLines={1}>{person.display_name}</Text>
               <Text style={styles.sub} numberOfLines={1}>{person.username ? `@${person.username}` : ''}</Text>
             </View>
-            <Ionicons name={isPicked(person) ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={isPicked(person) ? Brand.saffron : Brand.gray} />
+            <Ionicons name={isPicked(person) ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={isPicked(person) ? Brand.accent : Brand.gray} />
           </Pressable>
         ))}
 
@@ -121,16 +121,16 @@ export default function NewGroup() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { gap: 12, paddingTop: 12, paddingBottom: 48 },
   about: { minHeight: 80, textAlignVertical: 'top' },
-  heading: { color: Brand.white, fontSize: 18, fontWeight: '700', marginTop: 8 },
+  heading: { color: Brand.text, fontSize: 18, fontWeight: '700', marginTop: 8 },
   hint: { color: Brand.gray, fontSize: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Brand.saffron, borderRadius: 18, paddingHorizontal: 12, minHeight: 36, maxWidth: 200 },
   chipText: { color: Brand.onSaffron, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Brand.surface, borderRadius: 14, padding: 12 },
   words: { flex: 1, gap: 2 },
-  name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
+  name: { color: Brand.text, fontSize: 17, fontWeight: '600' },
   sub: { color: Brand.gray, fontSize: 14 },
-});
+}));

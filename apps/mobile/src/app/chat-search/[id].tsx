@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text } from 'react-native';
 
 import { Field } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { SMOOTH } from '@/lib/lists';
 import { supabase } from '@/lib/supabase';
 
@@ -55,7 +55,7 @@ export default function ChatSearch() {
         keyboardDismissMode="on-drag"
         data={list ?? []}
         keyExtractor={(hit) => hit.id}
-        contentContainerStyle={[styles.list, pageScroll.content]}
+        contentContainerStyle={[styles.list, pageScroll.sheet]}
         renderItem={({ item }) => (
           <Pressable accessibilityRole="button" accessibilityLabel={`Open message: ${item.original_text}`} style={styles.row} onPress={() => open(item)}>
             <Text style={styles.date}>{new Date(item.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
@@ -67,10 +67,10 @@ export default function ChatSearch() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   list: { paddingBottom: 48 },
   hint: { color: Brand.gray, fontSize: 14, paddingVertical: 12 },
   row: { gap: 2, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.raised },
   date: { color: Brand.gray, fontSize: 12 },
-  text: { color: Brand.white, fontSize: 16 },
-});
+  text: { color: Brand.text, fontSize: 16 },
+}));

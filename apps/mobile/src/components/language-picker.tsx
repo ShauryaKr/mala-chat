@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Brand, Languages, type LanguageCode } from '@/constants/brand';
+import { Brand, Languages, type LanguageCode, themed } from '@/constants/brand';
 
 export function LanguagePicker({ value, onChange }: {
   value: LanguageCode;
@@ -23,7 +23,7 @@ export function LanguagePicker({ value, onChange }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     minHeight: 44,
@@ -35,5 +35,5 @@ const styles = StyleSheet.create({
     backgroundColor: Brand.surface,
   },
   chosen: { borderColor: Brand.saffron },
-  text: { color: Brand.white, fontSize: 15 },
-});
+  text: { color: Brand.text, fontSize: 15 },
+}));

@@ -3,7 +3,6 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MessageBubble, MessageRow, type BubbleActions, type BubbleData, type Message } from '@/components/message-bubble';
 import { prepareVideo } from '@/lib/video-edit';
@@ -15,12 +14,11 @@ import { LinkPreviewBar } from '@/components/link-text';
 import { ReportSheet } from '@/components/report-sheet';
 import { GlassDialog, GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Button, ErrorText, LinkButton } from '@/components/form';
-import { ChatWallpaper } from '@/components/chat-wallpaper';
 import type { Mini } from '@/components/mini-chats';
 import { Page, pageScroll } from '@/components/page';
 import type { TickState } from '@/components/ticks';
 import { UsageBar } from '@/components/usage';
-import { Brand } from '@/constants/brand';
+import { Brand, themed, ink } from '@/constants/brand';
 import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
 import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotos, pickVideos, preparePhoto, resolveGallery, takeWithCamera, uploadToChat, type Attachment, type GalleryAsset, type Picked } from '@/lib/media';
 import { usePresence } from '@/lib/presence';
@@ -91,7 +89,6 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   const isGroup = group === '1';
   const isCommunity = community === '1' || isGroup;
   const { profile, settings, saveSettings } = useSession();
-  const insets = useSafeAreaInsets();
   const { usage, refresh, reset } = useUsage();
   const [wanted, setWanted] = useState<Record<string, boolean>>({});
   const [messages, setMessages] = useState<Message[]>([]);
@@ -109,6 +106,8 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   // The + panel (replaces the keyboard) and the full-screen preview of what is about to be sent.
   const [panelOpen, setPanelOpen] = useState(false);
   const [floorHeight, setFloorHeight] = useState(72);
+  // The glass header floats over the messages, so the oldest one needs this much room above it.
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
   const inputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
   const { height: windowHeight } = useWindowDimensions();
@@ -805,7 +804,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
     ),
     [id, mediaMode, actions, selected],
   );
-  const listStyle = useMemo(() => [styles.list, pageScroll.content, { paddingTop: floorHeight + 8 }], [floorHeight]);
+  const listStyle = useMemo(() => [styles.list, pageScroll.content, { paddingTop: floorHeight + 8, paddingBottom: headerHeight + 8 }], [floorHeight, headerHeight]);
   const tooFar = useCallback(() => setNotice('That message is further up.'), []);
 
   return (
@@ -818,7 +817,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
       }
       back
       mini={mini}
-      background={<ChatWallpaper mini={!!mini} />}
+      onOverlap={setHeaderHeight}
       under={mini ? undefined : <UsageBar usage={usage} onReset={reset} />}
       onTitlePress={isGroup ? () => router.push({ pathname: '/chat-info/[id]', params: { id, name: name ?? '', group: '1' } }) : !isCommunity ? () => router.push({ pathname: '/chat-info/[id]', params: { id, name: name ?? '', ...(personId ? { person: personId } : {}) } }) : undefined}
       action={[
@@ -850,7 +849,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
         <GlassPanel style={styles.sendPanel}>
           <View style={styles.sendHead}>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setForwardOpen(false)} style={styles.sendClose}>
-              <Ionicons name="close" size={22} color={Brand.white} />
+              <Ionicons name="close" size={22} color={Brand.text} />
             </Pressable>
             <Text style={styles.sendTitle}>Send to</Text>
             <View style={styles.sendClose} />
@@ -949,8 +948,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
       ) : null}
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'web' ? undefined : 'padding'}
-        keyboardVerticalOffset={insets.top}>
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           ref={listRef}
           inverted
@@ -1001,11 +999,11 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
         {selected ? (
           <GlassPanel style={styles.selectBar}>
             <Pressable accessibilityRole="button" accessibilityLabel="Cancel selection" onPress={() => setSelected(null)} hitSlop={8} style={styles.selectSide}>
-              <Ionicons name="close" size={24} color={Brand.white} />
+              <Ionicons name="close" size={24} color={Brand.text} />
             </Pressable>
             <Text style={styles.selectCount}>{selected.length} Selected</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Forward selected" onPress={openForward} hitSlop={8} style={styles.selectSide}>
-              <Ionicons name="arrow-redo-outline" size={24} color={Brand.saffron} />
+              <Ionicons name="arrow-redo-outline" size={24} color={Brand.accent} />
             </Pressable>
           </GlassPanel>
         ) : banned ? (
@@ -1065,18 +1063,18 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   // Sits in the normal flow (so the keyboard pushes it up) but is pulled up over the bottom of the message list.
   floor: {},
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
-  card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
-  cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
+  card: { backgroundColor: Brand.bubble, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  cardTitle: { color: Brand.text, fontSize: 20, fontWeight: '700' },
   list: { gap: 8, paddingVertical: 8 },
   // Words that float over the wallpaper sit on a dark strip so they stay readable.
-  strip: { alignSelf: 'center', maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 7, marginVertical: 3, borderRadius: 14, backgroundColor: 'rgba(11,11,13,0.82)' },
+  strip: { alignSelf: 'center', maxWidth: '100%', paddingHorizontal: 14, paddingVertical: 7, marginVertical: 3, borderRadius: 14, backgroundColor: Brand.picture ? Brand.bubble : Brand.glass },
   stripLast: { marginVertical: 14 },
-  stripText: { color: Brand.white, fontSize: 13, textAlign: 'center' },
+  stripText: { color: Brand.text, fontSize: 13, textAlign: 'center' },
   trayScroll: { flexGrow: 0, flexShrink: 0, height: 98 },
   tray: { gap: 8, paddingVertical: 8, paddingRight: 8 },
   tile: { width: 76, height: 76, borderRadius: 12, backgroundColor: Brand.surface, overflow: 'visible' },
@@ -1085,9 +1083,9 @@ const styles = StyleSheet.create({
   tileName: { color: Brand.silver, fontSize: 11, textAlign: 'center' },
   add: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Brand.raised },
   remove: { position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: 12, backgroundColor: Brand.dangerFill, alignItems: 'center', justifyContent: 'center' },
-  banner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, minHeight: 36, backgroundColor: Brand.surface, borderRadius: 12 },
+  banner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, minHeight: 36, backgroundColor: Brand.bubble, borderRadius: 12 },
   bannerText: { color: Brand.silver, fontSize: 14 },
-  attachTitle: { color: Brand.white, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
+  attachTitle: { color: Brand.text, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
   emojiPanel: { paddingHorizontal: 10, paddingVertical: 8 },
   glassCard: { padding: 20, gap: 12 },
   glassNote: { paddingHorizontal: 20, paddingTop: 12 },
@@ -1098,25 +1096,25 @@ const styles = StyleSheet.create({
   forwardScroll: { maxHeight: 340 },
   forwardRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 20 },
   forwardName: { flex: 1 },
-  tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: ink(0.4), alignItems: 'center', justifyContent: 'center' },
   tickOn: { backgroundColor: Brand.saffron, borderColor: Brand.saffron },
   tickOff: { opacity: 0.25 },
   sendPanel: { paddingVertical: 12 },
   sendHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingBottom: 8 },
-  sendClose: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
-  sendTitle: { color: Brand.white, fontSize: 18, fontWeight: '700' },
-  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, minHeight: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.1)' },
-  searchInput: { flex: 1, color: Brand.white, fontSize: 16 },
+  sendClose: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: ink(0.1) },
+  sendTitle: { color: Brand.text, fontSize: 18, fontWeight: '700' },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, minHeight: 44, borderRadius: 22, backgroundColor: ink(0.1) },
+  searchInput: { flex: 1, color: Brand.text, fontSize: 16 },
   sendNote: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingVertical: 8 },
   sendSection: { color: Brand.silver, fontSize: 14, fontWeight: '700', paddingHorizontal: 20, paddingVertical: 6 },
   sendBtn: { marginHorizontal: 16, marginTop: 8, minHeight: 48, borderRadius: 24, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   sendBtnText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '700' },
   selectBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, minHeight: 56, marginVertical: 8 },
   selectSide: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  selectCount: { color: Brand.white, fontSize: 17, fontWeight: '600' },
-  quoteNameBar: { color: Brand.saffron, fontSize: 13, fontWeight: '700' },
+  selectCount: { color: Brand.text, fontSize: 17, fontWeight: '600' },
+  quoteNameBar: { color: Brand.accent, fontSize: 13, fontWeight: '700' },
   replyWords: { flex: 1, paddingVertical: 4 },
-  text: { color: Brand.white, fontSize: 16 },
+  text: { color: Brand.text, fontSize: 16 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   input: {
     flex: 1,
@@ -1124,10 +1122,10 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingHorizontal: 16,
     backgroundColor: Brand.surface,
-    color: Brand.white,
+    color: Brand.text,
     fontSize: 16,
   },
   send: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
   round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.surface },
-  sendText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
-});
+  sendText: { color: Brand.accent, fontSize: 16, fontWeight: '600' },
+}));

@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Brand } from '@/constants/brand';
+
 export type Rect = { x: number; y: number; width: number; height: number };
 
 const GAP = 10;
@@ -44,7 +46,7 @@ export function LiftedMenu({ rect, mine, bubble, reactions, children, onClose }:
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <BlurView intensity={40} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <BlurView intensity={40} tint={Brand.scheme} blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       <Pressable accessibilityLabel="Close menu" onPress={onClose} style={[StyleSheet.absoluteFill, styles.dim]} />
       <View
         pointerEvents="box-none"

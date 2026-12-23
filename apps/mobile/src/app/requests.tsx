@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { shortAgo } from '@/lib/time';
@@ -83,14 +83,14 @@ export default function Requests() {
           </Pressable>
         ))}
       </View>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <Text style={styles.note}>Open a chat to get more info about who’s messaging you. They won’t know that you’ve seen it until you accept.</Text>
         <Pressable accessibilityRole="link" style={styles.linkTap} onPress={() => router.push('/settings')}>
           <Text style={styles.link}>Decide who can message you</Text>
         </Pressable>
         <ErrorText message={error} />
         {requests === undefined ? (
-          error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+          error ? null : <ActivityIndicator color={Brand.accent} style={styles.wait} />
         ) : list.length === 0 ? (
           <Text style={styles.empty}>{tab === 'known' ? 'No message requests.' : 'Nothing here.'}</Text>
         ) : (
@@ -108,7 +108,7 @@ export default function Requests() {
                   <Text style={styles.name} numberOfLines={1}>{request.display_name}</Text>
                   <Text style={styles.preview} numberOfLines={1}>{request.preview ?? ''} · {shortAgo(request.last_at)}</Text>
                 </View>
-                {selecting ? <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? Brand.saffron : Brand.silver} /> : null}
+                {selecting ? <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? Brand.accent : Brand.silver} /> : null}
               </Pressable>
             );
           })
@@ -134,7 +134,7 @@ export default function Requests() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   tabs: { flexDirection: 'row', gap: 10, marginTop: 4 },
   tab: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
@@ -144,13 +144,13 @@ const styles = StyleSheet.create({
   content: { gap: 4, paddingTop: 16, paddingBottom: 24 },
   note: { color: Brand.gray, fontSize: 14, textAlign: 'center' },
   linkTap: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  link: { color: Brand.saffron, fontSize: 15, fontWeight: '700' },
+  link: { color: Brand.accent, fontSize: 15, fontWeight: '700' },
   wait: { marginTop: 32 },
   empty: { color: Brand.gray, fontSize: 14, textAlign: 'center', marginTop: 24 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 72 },
-  name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
+  name: { color: Brand.text, fontSize: 17, fontWeight: '600' },
   preview: { color: Brand.gray, fontSize: 14 },
   bar: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: Brand.surface },
   deleteAll: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   deleteAllText: { color: Brand.danger, fontSize: 17, fontWeight: '700' },
-});
+}));

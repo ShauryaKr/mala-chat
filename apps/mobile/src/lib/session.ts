@@ -13,7 +13,7 @@ export type Profile = {
 };
 /** Private to the user. auto_translate is null until they answer the pop-up. */
 /** understood: other languages the person reads, so those messages aren't offered for translation. */
-export type Settings = { email: string | null; auto_translate: boolean | null; understood: string[]; photo_visibility: 'everyone' | 'chats'; number_only: boolean; private_account: boolean; who_can_message: 'everyone' | 'following' | 'nobody'; group_add: 'everyone' | 'following' | 'nobody'; read_receipts: 'sent' | 'delivered' | 'read'; last_seen_mode: 'exact' | 'online' | 'nobody' };
+export type Settings = { email: string | null; auto_translate: boolean | null; understood: string[]; photo_visibility: 'everyone' | 'chats'; number_only: boolean; private_account: boolean; who_can_message: 'everyone' | 'following' | 'nobody'; group_add: 'everyone' | 'following' | 'nobody'; read_receipts: 'sent' | 'delivered' | 'read'; last_seen_mode: 'exact' | 'online' | 'nobody'; theme?: string };
 
 export const SessionContext = createContext<{
   session: Session | null;

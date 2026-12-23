@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DRAW_SOURCE, MAP_CSS, type MapData } from '@/components/nearby-map-core';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 
 type WebViewModule = typeof import('react-native-webview');
 
@@ -54,7 +54,7 @@ export function NearbyMap({ data, onAct }: { data: MapData; onAct: (what: 'join'
       <WebView
         originWhitelist={['*']}
         source={{ html: page(data), baseUrl: 'https://mala.chat' }}
-        style={{ backgroundColor: Brand.black }}
+        style={{ backgroundColor: Brand.page }}
         javaScriptEnabled
         onMessage={(event) => {
           try {
@@ -69,11 +69,11 @@ export function NearbyMap({ data, onAct }: { data: MapData; onAct: (what: 'join'
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   map: { height: 240, borderRadius: 16, overflow: 'hidden', backgroundColor: Brand.surface },
   list: { gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Brand.surface, borderRadius: 12, padding: 12, minHeight: 48 },
-  name: { flex: 1, color: Brand.white, fontSize: 15, fontWeight: '700' },
+  name: { flex: 1, color: Brand.text, fontSize: 15, fontWeight: '700' },
   note: { color: Brand.silver, fontSize: 12 },
-  action: { color: Brand.saffron, fontSize: 14, fontWeight: '800' },
-});
+  action: { color: Brand.accent, fontSize: 14, fontWeight: '800' },
+}));

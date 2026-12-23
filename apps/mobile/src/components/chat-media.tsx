@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { useVideoPoster } from '@/components/video-poster';
 import { MediaViewer } from '@/components/media-viewer';
 import { useDocumentOpener } from '@/components/document-viewer';
@@ -63,21 +63,21 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
     else setProblem('Couldn’t open. Check your internet.');
   };
   const hold = { onLongPress, delayLongPress: 350 };
-  const ink = mine ? Brand.onSaffron : Brand.white;
+  const ink = mine ? Brand.onSaffron : Brand.text;
   const size = sizeText(item.media_size);
 
   if (canCache && (media.hidden || media.busy)) {
     // Not on the phone yet: a glass tile with the download button and the size.
     const pill = (
       <View style={styles.pill}>
-        {media.busy ? <ActivityIndicator color={Brand.white} /> : <Ionicons name="arrow-down" size={22} color={Brand.white} />}
+        {media.busy ? <ActivityIndicator color={Brand.onPhoto} /> : <Ionicons name="arrow-down" size={22} color={Brand.onPhoto} />}
         <Text style={styles.pillText}>{media.busy ? 'Downloading…' : size || 'Download'}</Text>
       </View>
     );
     if (item.kind === 'file') {
       return (
         <Pressable accessibilityRole="button" accessibilityLabel={`Download ${item.media_name ?? 'file'}, ${size}`} disabled={media.busy} onPress={media.download} {...hold} style={styles.tile}>
-          {media.busy ? <ActivityIndicator color={mine ? Brand.onSaffron : Brand.saffron} /> : <Ionicons name="arrow-down-circle" size={36} color={mine ? Brand.onSaffron : Brand.saffron} />}
+          {media.busy ? <ActivityIndicator color={mine ? Brand.onSaffron : Brand.accent} /> : <Ionicons name="arrow-down-circle" size={36} color={mine ? Brand.onSaffron : Brand.accent} />}
           <View style={styles.words}>
             <Text style={[styles.name, { color: ink }]} numberOfLines={1}>{item.media_name ?? 'File'}</Text>
             <Text style={[styles.sub, { color: mine ? Brand.onSaffron : Brand.silver }]}>{[size, media.error || 'Tap to download'].filter(Boolean).join(' · ')}</Text>
@@ -112,7 +112,7 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
           <Ionicons name="play" size={28} color="#3A3A3E" style={styles.playNudge} />
         </View>
         <View style={styles.lengthTag}>
-          <Ionicons name="videocam" size={14} color={Brand.white} />
+          <Ionicons name="videocam" size={14} color={Brand.onPhoto} />
           <Text style={styles.lengthText}>{[item.duration_seconds ? clock(item.duration_seconds) : '', size].filter(Boolean).join(' · ')}</Text>
         </View>
         {problem ? <Text style={styles.error}>{problem}</Text> : null}
@@ -121,7 +121,7 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
   }
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={video ? 'Open video' : 'Open file'} onPress={open} {...hold} style={styles.tile}>
-      <Ionicons name={video ? 'play-circle' : 'document-text'} size={36} color={mine ? Brand.onSaffron : Brand.saffron} />
+      <Ionicons name={video ? 'play-circle' : 'document-text'} size={36} color={mine ? Brand.onSaffron : Brand.accent} />
       <View style={styles.words}>
         <Text style={[styles.name, { color: ink }]} numberOfLines={1}>
           {video ? 'Video' : (item.media_name ?? 'File')}
@@ -134,20 +134,20 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   photo: { width: 220, height: 220, borderRadius: 12 },
   loading: { backgroundColor: Brand.raised },
   hiddenTile: { backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: 'rgba(30,30,34,0.85)' },
-  pillText: { color: Brand.white, fontSize: 15, fontWeight: '600' },
+  pillText: { color: Brand.onPhoto, fontSize: 15, fontWeight: '600' },
   playDisc: { position: 'absolute', width: 60, height: 60, borderRadius: 30, backgroundColor: 'rgba(240,230,228,0.92)', alignItems: 'center', justifyContent: 'center' },
   playNudge: { marginLeft: 3 },
   lengthTag: { position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  lengthText: { color: Brand.white, fontSize: 13, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 4 },
+  lengthText: { color: Brand.onPhoto, fontSize: 13, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 4 },
   cornerIcon: { position: 'absolute', left: 10, bottom: 10 },
   error: { position: 'absolute', bottom: 8, color: Brand.danger, fontSize: 12, paddingHorizontal: 8, textAlign: 'center' },
   tile: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200, minHeight: 44 },
   words: { flexShrink: 1, gap: 2 },
   name: { fontSize: 16, fontWeight: '600' },
   sub: { fontSize: 13 },
-});
+}));

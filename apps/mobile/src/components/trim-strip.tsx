@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, PanResponder, StyleSheet, Text, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Night as Brand } from '@/constants/brand';
 import { clock, moveEnd, moveStart, type Range } from '@/lib/trim-math';
 
 const HANDLE = 16;
@@ -116,7 +116,7 @@ export function TrimStrip({ frames, total, range, maxSpan, width, playhead, onCh
 }
 
 const styles = StyleSheet.create({
-  label: { color: Brand.white, fontSize: 16, fontWeight: '600', textAlign: 'center', marginBottom: 10 },
+  label: { color: Brand.text, fontSize: 16, fontWeight: '600', textAlign: 'center', marginBottom: 10 },
   strip: { justifyContent: 'center' },
   tiles: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row', overflow: 'hidden', backgroundColor: '#1A1A1D' },
   tile: { flex: 1, backgroundColor: '#26262A' },
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   handle: { position: 'absolute', top: 0, bottom: 0, width: HANDLE, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   handleLeft: { borderTopLeftRadius: 8, borderBottomLeftRadius: 8 },
   handleRight: { borderTopRightRadius: 8, borderBottomRightRadius: 8 },
-  playhead: { position: 'absolute', top: -4, bottom: -4, width: 4, borderRadius: 2, backgroundColor: Brand.white },
+  playhead: { position: 'absolute', top: -4, bottom: -4, width: 4, borderRadius: 2, backgroundColor: Brand.text },
   body: { position: 'absolute', top: 0, bottom: 0 },
   grip: { width: 3, height: 22, borderRadius: 2, backgroundColor: Brand.onSaffron },
 });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, ErrorText, LinkButton, Screen } from '@/components/form';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { describeLogin, timeAgo, type Login } from '@/lib/logins';
 import { supabase } from '@/lib/supabase';
 
@@ -53,7 +53,7 @@ export function LoginLimit({ logins, onChange }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: {
     backgroundColor: Brand.surface,
     borderRadius: 12,
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   text: { gap: 4 },
-  device: { color: Brand.white, fontSize: 17, fontWeight: '600' },
+  device: { color: Brand.text, fontSize: 17, fontWeight: '600' },
   when: { color: Brand.gray, fontSize: 14 },
   action: { width: '100%' },
-});
+}));

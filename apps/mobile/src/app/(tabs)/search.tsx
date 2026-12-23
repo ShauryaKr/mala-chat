@@ -10,7 +10,7 @@ import { GlassModal, GlassPanel } from '@/components/glass';
 import { Field, LinkButton } from '@/components/form';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { Countries } from '@/constants/countries';
 import { languageName } from '@/lib/calls';
 import {
@@ -211,7 +211,7 @@ export default function SearchTab() {
 
   return (
     <Page title="">
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_SPACE }, pageScroll.content]} keyboardShouldPersistTaps="handled">
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_SPACE }, pageScroll.tabSheet]} keyboardShouldPersistTaps="handled">
         <View style={styles.bar}>
           <Animated.View style={{ width: chipWidth, marginRight: chipGap, opacity: slide, overflow: 'hidden' }} pointerEvents={numberMode ? 'auto' : 'none'}>
             <Pressable
@@ -256,7 +256,7 @@ export default function SearchTab() {
               accessibilityState={{ selected: chip === value }}
               style={[styles.chip, chip === value && styles.chipOn]}
               onPress={() => pressChip(value)}>
-              {value === 'ai' ? <Ionicons name="sparkles" size={14} color={chip === value ? Brand.onSaffron : Brand.saffron} /> : null}
+              {value === 'ai' ? <Ionicons name="sparkles" size={14} color={chip === value ? Brand.onSaffron : Brand.accent} /> : null}
               <Text style={[styles.chipText, chip === value && styles.chipTextOn]}>{label}</Text>
             </Pressable>
           ))}
@@ -319,7 +319,7 @@ export default function SearchTab() {
         {!numberMode && key && chip !== 'audio' && chip !== 'tags' && chip !== 'ai' ? (
           <View style={styles.list}>
             {chip === 'profiles' ? <Text style={styles.heading}>Profiles</Text> : null}
-            {!profileList && !error ? <ActivityIndicator color={Brand.saffron} style={styles.wait} /> : null}
+            {!profileList && !error ? <ActivityIndicator color={Brand.accent} style={styles.wait} /> : null}
             {profileList && profileList.length === 0 ? <Text style={styles.none}>No people found. Check the spelling.</Text> : null}
             {profileList?.map((person) => <PersonRow key={person.id} person={person} onPress={() => open(person)} />)}
 
@@ -344,7 +344,7 @@ export default function SearchTab() {
                 {places.map((place) => (
                   <View key={place.locality_id} style={styles.result}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Open ${place.name} in Communities`} style={styles.rowTap} onPress={() => router.navigate('/communities')}>
-                      <View style={styles.placeIcon}><Ionicons name="location" size={22} color={Brand.saffron} /></View>
+                      <View style={styles.placeIcon}><Ionicons name="location" size={22} color={Brand.accent} /></View>
                       <View style={styles.words}>
                         <Text style={styles.name} numberOfLines={1}>{place.name}</Text>
                         <Text style={styles.sub} numberOfLines={1}>{place.city} · Neighbourhood community</Text>
@@ -359,7 +359,7 @@ export default function SearchTab() {
                   {SAMPLES.map((sample) => (
                     <View key={sample.id} style={[styles.tile, { backgroundColor: sample.color }]} accessibilityLabel={`Sample post, ${sample.views} views`}>
                       <View style={styles.views}>
-                        <Ionicons name="eye" size={14} color={Brand.white} />
+                        <Ionicons name="eye" size={14} color={Brand.text} />
                         <Text style={styles.viewsText}>{sample.views}</Text>
                       </View>
                     </View>
@@ -377,7 +377,7 @@ export default function SearchTab() {
         {chip === 'ai' ? (
           <View style={styles.aiCard}>
             {!key ? <Text style={styles.none}>Type something, then tap AI.</Text> : null}
-            {key && asking ? <ActivityIndicator color={Brand.saffron} /> : null}
+            {key && asking ? <ActivityIndicator color={Brand.accent} /> : null}
             {key && !asking && ai?.query === query && ai.answer ? (
               <>
                 <Text style={styles.aiText} selectable>{ai.answer}</Text>
@@ -422,44 +422,44 @@ export default function SearchTab() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { gap: 14, paddingTop: 8 },
   bar: { flexDirection: 'row', alignItems: 'center' },
   code: { backgroundColor: Brand.surface, borderRadius: 14, minHeight: 48, width: CHIP_WIDTH, alignItems: 'center', justifyContent: 'center' },
-  codeText: { color: Brand.white, fontSize: 16, fontWeight: '600' },
+  codeText: { color: Brand.text, fontSize: 16, fontWeight: '600' },
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: Brand.surface, borderRadius: 14, minHeight: 48, paddingHorizontal: 12 },
   searchIcon: { marginRight: 8 },
-  input: { flex: 1, color: Brand.white, fontSize: 17, minHeight: 48, outlineWidth: 0 } as object,
+  input: { flex: 1, color: Brand.text, fontSize: 17, minHeight: 48, outlineWidth: 0 } as object,
   clearTap: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
   chips: { gap: 8, paddingVertical: 2 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: Brand.surface, backgroundColor: Brand.black },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: Brand.surface, backgroundColor: Brand.page },
   chipOn: { backgroundColor: Brand.saffron, borderColor: Brand.saffron },
-  chipText: { color: Brand.white, fontSize: 15, fontWeight: '600' },
+  chipText: { color: Brand.text, fontSize: 15, fontWeight: '600' },
   chipTextOn: { color: Brand.onSaffron },
   none: { color: Brand.gray, fontSize: 14 },
-  error: { color: '#FF6B6B', fontSize: 14 },
+  error: { color: Brand.danger, fontSize: 14 },
   wait: { marginTop: 12 },
   list: { gap: 8 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { color: Brand.white, fontSize: 16, fontWeight: '600', marginTop: 6 },
+  heading: { color: Brand.text, fontSize: 16, fontWeight: '600', marginTop: 6 },
   clear: { minHeight: 44, justifyContent: 'center' },
-  clearText: { color: Brand.saffron, fontSize: 14, fontWeight: '600' },
+  clearText: { color: Brand.accent, fontSize: 14, fontWeight: '600' },
   result: { flexDirection: 'row', alignItems: 'center', backgroundColor: Brand.surface, borderRadius: 14 },
   rowTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   remove: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   words: { flex: 1, gap: 2 },
-  name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
+  name: { color: Brand.text, fontSize: 17, fontWeight: '600' },
   sub: { color: Brand.gray, fontSize: 14 },
-  placeIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: Brand.black, alignItems: 'center', justifyContent: 'center' },
+  placeIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: Brand.page, alignItems: 'center', justifyContent: 'center' },
   invite: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: 14, backgroundColor: Brand.saffron },
   inviteText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tile: { width: '32%', aspectRatio: 0.75, borderRadius: 12, justifyContent: 'flex-end', padding: 8 },
   views: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  viewsText: { color: Brand.white, fontSize: 13, fontWeight: '700' },
+  viewsText: { color: Brand.onPhoto, fontSize: 13, fontWeight: '700' },
   aiCard: { backgroundColor: Brand.surface, borderRadius: 16, padding: 16, gap: 10 },
-  aiText: { color: Brand.white, fontSize: 16, lineHeight: 23 },
+  aiText: { color: Brand.text, fontSize: 16, lineHeight: 23 },
   sheet: { padding: 16, gap: 8 },
   countryList: { maxHeight: 360 },
   countryItem: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8 },
-});
+}));

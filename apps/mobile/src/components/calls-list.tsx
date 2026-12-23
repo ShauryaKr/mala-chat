@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { keepSame, SMOOTH } from '@/lib/lists';
 import { clock, type Call } from '@/lib/calls';
 import { useStartCall } from '@/lib/start-call';
@@ -72,7 +72,7 @@ export function CallsList() {
       ) : null}
       <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={calls ?? []}
-        contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE }, pageScroll.content]}
+        contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE }, pageScroll.tabSheet]}
         keyExtractor={(call) => call.call_id}
         ListEmptyComponent={
           <Text style={styles.muted}>{calls ? 'No calls yet. Open a chat and tap the phone icon.' : 'Loading…'}</Text>
@@ -107,7 +107,7 @@ export function CallsList() {
                 accessibilityLabel={`Call ${item.name}`}
                 style={styles.call}
                 onPress={() => startCall.start(item.conversation_id)}>
-                <Ionicons name="call-outline" size={24} color={Brand.white} />
+                <Ionicons name="call-outline" size={24} color={Brand.text} />
               </Pressable>
             </View>
           );
@@ -118,17 +118,17 @@ export function CallsList() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   free: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   freeText: { flex: 1, color: Brand.gray, fontSize: 13 },
   tap: { minHeight: 44, justifyContent: 'center' },
-  reset: { color: Brand.white, fontSize: 13, fontWeight: '600' },
+  reset: { color: Brand.text, fontSize: 13, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: Brand.surface },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   words: { flex: 1, gap: 2 },
-  name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
+  name: { color: Brand.text, fontSize: 17, fontWeight: '600' },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   status: { fontSize: 14 },
   muted: { color: Brand.gray, fontSize: 13 },
   call: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-});
+}));

@@ -14,7 +14,7 @@ export function VoicePlayer({ path, seconds, mine }: { path: string; seconds: nu
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const color = mine ? Brand.onSaffron : Brand.saffron;
+  const color = mine ? Brand.onSaffron : Brand.accent;
 
   useEffect(
     () => () => {
@@ -64,7 +64,7 @@ export function VoicePlayer({ path, seconds, mine }: { path: string; seconds: nu
     <Pressable accessibilityRole="button" accessibilityLabel={playing ? 'Pause voice note' : 'Play voice note'} onPress={toggle} style={styles.row}>
       <Ionicons name={playing ? 'pause-circle' : 'play-circle'} size={40} color={color} />
       <View style={styles.words}>
-        <Text style={[styles.title, { color: mine ? Brand.onSaffron : Brand.white }]}>Voice note</Text>
+        <Text style={[styles.title, { color: mine ? Brand.onSaffron : Brand.text }]}>Voice note</Text>
         <Text style={[styles.sub, { color: mine ? Brand.onSaffron : Brand.silver }]}>
           {failed ? 'Couldn’t play · Tap to retry' : seconds !== null ? clock(seconds) : ''}
         </Text>

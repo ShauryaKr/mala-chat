@@ -6,7 +6,7 @@ import { Button, ErrorText, Field } from '@/components/form';
 import { LanguagePicker } from '@/components/language-picker';
 import { UsernameField } from '@/components/username-field';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { pickPhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -64,7 +64,7 @@ export default function EditProfile() {
 
   return (
     <Page title="Edit profile" back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, pageScroll.content]} keyboardShouldPersistTaps="handled">
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, pageScroll.sheet]} keyboardShouldPersistTaps="handled">
         <Pressable accessibilityRole="button" style={styles.photo} onPress={async () => setPhoto((await pickPhoto()) ?? photo)}>
           <Avatar path={profile!.avatar_path} uri={photo?.uri} name={name} size={96} />
           <Text style={styles.link}>Change photo</Text>
@@ -93,11 +93,11 @@ export default function EditProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { gap: 16, paddingTop: 16, paddingBottom: 48 },
   photo: { alignItems: 'center', gap: 8 },
-  link: { color: Brand.saffron, fontSize: 15, fontWeight: '600' },
+  link: { color: Brand.accent, fontSize: 15, fontWeight: '600' },
   bio: { minHeight: 110, textAlignVertical: 'top', paddingTop: 14, paddingBottom: 14 },
   count: { color: Brand.gray, fontSize: 12, marginTop: -8 },
   hint: { color: Brand.gray, fontSize: 14 },
-});
+}));

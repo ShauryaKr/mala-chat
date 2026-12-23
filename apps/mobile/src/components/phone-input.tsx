@@ -4,7 +4,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Field, LinkButton } from '@/components/form';
 import { GlassModal, GlassPanel } from '@/components/glass';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { Countries } from '@/constants/countries';
 
 const flag = (code: string) =>
@@ -84,7 +84,7 @@ export function PhoneInput({ country, number, onCountry, onNumber }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   flex: { flex: 1 },
   code: {
@@ -94,9 +94,9 @@ const styles = StyleSheet.create({
     minHeight: 52,
     justifyContent: 'center',
   },
-  text: { color: Brand.white, fontSize: 17 },
+  text: { color: Brand.text, fontSize: 17 },
   dial: { color: Brand.gray, fontSize: 15 },
   sheet: { padding: 16, gap: 8 },
   list: { maxHeight: 360 },
   item: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 12 },
-});
+}));

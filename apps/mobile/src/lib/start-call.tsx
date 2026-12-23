@@ -4,7 +4,7 @@ import { StyleSheet, Text } from 'react-native';
 
 import { Button, LinkButton } from '@/components/form';
 import { GlassDialog } from '@/components/glass';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { clock, languageName, TRANSLATION_WARNING } from '@/lib/calls';
 import { supabase } from '@/lib/supabase';
 
@@ -53,10 +53,10 @@ export function useStartCall(onError: (message: string) => void) {
   return { start, modal };
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
-  title: { color: Brand.white, fontSize: 20, fontWeight: '700' },
-  text: { color: Brand.white, fontSize: 16 },
+  title: { color: Brand.text, fontSize: 20, fontWeight: '700' },
+  text: { color: Brand.text, fontSize: 16 },
   warning: { color: Brand.gray, fontSize: 13 },
-});
+}));

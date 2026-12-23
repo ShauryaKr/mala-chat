@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, LinkButton } from '@/components/form';
 import { GlassDialog } from '@/components/glass';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import type { Consent } from '@/lib/hyperlocal';
 
 const CHOICES: { value: Consent; title: string; text: string }[] = [
@@ -57,19 +57,19 @@ export function LocationConsent({ visible, onChoose, onCancel }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   scroll: { maxHeight: 560 },
   inner: { gap: 12 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 440, backgroundColor: Brand.surface, borderRadius: 20, padding: 20, gap: 12 },
-  title: { color: Brand.white, fontSize: 22, fontWeight: '800' },
+  title: { color: Brand.text, fontSize: 22, fontWeight: '800' },
   lead: { color: Brand.silver, fontSize: 15 },
   choice: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1.5, borderColor: Brand.raised, backgroundColor: Brand.raised },
   chosen: { borderColor: Brand.saffron },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: Brand.gray, marginTop: 2 },
   radioOn: { borderColor: Brand.saffron, backgroundColor: Brand.saffron },
   words: { flex: 1, gap: 2 },
-  choiceTitle: { color: Brand.white, fontSize: 16, fontWeight: '700' },
+  choiceTitle: { color: Brand.text, fontSize: 16, fontWeight: '700' },
   choiceText: { color: Brand.silver, fontSize: 13 },
   note: { color: Brand.gray, fontSize: 12 },
-});
+}));

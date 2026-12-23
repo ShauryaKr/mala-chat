@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { hostOf, openLink, splitLinks, type LinkPreview } from '@/lib/link-preview';
 
 /** Message text where every web link is underlined and can be tapped. Holding still opens the message menu. */
@@ -18,7 +18,7 @@ export function LinkText({ text, style, mine, onLongPress }: { text: string; sty
             accessibilityRole="link"
             onPress={() => openLink(piece.url!)}
             onLongPress={onLongPress}
-            style={[styles.link, { color: mine ? Brand.onSaffron : Brand.saffron }]}>
+            style={[styles.link, { color: mine ? Brand.onSaffron : Brand.accent }]}>
             {piece.text}
           </Text>
         ) : (
@@ -103,14 +103,14 @@ export function LinkPreviewBar({ preview, loading, onClose }: { preview: LinkPre
         )}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Remove link preview" onPress={onClose} hitSlop={10} style={styles.close}>
-        <Ionicons name="close" size={24} color={Brand.white} />
+        <Ionicons name="close" size={24} color={Brand.text} />
       </Pressable>
     </View>
   );
 }
 
 const CARD = 270;
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   pictureBack: { backgroundColor: '#FFFFFF' },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.raised },
@@ -122,17 +122,17 @@ const styles = StyleSheet.create({
   smallRow: { flexDirection: 'row', alignItems: 'stretch' },
   square: { width: 96, minHeight: 96 },
   smallWords: { flex: 1, padding: 10, gap: 6, justifyContent: 'center' },
-  cardTitle: { color: Brand.white, fontSize: 16, fontWeight: '700' },
+  cardTitle: { color: Brand.text, fontSize: 16, fontWeight: '700' },
   cardAbout: { color: Brand.silver, fontSize: 14, lineHeight: 19 },
   aboutMine: { color: Brand.onSaffron, opacity: 0.8 },
   hostRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cardHost: { color: Brand.silver, fontSize: 14, flex: 1 },
   siteIcon: { width: 22, height: 22, borderRadius: 4 },
   inkMine: { color: Brand.onSaffron },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 8, backgroundColor: Brand.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Brand.raised, minHeight: 64, overflow: 'hidden' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 8, backgroundColor: Brand.bubble, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Brand.raised, minHeight: 64, overflow: 'hidden' },
   barPicture: { width: 64, alignSelf: 'stretch', minHeight: 64 },
   barWords: { flex: 1, gap: 2, paddingVertical: 8 },
-  barTitle: { color: Brand.white, fontSize: 15, fontWeight: '700' },
+  barTitle: { color: Brand.text, fontSize: 15, fontWeight: '700' },
   barHost: { color: Brand.silver, fontSize: 14 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-});
+}));

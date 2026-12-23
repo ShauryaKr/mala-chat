@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
@@ -33,10 +33,10 @@ export default function FollowList() {
 
   return (
     <Page title={which === 'followers' ? 'Followers' : 'Following'} back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <ErrorText message={error} />
         {people === undefined ? (
-          error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+          error ? null : <ActivityIndicator color={Brand.accent} style={styles.wait} />
         ) : people.length === 0 ? (
           <Text style={styles.hint}>{which === 'followers' ? 'No followers to show yet.' : 'Not following anyone yet.'}</Text>
         ) : (
@@ -55,12 +55,12 @@ export default function FollowList() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 4, paddingTop: 12, paddingBottom: 32 },
   wait: { marginTop: 32 },
   hint: { color: Brand.gray, fontSize: 14, marginTop: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
-  name: { color: Brand.white, fontSize: 16, fontWeight: '700' },
+  name: { color: Brand.text, fontSize: 16, fontWeight: '700' },
   sub: { color: Brand.gray, fontSize: 14 },
-});
+}));

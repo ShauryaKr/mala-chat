@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { pickPhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -76,7 +76,7 @@ export default function CommunityForm() {
 
   return (
     <Page title={editing ? 'Edit community' : 'New community'} back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.form, pageScroll.content]} keyboardShouldPersistTaps="handled">
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.form, pageScroll.sheet]} keyboardShouldPersistTaps="handled">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Choose a photo"
@@ -118,14 +118,14 @@ export default function CommunityForm() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   form: { gap: 16, paddingVertical: 16, paddingBottom: 48 },
   photo: { alignItems: 'center', gap: 8, minHeight: 44 },
-  link: { color: Brand.saffron, fontSize: 15, fontWeight: '600' },
+  link: { color: Brand.accent, fontSize: 15, fontWeight: '600' },
   field: { gap: 6 },
   label: { color: Brand.silver, fontSize: 14, fontWeight: '600' },
-  input: { backgroundColor: Brand.surface, color: Brand.white, borderRadius: 12, paddingHorizontal: 16, fontSize: 18 },
+  input: { backgroundColor: Brand.surface, color: Brand.text, borderRadius: 12, paddingHorizontal: 16, fontSize: 18 },
   multiline: { minHeight: 110, paddingTop: 14, textAlignVertical: 'top' },
   count: { color: Brand.gray, fontSize: 12, alignSelf: 'flex-end' },
   note: { color: Brand.gray, fontSize: 13 },
-});
+}));

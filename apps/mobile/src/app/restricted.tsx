@@ -6,7 +6,7 @@ import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { shortAgo } from '@/lib/time';
@@ -51,9 +51,9 @@ export default function RestrictedScreen() {
     <Page title="Restricted" back>
       <ErrorText message={error} />
       {chats === undefined ? (
-        <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+        <ActivityIndicator color={Brand.accent} style={styles.wait} />
       ) : (
-        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
           <Text style={styles.hint}>
             These people can still message you, but you get no badge or notification. They can’t call you or see your stories.
           </Text>
@@ -80,12 +80,12 @@ export default function RestrictedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wait: { marginTop: 32 },
   content: { gap: 12, paddingTop: 12, paddingBottom: 32 },
   hint: { color: Brand.gray, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64 },
   open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   words: { flex: 1, gap: 2 },
-  name: { color: Brand.white, fontSize: 16, fontWeight: '600' },
-});
+  name: { color: Brand.text, fontSize: 16, fontWeight: '600' },
+}));

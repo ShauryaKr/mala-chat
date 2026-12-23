@@ -7,7 +7,7 @@ import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
-import { Brand } from '@/constants/brand';
+import { Night as Brand } from '@/constants/brand';
 import { DEMO_POSTS } from '@/lib/demo-posts';
 import { useDesktop } from '@/lib/layout';
 
@@ -53,7 +53,7 @@ export default function PostViewer() {
     return (
       <SafeAreaView style={styles.screen}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => goBack()}>
-          <Ionicons name="chevron-back" size={26} color={Brand.white} />
+          <Ionicons name="chevron-back" size={26} color={Brand.text} />
         </Pressable>
         <Text style={styles.missing}>This post isn’t available.</Text>
       </SafeAreaView>
@@ -89,11 +89,11 @@ export default function PostViewer() {
   );
   const rail = (
     <View style={styles.rail}>
-      <Count label="Likes" count={post.likes} icon={<Ionicons name="heart-outline" size={30} color={Brand.white} />} />
-      <Count label="Comments" count={post.comments} icon={<MaterialCommunityIcons name="message-text-outline" size={27} color={Brand.white} />} />
-      <Count label="Reposts" count={post.reposts} icon={<MaterialCommunityIcons name="repeat-variant" size={28} color={Brand.white} />} />
-      <Count label="Shares" count={post.shares} icon={<MaterialCommunityIcons name="share-outline" size={28} color={Brand.white} />} />
-      <View accessibilityLabel="Save"><MaterialCommunityIcons name="bookmark-outline" size={28} color={Brand.white} /></View>
+      <Count label="Likes" count={post.likes} icon={<Ionicons name="heart-outline" size={30} color={Brand.text} />} />
+      <Count label="Comments" count={post.comments} icon={<MaterialCommunityIcons name="message-text-outline" size={27} color={Brand.text} />} />
+      <Count label="Reposts" count={post.reposts} icon={<MaterialCommunityIcons name="repeat-variant" size={28} color={Brand.text} />} />
+      <Count label="Shares" count={post.shares} icon={<MaterialCommunityIcons name="share-outline" size={28} color={Brand.text} />} />
+      <View accessibilityLabel="Save"><MaterialCommunityIcons name="bookmark-outline" size={28} color={Brand.text} /></View>
     </View>
   );
 
@@ -107,14 +107,14 @@ export default function PostViewer() {
     return (
       <View style={styles.screen}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" style={[styles.back, styles.backDesktop]} onPress={() => goBack()}>
-          <Ionicons name="close" size={26} color={Brand.white} />
+          <Ionicons name="close" size={26} color={Brand.text} />
         </Pressable>
         <View style={styles.deskStage}>
           <View style={[styles.deskMedia, { width: mediaWidth, height: mediaHeight, backgroundColor: post.tint }]} accessibilityLabel={`${post.kind} by ${post.name}, full screen`}>
             <Text style={styles.mediaLabel}>{post.label.replace(/ \(.*\)$/, '')}</Text>
             {post.kind === 'video' ? (
               <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={[styles.back, styles.muteDesktop]} onPress={() => setMuted((on) => !on)}>
-                <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.white} />
+                <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.text} />
               </Pressable>
             ) : null}
             <View style={styles.deskInfo} pointerEvents="box-none">{info}</View>
@@ -124,10 +124,10 @@ export default function PostViewer() {
         </View>
         <View style={styles.arrows}>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous post" style={styles.arrow} onPress={() => go(-1)}>
-            <Ionicons name="chevron-up" size={24} color={Brand.white} />
+            <Ionicons name="chevron-up" size={24} color={Brand.text} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Next post" style={styles.arrow} onPress={() => go(1)}>
-            <Ionicons name="chevron-down" size={24} color={Brand.white} />
+            <Ionicons name="chevron-down" size={24} color={Brand.text} />
           </Pressable>
         </View>
       </View>
@@ -146,11 +146,11 @@ export default function PostViewer() {
       <SafeAreaView style={styles.overlay} pointerEvents="box-none">
         <View style={styles.top} pointerEvents="box-none">
           <Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => goBack()}>
-            <Ionicons name="chevron-back" size={26} color={Brand.white} />
+            <Ionicons name="chevron-back" size={26} color={Brand.text} />
           </Pressable>
           {post.kind === 'video' ? (
             <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={styles.back} onPress={() => setMuted((on) => !on)}>
-              <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.white} />
+              <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.text} />
             </Pressable>
           ) : null}
         </View>
@@ -180,11 +180,11 @@ export default function PostViewer() {
           </View>
 
           <View style={styles.rail}>
-            <Count label="Likes" count={post.likes} icon={<Ionicons name="heart-outline" size={30} color={Brand.white} />} />
-            <Count label="Comments" count={post.comments} icon={<MaterialCommunityIcons name="message-text-outline" size={27} color={Brand.white} />} />
-            <Count label="Reposts" count={post.reposts} icon={<MaterialCommunityIcons name="repeat-variant" size={28} color={Brand.white} />} />
-            <Count label="Shares" count={post.shares} icon={<MaterialCommunityIcons name="share-outline" size={28} color={Brand.white} />} />
-            <View accessibilityLabel="Save"><MaterialCommunityIcons name="bookmark-outline" size={28} color={Brand.white} /></View>
+            <Count label="Likes" count={post.likes} icon={<Ionicons name="heart-outline" size={30} color={Brand.text} />} />
+            <Count label="Comments" count={post.comments} icon={<MaterialCommunityIcons name="message-text-outline" size={27} color={Brand.text} />} />
+            <Count label="Reposts" count={post.reposts} icon={<MaterialCommunityIcons name="repeat-variant" size={28} color={Brand.text} />} />
+            <Count label="Shares" count={post.shares} icon={<MaterialCommunityIcons name="share-outline" size={28} color={Brand.text} />} />
+            <View accessibilityLabel="Save"><MaterialCommunityIcons name="bookmark-outline" size={28} color={Brand.text} /></View>
           </View>
         </View>
 
@@ -209,18 +209,18 @@ const styles = StyleSheet.create({
   bottom: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, paddingHorizontal: 14, paddingBottom: 18, backgroundColor: 'rgba(0,0,0,0.35)', paddingTop: 12 },
   info: { flex: 1, gap: 10 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { color: Brand.white, fontSize: 16, fontWeight: '800' },
+  name: { color: Brand.text, fontSize: 16, fontWeight: '800' },
   chips: { flexDirection: 'row', gap: 6, marginTop: 3 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   chipText: { color: Brand.silver, fontSize: 11, fontWeight: '600' },
-  follow: { borderWidth: 1.5, borderColor: Brand.white, borderRadius: 12, paddingHorizontal: 12, height: 34, alignItems: 'center', justifyContent: 'center' },
-  followText: { color: Brand.white, fontSize: 13, fontWeight: '800' },
-  caption: { color: Brand.white, fontSize: 15, lineHeight: 21 },
+  follow: { borderWidth: 1.5, borderColor: Brand.text, borderRadius: 12, paddingHorizontal: 12, height: 34, alignItems: 'center', justifyContent: 'center' },
+  followText: { color: Brand.text, fontSize: 13, fontWeight: '800' },
+  caption: { color: Brand.text, fontSize: 15, lineHeight: 21 },
   translate: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: Brand.saffron, borderRadius: 12, paddingHorizontal: 12, height: 34 },
   translateText: { color: Brand.onSaffron, fontSize: 13, fontWeight: '800' },
   rail: { alignItems: 'center', gap: 18, paddingBottom: 4 },
   count: { alignItems: 'center', gap: 3 },
-  countText: { color: Brand.white, fontSize: 13, fontWeight: '700' },
+  countText: { color: Brand.text, fontSize: 13, fontWeight: '700' },
   backDesktop: { position: 'absolute', top: 16, left: 16, zIndex: 2 },
   muteDesktop: { position: 'absolute', top: 12, right: 12 },
   deskStage: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },

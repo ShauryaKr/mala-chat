@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
@@ -80,13 +80,13 @@ export function BlockedPeople() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: { gap: 8, marginTop: 8 },
-  title: { color: Brand.white, fontSize: 16, fontWeight: '600' },
+  title: { color: Brand.text, fontSize: 16, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   words: { flex: 1, gap: 2 },
-  name: { color: Brand.white, fontSize: 16 },
+  name: { color: Brand.text, fontSize: 16 },
   hint: { color: Brand.gray, fontSize: 14 },
   tap: { minHeight: 44, justifyContent: 'center' },
-  action: { color: Brand.saffron, fontSize: 15, fontWeight: '600' },
-});
+  action: { color: Brand.accent, fontSize: 15, fontWeight: '600' },
+}));

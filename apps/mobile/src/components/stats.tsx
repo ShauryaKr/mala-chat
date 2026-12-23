@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 
 /** Posts, followers and following. Posts stays 0 until posts are built. Followers and Following open their lists. */
 export function Stats({ posts = 0, followers = 0, following = 0, onFollowers, onFollowing }: {
@@ -23,9 +23,9 @@ export function Stats({ posts = 0, followers = 0, following = 0, onFollowers, on
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
   cell: { alignItems: 'center', gap: 2, minHeight: 44, justifyContent: 'center' },
-  count: { color: Brand.white, fontSize: 20, fontWeight: '700' },
+  count: { color: Brand.text, fontSize: 20, fontWeight: '700' },
   label: { color: Brand.silver, fontSize: 13 },
-});
+}));

@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { dayGroup, shortAgo } from '@/lib/time';
@@ -79,10 +79,10 @@ export default function Notifications() {
 
   return (
     <Page title="Notifications" back>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <ErrorText message={error} />
         {items === undefined ? (
-          error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+          error ? null : <ActivityIndicator color={Brand.accent} style={styles.wait} />
         ) : (
           <>
             {requests.length > 0 ? (
@@ -110,7 +110,7 @@ export default function Notifications() {
                 <Text style={styles.heading} accessibilityRole="header">Group invitations</Text>
                 {invites.map((invite) => (
                   <View key={invite.conversation_id} style={styles.row}>
-                    <View style={styles.groupIcon}><Ionicons name="people" size={24} color={Brand.saffron} /></View>
+                    <View style={styles.groupIcon}><Ionicons name="people" size={24} color={Brand.accent} /></View>
                     <Text style={styles.text}>
                       <Text style={styles.bold}>{invite.inviter_name ?? 'Someone'}</Text> invited you to <Text style={styles.bold}>{invite.name}</Text>. <Text style={styles.time}>{shortAgo(invite.created_at)}</Text>
                     </Text>
@@ -187,26 +187,26 @@ export default function Notifications() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 12, paddingTop: 8, paddingBottom: 48 },
   wait: { marginTop: 32 },
   requests: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
   stack: { width: 56, height: 56 },
-  stacked: { position: 'absolute', right: 0, bottom: 0, borderRadius: 24, borderWidth: 2, borderColor: Brand.black },
+  stacked: { position: 'absolute', right: 0, bottom: 0, borderRadius: 24, borderWidth: 2, borderColor: Brand.page },
   stackedBack: { left: 0, top: 0, right: undefined, bottom: undefined },
-  title: { color: Brand.white, fontSize: 16, fontWeight: '700' },
+  title: { color: Brand.text, fontSize: 16, fontWeight: '700' },
   sub: { color: Brand.gray, fontSize: 14 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Brand.saffron },
   caught: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64 },
   group: { gap: 10, marginTop: 8 },
-  heading: { color: Brand.white, fontSize: 18, fontWeight: '700' },
+  heading: { color: Brand.text, fontSize: 18, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  text: { flex: 1, color: Brand.white, fontSize: 15, lineHeight: 21 },
+  text: { flex: 1, color: Brand.text, fontSize: 15, lineHeight: 21 },
   bold: { fontWeight: '700' },
   time: { color: Brand.gray },
   buttons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   groupIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
   cross: { width: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-});
+}));

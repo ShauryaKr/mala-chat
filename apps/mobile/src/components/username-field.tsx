@@ -1,7 +1,7 @@
 import { StyleSheet, Text } from 'react-native';
 
 import { Field } from '@/components/form';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { USERNAME_MAX, useUsernameCheck } from '@/lib/username';
 
 /** The username box with a live "available / taken" line under it. `onValue` gets the cleaned username. */
@@ -35,8 +35,8 @@ export function UsernameField({ value, onChangeText, check }: {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   line: { color: Brand.gray, fontSize: 13, marginTop: -8 },
   bad: { color: Brand.danger },
   good: { color: Brand.green },
-});
+}));

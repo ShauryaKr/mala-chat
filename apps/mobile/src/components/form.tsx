@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 
 export function Screen({ title, subtitle, children }: {
   title: string;
@@ -83,8 +83,8 @@ export function ErrorText({ message }: { message: string }) {
   return message ? <Text style={styles.error} accessibilityRole="alert">{message}</Text> : null;
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Brand.black },
+const styles = themed(() => StyleSheet.create({
+  safe: { flex: 1, backgroundColor: Brand.page },
   flex: { flex: 1 },
   content: {
     flexGrow: 1,
@@ -94,12 +94,14 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     padding: 24,
     gap: 16,
+    // Over a picture the form is its own pane of glass, in the middle.
+    ...(Brand.picture ? { flexGrow: 0, width: '94%' as const, marginVertical: 'auto' as const, borderRadius: 28, backgroundColor: Brand.sheet } : {}),
   },
-  title: { color: Brand.white, fontSize: 32, fontWeight: '700' },
+  title: { color: Brand.text, fontSize: 32, fontWeight: '700' },
   subtitle: { color: Brand.gray, fontSize: 16, lineHeight: 22 },
   input: {
     backgroundColor: Brand.surface,
-    color: Brand.white,
+    color: Brand.text,
     borderRadius: 12,
     paddingHorizontal: 16,
     minHeight: 52,
@@ -118,7 +120,7 @@ const styles = StyleSheet.create({
   done: { backgroundColor: Brand.green },
   buttonText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '700' },
   link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  linkText: { color: Brand.white, fontSize: 15 },
+  linkText: { color: Brand.text, fontSize: 15 },
   linkOff: { color: Brand.gray },
-  error: { color: Brand.danger, fontSize: 14 },
-});
+  error: { color: Brand.danger, fontSize: 14, ...(Brand.picture ? { alignSelf: 'flex-start' as const, backgroundColor: Brand.sheet, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' as const } : {}) },
+}));

@@ -5,7 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { REPORT_REASONS } from '@/components/report-sheet';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { shortAgo } from '@/lib/time';
@@ -20,11 +20,11 @@ type Report = {
   created_at: string;
 };
 
-const STATUS: Record<Report['status'], { label: string; color: string }> = {
+const STATUS: Record<Report['status'], { label: string; color: string }> = themed(() => ({
   received: { label: 'Received', color: Brand.gray },
-  reviewed: { label: 'Reviewed', color: Brand.saffron },
-  action_taken: { label: 'Action taken', color: '#4CC38A' },
-};
+  reviewed: { label: 'Reviewed', color: Brand.accent },
+  action_taken: { label: 'Action taken', color: Brand.good },
+}));
 
 /** Reports I sent, and where each one stands. Only my own reports show here. */
 export default function MyReportsScreen() {
@@ -48,9 +48,9 @@ export default function MyReportsScreen() {
     <Page title="My reports" back>
       <ErrorText message={error} />
       {reports === undefined ? (
-        <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+        <ActivityIndicator color={Brand.accent} style={styles.wait} />
       ) : (
-        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
           <Text style={styles.hint}>Reports you sent. The other person is never told it was you.</Text>
           {reports.length === 0 ? <Text style={styles.hint}>You haven’t reported anyone.</Text> : null}
           {reports.map((report) => {
@@ -74,14 +74,14 @@ export default function MyReportsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wait: { marginTop: 32 },
   content: { gap: 12, paddingTop: 12, paddingBottom: 32 },
   hint: { color: Brand.gray, fontSize: 14 },
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 16, gap: 4 },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  name: { color: Brand.white, fontSize: 16, fontWeight: '600', flex: 1 },
+  name: { color: Brand.text, fontSize: 16, fontWeight: '600', flex: 1 },
   status: { fontSize: 14, fontWeight: '700' },
-  reason: { color: Brand.white, fontSize: 15 },
+  reason: { color: Brand.text, fontSize: 15 },
   note: { color: Brand.silver, fontSize: 14, fontStyle: 'italic' },
-});
+}));

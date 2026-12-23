@@ -11,7 +11,7 @@ import { Page, pageScroll } from '@/components/page';
 import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
 import { Stats } from '@/components/stats';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
@@ -155,9 +155,9 @@ export default function PersonScreen() {
   return (
     <Page title="Profile" back>
       {person === undefined || (person === null && safety === undefined) ? (
-        <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+        <ActivityIndicator color={Brand.accent} style={styles.wait} />
       ) : safety?.block_kind ? (
-        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
           <View style={styles.top}>
             <Avatar path={safety.avatar_path} name="?" size={88} circle />
             <Stats posts={0} followers={0} following={0} />
@@ -184,7 +184,7 @@ export default function PersonScreen() {
           <ErrorText message={error} />
         </View>
       ) : (
-        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
           {relation?.asked_me && person.id !== profile!.id ? (
             <View style={styles.asked} accessibilityLabel={`${person.display_name} requested to follow you`}>
               <Text style={styles.askedText}>
@@ -231,7 +231,7 @@ export default function PersonScreen() {
           {locked ? (
             <View style={styles.lock} accessibilityLabel="This profile is private">
               <View style={styles.lockRing}>
-                <Ionicons name="lock-closed-outline" size={44} color={Brand.white} />
+                <Ionicons name="lock-closed-outline" size={44} color={Brand.text} />
               </View>
               <Text style={styles.lockTitle}>This profile is private</Text>
               <Text style={styles.soonText}>Follow this profile to see their photos and videos.</Text>
@@ -260,16 +260,16 @@ export default function PersonScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wait: { marginTop: 48 },
   content: { gap: 16, paddingTop: 16, paddingBottom: 48 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   words: { gap: 6 },
   username: { color: Brand.silver, fontSize: 15 },
-  name: { color: Brand.white, fontSize: 20, fontWeight: '700' },
+  name: { color: Brand.text, fontSize: 20, fontWeight: '700' },
   chip: { alignSelf: 'flex-start', backgroundColor: Brand.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { color: Brand.silver, fontSize: 13 },
-  bio: { color: Brand.white, fontSize: 16, lineHeight: 22 },
+  bio: { color: Brand.text, fontSize: 16, lineHeight: 22 },
   buttons: { flexDirection: 'row', gap: 12 },
   stack: { gap: 12 },
   note: { color: Brand.gray, fontSize: 14 },
@@ -277,10 +277,10 @@ const styles = StyleSheet.create({
   soon: { backgroundColor: Brand.surface, borderRadius: 16, padding: 20, alignItems: 'center' },
   asked: { backgroundColor: Brand.surface, borderRadius: 14, padding: 14, gap: 10 },
   askedText: { color: Brand.silver, fontSize: 14 },
-  askedName: { color: Brand.white, fontWeight: '800' },
+  askedName: { color: Brand.text, fontWeight: '800' },
   askedButtons: { flexDirection: 'row', gap: 10 },
   soonText: { color: Brand.gray, fontSize: 14, textAlign: 'center' },
   lock: { alignItems: 'center', gap: 10, paddingVertical: 28 },
-  lockRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: Brand.white, alignItems: 'center', justifyContent: 'center' },
-  lockTitle: { color: Brand.white, fontSize: 20, fontWeight: '800' },
-});
+  lockRing: { width: 92, height: 92, borderRadius: 46, borderWidth: 2, borderColor: Brand.text, alignItems: 'center', justifyContent: 'center' },
+  lockTitle: { color: Brand.text, fontSize: 20, fontWeight: '800' },
+}));

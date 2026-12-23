@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { ErrorText, Field } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 
@@ -60,9 +60,9 @@ export default function FollowRequests() {
       action={{ label: managing ? 'Cancel' : 'Manage', onPress: () => { setManaging(!managing); setPicked([]); } }}>
       <Field value={search} onChangeText={setSearch} placeholder="Search username or display name" autoCapitalize="none" autoCorrect={false} accessibilityLabel="Search follow requests" />
       <ErrorText message={error} />
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         {people === undefined ? (
-          error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />
+          error ? null : <ActivityIndicator color={Brand.accent} style={styles.wait} />
         ) : matches.length === 0 ? (
           <Text style={styles.hint}>{people.length === 0 ? 'No follow requests.' : 'No one matches that search.'}</Text>
         ) : (
@@ -70,7 +70,7 @@ export default function FollowRequests() {
             <View key={person.user_id} style={styles.row}>
               {managing ? (
                 <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: picked.includes(person.user_id) }} accessibilityLabel={`Select ${person.display_name}`} style={styles.check} onPress={() => toggle(person.user_id)}>
-                  <Ionicons name={picked.includes(person.user_id) ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={picked.includes(person.user_id) ? Brand.saffron : Brand.silver} />
+                  <Ionicons name={picked.includes(person.user_id) ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={picked.includes(person.user_id) ? Brand.accent : Brand.silver} />
                 </Pressable>
               ) : null}
               <Pressable accessibilityRole="button" accessibilityLabel={`Open ${person.display_name}’s profile`} style={styles.who} onPress={() => (managing ? toggle(person.user_id) : router.push({ pathname: '/person/[id]', params: { id: person.user_id } }))}>
@@ -106,7 +106,7 @@ export default function FollowRequests() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   content: { gap: 4, paddingTop: 12, paddingBottom: 32 },
   wait: { marginTop: 32 },
@@ -114,10 +114,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 64 },
   check: { width: 36, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { color: Brand.white, fontSize: 16, fontWeight: '700' },
+  name: { color: Brand.text, fontSize: 16, fontWeight: '700' },
   sub: { color: Brand.gray, fontSize: 14 },
   buttons: { flexDirection: 'row', gap: 8 },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48 },
   moreText: { color: Brand.silver, fontSize: 15, fontWeight: '600' },
   bar: { flexDirection: 'row', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: Brand.surface },
-});
+}));

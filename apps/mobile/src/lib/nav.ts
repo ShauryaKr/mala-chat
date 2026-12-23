@@ -60,6 +60,7 @@ export function parentOf(path: string): string {
     '/edit-profile': '/profile',
     '/settings': '/profile',
     '/restricted': '/settings',
+    '/appearance': '/settings',
     '/my-reports': '/settings',
     '/follow-requests': '/notifications',
   };

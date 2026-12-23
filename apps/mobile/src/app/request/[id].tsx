@@ -9,7 +9,7 @@ import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { supabase } from '@/lib/supabase';
 import type { Request } from '../requests';
@@ -70,7 +70,7 @@ export default function RequestScreen() {
   }
 
   if (request === undefined) {
-    return <Page title="" back>{error ? <ErrorText message={error} /> : <ActivityIndicator color={Brand.saffron} style={styles.wait} />}</Page>;
+    return <Page title="" back>{error ? <ErrorText message={error} /> : <ActivityIndicator color={Brand.accent} style={styles.wait} />}</Page>;
   }
   if (request === null) {
     return <Page title="" back><Text style={styles.hint}>This request is no longer available.</Text></Page>;
@@ -85,7 +85,7 @@ export default function RequestScreen() {
 
   return (
     <Page title={name} back leading={<Avatar path={request.avatar_path} name={name} size={36} />}>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <View style={styles.intro}>
           <Avatar path={request.avatar_path} name={name} size={120} />
           <Text style={styles.big}>{name}</Text>
@@ -94,7 +94,7 @@ export default function RequestScreen() {
           <Text style={styles.sub}>{tie}</Text>
           <View style={styles.view}><PressableLabel label="View profile" onPress={() => router.push({ pathname: '/person/[id]', params: { id: request.user_id } })} /></View>
         </View>
-        {lines === undefined ? <ActivityIndicator color={Brand.saffron} /> : null}
+        {lines === undefined ? <ActivityIndicator color={Brand.accent} /> : null}
         {lines && lines.length > 0 ? <Text style={styles.stamp}>{stamp(lines[0].created_at)}</Text> : null}
         {(lines ?? []).map((line) => (
           <View key={line.id} style={styles.message}>
@@ -122,21 +122,21 @@ export default function RequestScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wait: { marginTop: 32 },
   hint: { color: Brand.gray, fontSize: 14, marginTop: 24 },
   content: { gap: 12, paddingTop: 16, paddingBottom: 24 },
   intro: { alignItems: 'center', gap: 4, paddingBottom: 12 },
-  big: { color: Brand.white, fontSize: 24, fontWeight: '800', marginTop: 8 },
+  big: { color: Brand.text, fontSize: 24, fontWeight: '800', marginTop: 8 },
   sub: { color: Brand.silver, fontSize: 14, textAlign: 'center' },
   view: { marginTop: 12, minWidth: 160 },
   stamp: { color: Brand.gray, fontSize: 12, textAlign: 'center', marginTop: 12 },
   message: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  bubble: { maxWidth: '80%', color: Brand.white, fontSize: 16, backgroundColor: Brand.raised, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, overflow: 'hidden' },
+  bubble: { maxWidth: '80%', color: Brand.text, fontSize: 16, backgroundColor: Brand.raised, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, overflow: 'hidden' },
   panel: { gap: 8, paddingVertical: 12, borderTopWidth: 1, borderTopColor: Brand.surface },
-  ask: { color: Brand.white, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  ask: { color: Brand.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   warn: { color: Brand.gray, fontSize: 13, textAlign: 'center' },
   buttons: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   red: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
   redText: { color: Brand.danger, fontSize: 16, fontWeight: '700' },
-});
+}));

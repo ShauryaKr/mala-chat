@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { keepSame, SMOOTH } from '@/lib/lists';
 import { supabase } from '@/lib/supabase';
 import { NearbyCommunities } from '@/components/nearby-communities';
@@ -108,10 +108,11 @@ export default function Communities() {
           />
         </View>
         <ErrorText message={error} />
-        <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag"
+        <View style={[styles.flex, pageScroll.list]}>
+        <FlatList {...SMOOTH} keyboardDismissMode="on-drag"
           data={rows}
           keyExtractor={(row) => row.key}
-          contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE + 60 }, pageScroll.content]}
+          contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE + 60 }, pageScroll.tabSheet]}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={<NearbyCommunities />}
           refreshing={pulling}
@@ -147,7 +148,7 @@ export default function Communities() {
               <Avatar path={item.avatar_path} name={item.name} bucket="community-avatars" />
               <View style={styles.words}>
                 <View style={styles.nameRow}>
-                  {item.hyperlocal ? <Ionicons name="location" size={14} color={Brand.saffron} /> : null}
+                  {item.hyperlocal ? <Ionicons name="location" size={14} color={Brand.accent} /> : null}
                   <Text style={[styles.name, styles.nameText, item.unread > 0 && styles.unreadName]} numberOfLines={1}>{item.name}</Text>
                 </View>
                 {item.description ? <Text style={styles.muted} numberOfLines={1}>{item.description}</Text> : null}
@@ -178,6 +179,7 @@ export default function Communities() {
             );
           }}
         />
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Create a community"
@@ -190,18 +192,18 @@ export default function Communities() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
   heading: { paddingTop: 16, paddingBottom: 6, borderBottomWidth: 2, borderBottomColor: Brand.saffron, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  headingTitle: { color: Brand.white, fontSize: 15, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  headingTitle: { color: Brand.text, fontSize: 15, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
   headingText: { flex: 1, color: Brand.gray, fontSize: 12 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Brand.surface, borderRadius: 12, paddingHorizontal: 14, minHeight: 46, marginTop: 4, marginBottom: 8 },
-  searchInput: { flex: 1, color: Brand.white, fontSize: 16, minHeight: 44 },
+  searchInput: { flex: 1, color: Brand.text, fontSize: 16, minHeight: 44 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   nameText: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   words: { flex: 1, gap: 2 },
-  name: { color: Brand.white, fontSize: 17, fontWeight: '600' },
+  name: { color: Brand.text, fontSize: 17, fontWeight: '600' },
   unreadName: { fontWeight: '800' },
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: Brand.green, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: Brand.onSaffron, fontSize: 12, fontWeight: '800' },
@@ -215,4 +217,4 @@ const styles = StyleSheet.create({
     backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center', elevation: 6,
     shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
   },
-});
+}));

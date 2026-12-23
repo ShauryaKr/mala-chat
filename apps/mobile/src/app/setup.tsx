@@ -5,7 +5,7 @@ import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field, LinkButton, Screen } from '@/components/form';
 import { LanguagePicker } from '@/components/language-picker';
 import { UsernameField } from '@/components/username-field';
-import { Brand, type LanguageCode } from '@/constants/brand';
+import { Brand, type LanguageCode, themed } from '@/constants/brand';
 import { pickPhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -78,12 +78,12 @@ export default function Setup() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   photo: { alignItems: 'center', gap: 8 },
   hint: { color: Brand.gray, fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: Brand.gray, alignItems: 'center', justifyContent: 'center' },
   ticked: { backgroundColor: Brand.saffron, borderColor: Brand.saffron },
   tick: { color: Brand.onSaffron, fontWeight: '700' },
-  agree: { flex: 1, color: Brand.white, fontSize: 14 },
-});
+  agree: { flex: 1, color: Brand.text, fontSize: 14 },
+}));

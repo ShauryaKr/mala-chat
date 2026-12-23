@@ -5,7 +5,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, type Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
-import { Brand } from '@/constants/brand';
+import { Brand, themed, ink } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';
 import { useSession } from '@/lib/session';
 import { badgeText, useUnread } from '@/lib/unread';
@@ -82,7 +82,7 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
       {routes.map((route, index) => {
         const meta = TABS[route.name];
         const focused = index === active;
-        const color = focused ? Brand.saffron : Brand.silver;
+        const color = focused ? Brand.accent : Brand.silver;
         const count = badges[route.name] ?? 0;
         return (
           <Pressable
@@ -117,7 +117,7 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
       {glass ? (
-        <glass.GlassView glassEffectStyle="regular" colorScheme="dark" style={pill}>
+        <glass.GlassView glassEffectStyle="regular" colorScheme={Brand.scheme} style={pill}>
           {body}
         </glass.GlassView>
       ) : (
@@ -127,14 +127,14 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
   pill: { width: '100%', maxWidth: MAX_WIDTH, height: HEIGHT, borderRadius: HEIGHT / 2, padding: PADDING, overflow: 'hidden' },
   pillGlass: {},
   pillFlat: {
-    backgroundColor: Platform.OS === 'web' ? 'rgba(31,31,36,0.72)' : 'rgba(31,31,36,0.96)',
+    backgroundColor: Platform.OS === 'web' ? Brand.glass : Brand.scheme === 'dark' ? 'rgba(31,31,36,0.94)' : 'rgba(255,255,255,0.94)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: ink(0.10),
     ...(Platform.OS === 'android' ? { elevation: 10 } : {}),
     ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(20px) saturate(1.4)', boxShadow: '0 8px 24px rgba(0,0,0,0.5)' } as object) : {}),
     ...(Platform.OS === 'ios' ? { shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } } : {}),
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     borderRadius: (HEIGHT - PADDING * 2) / 2,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: ink(0.12),
   },
   tab: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 44 },
   iconBox: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
@@ -165,4 +165,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { color: Brand.onSaffron, fontSize: 12, fontWeight: '800' },
-});
+}));

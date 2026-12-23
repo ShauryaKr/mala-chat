@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 
 /** A compact button for rows: saffron for the main action (Confirm, Follow back), grey for the quiet one. */
 export function SmallButton({ label, onPress, quiet, disabled, accessibilityLabel }: {
@@ -22,7 +22,7 @@ export function SmallButton({ label, onPress, quiet, disabled, accessibilityLabe
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   button: { minHeight: 40, minWidth: 88, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   main: { backgroundColor: Brand.saffron },
   quiet: { backgroundColor: Brand.raised },
@@ -30,5 +30,5 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   text: { fontSize: 14, fontWeight: '700' },
   mainText: { color: Brand.onSaffron },
-  quietText: { color: Brand.white },
-});
+  quietText: { color: Brand.text },
+}));

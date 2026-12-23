@@ -3,7 +3,7 @@ import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder } fr
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { LIMITS } from '@/lib/media';
 
 type Props = {
@@ -90,12 +90,12 @@ export function VoiceRecorder({ onSend, onCancel, onError }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.surface },
+  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.bubble },
   send: { backgroundColor: Brand.saffron },
-  middle: { flex: 1, minHeight: 48, borderRadius: 24, backgroundColor: Brand.surface, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  middle: { flex: 1, minHeight: 48, borderRadius: 24, backgroundColor: Brand.bubble, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Brand.danger },
-  time: { color: Brand.white, fontSize: 16, fontWeight: '600' },
+  time: { color: Brand.text, fontSize: 16, fontWeight: '600' },
   hint: { color: Brand.gray, fontSize: 14 },
-});
+}));

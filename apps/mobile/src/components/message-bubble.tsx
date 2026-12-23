@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChatMedia } from '@/components/chat-media';
 import { LinkCard, LinkText } from '@/components/link-text';
 import { Ticks, type TickState } from '@/components/ticks';
-import { Brand } from '@/constants/brand';
+import { Brand, themed, ink } from '@/constants/brand';
 import { emojiOnly, emojiSize } from '@/lib/emoji';
 import { firstUrl, isOnlyLink, type LinkPreview } from '@/lib/link-preview';
 import { canRecord } from '@/lib/media';
@@ -118,7 +118,7 @@ export const MessageBubble = memo(function MessageBubble(props: BubbleProps) {
   const clock = new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const meta = (onDark: boolean) => (
     <View style={styles.meta}>
-      <Text style={[styles.time, mine && !onDark && styles.timeMine]}>{clock}</Text>
+      <Text style={[styles.time, onDark ? styles.timeOnDark : mine && styles.timeMine]}>{clock}</Text>
       {tick ? <Ticks state={tick} onDark={onDark} /> : null}
     </View>
   );
@@ -207,40 +207,41 @@ export const MessageRow = memo(function MessageRow({ pick, ...bubble }: BubblePr
   );
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   liftedBubble: { maxWidth: '100%', alignSelf: 'stretch' },
   meta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 4 },
-  time: { color: Brand.white, opacity: 0.6, fontSize: 11 },
+  time: { color: Brand.text, opacity: 0.6, fontSize: 11 },
   timeMine: { color: Brand.onSaffron, opacity: 0.65 },
+  timeOnDark: { color: Brand.onPhoto, opacity: 0.75 },
   timePill: { backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2, alignSelf: 'flex-end' },
   bigEmoji: { maxWidth: '80%', gap: 2 },
   noBackground: { backgroundColor: 'transparent' },
   emojiBubble: { paddingVertical: 6 },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
   mine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
-  theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },
+  theirs: { alignSelf: 'flex-start', backgroundColor: Brand.bubble },
   mineSide: { alignSelf: 'flex-end' },
-  deleted: { backgroundColor: 'rgba(11,11,13,0.72)', borderWidth: 1, borderColor: Brand.raised },
+  deleted: { backgroundColor: Brand.bubble, borderWidth: 1, borderColor: Brand.raised },
   deletedText: { color: Brand.gray, fontSize: 14, fontStyle: 'italic' },
-  sender: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
-  quote: { borderLeftWidth: 3, borderLeftColor: Brand.saffron, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, gap: 2 },
+  sender: { color: Brand.accent, fontSize: 12, fontWeight: '700' },
+  quote: { borderLeftWidth: 3, borderLeftColor: Brand.saffron, backgroundColor: ink(0.08), borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, gap: 2 },
   quoteMine: { borderLeftColor: Brand.onSaffron, backgroundColor: 'rgba(0,0,0,0.12)' },
-  quoteName: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
+  quoteName: { color: Brand.accent, fontSize: 12, fontWeight: '700' },
   quoteText: { color: Brand.silver, fontSize: 13 },
   // A reaction is just the emoji, over the bottom left corner, clear of the time and ticks on the right.
   withReactions: { marginBottom: 14 },
   chips: { position: 'absolute', bottom: -14, left: 8, flexDirection: 'row', gap: 2 },
   chipsBig: { bottom: 22, left: -6 },
   chip: { flexDirection: 'row' },
-  chipText: { color: Brand.white, fontSize: 20, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
+  chipText: { color: Brand.text, fontSize: 20, fontWeight: '700', textShadowColor: Brand.scheme === 'dark' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.8)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   textMine: { color: Brand.onSaffron },
-  note: { color: Brand.white, opacity: 0.6, fontSize: 12 },
-  link: { color: Brand.saffron, fontSize: 13, fontWeight: '600' },
+  note: { color: Brand.text, opacity: 0.6, fontSize: 12 },
+  link: { color: Brand.accent, fontSize: 13, fontWeight: '600' },
   noteMine: { color: Brand.onSaffron, opacity: 0.75 },
   selectRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   selectBody: { flex: 1 },
-  text: { color: Brand.white, fontSize: 16 },
-  tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
+  text: { color: Brand.text, fontSize: 16 },
+  tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: ink(0.4), alignItems: 'center', justifyContent: 'center' },
   tickOn: { backgroundColor: Brand.saffron, borderColor: Brand.saffron },
   tickOff: { opacity: 0.25 },
-});
+}));

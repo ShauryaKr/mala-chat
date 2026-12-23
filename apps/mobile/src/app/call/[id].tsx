@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, LinkButton } from '@/components/form';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { canUseSpeaker, joinCall, type CallAudio } from '@/lib/call-audio';
 import { clock, languageName, TRANSLATION_WARNING, type Call, type CallState } from '@/lib/calls';
 import { useRinger } from '@/lib/ringer';
@@ -16,7 +16,8 @@ import { supabase } from '@/lib/supabase';
 
 const RING_SECONDS = 45;
 // Icons on these fills are dark, so they stay readable.
-const LIGHT_FILLS: string[] = [Brand.saffron, Brand.green, Brand.gray, Brand.silver];
+/** Icon colour that reads on each button fill. */
+const iconOn = (fill: string) => (fill === Brand.dangerFill ? Brand.onPhoto : fill === Brand.raised ? Brand.text : fill === Brand.gray && Brand.scheme === 'light' ? Brand.onPhoto : Brand.onSaffron);
 
 function leaveScreen() {
   goBack('/chats');
@@ -299,28 +300,28 @@ function Round({ label, icon, color, turn, onPress }: {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.button} onPress={onPress}>
       <View style={[styles.circle, { backgroundColor: color }]}>
-        <Ionicons name={icon} size={28} color={LIGHT_FILLS.includes(color) ? Brand.onSaffron : Brand.white} style={turn ? styles.turned : undefined} />
+        <Ionicons name={icon} size={28} color={iconOn(color)} style={turn ? styles.turned : undefined} />
       </View>
       <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Brand.black, padding: 24 },
-  who: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
-  name: { color: Brand.white, fontSize: 28, fontWeight: '700' },
+const styles = themed(() => StyleSheet.create({
+  safe: { flex: 1, backgroundColor: Brand.page, padding: 24 },
+  who: { flex: 1, backgroundColor: Brand.sheet, borderRadius: 28, marginBottom: 20, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  name: { color: Brand.text, fontSize: 28, fontWeight: '700' },
   line: { color: Brand.silver, fontSize: 18 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, paddingBottom: 24 },
   choices: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: 12, paddingBottom: 24 },
   small: { color: Brand.gray, fontSize: 14, textAlign: 'center' },
   low: { color: Brand.warning },
-  turn: { color: Brand.white, fontSize: 18, fontWeight: '600' },
-  note: { color: Brand.white, fontSize: 15, textAlign: 'center', maxWidth: 420 },
+  turn: { color: Brand.text, fontSize: 18, fontWeight: '600' },
+  note: { color: Brand.text, fontSize: 15, textAlign: 'center', maxWidth: 420 },
   warning: { color: Brand.gray, fontSize: 12, textAlign: 'center', maxWidth: 420 },
   ask: { width: '100%', maxWidth: 420, gap: 8 },
   button: { alignItems: 'center', gap: 8 },
   circle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   turned: { transform: [{ rotate: '135deg' }] },
-  label: { color: Brand.white, fontSize: 14 },
-});
+  label: { color: Brand.text, fontSize: 14 },
+}));

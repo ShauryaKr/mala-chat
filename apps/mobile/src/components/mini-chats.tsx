@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 
 import { Avatar } from '@/components/avatar';
 import { ChatView } from '@/components/chat-view';
-import { Brand } from '@/constants/brand';
+import { Brand, themed, ink } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';
 import { keepSame } from '@/lib/lists';
 import { useLiveReload } from '@/lib/live';
@@ -24,7 +24,7 @@ const fullPage = (chat: MiniChat) =>
 
 function Face({ chat, about, size }: { chat: MiniChat; about: About; size: number }) {
   if (chat.group === '1') {
-    return <View style={[styles.groupFace, { width: size, height: size, borderRadius: size * 0.3 }]}><Ionicons name="people" size={size * 0.5} color={Brand.saffron} /></View>;
+    return <View style={[styles.groupFace, { width: size, height: size, borderRadius: size * 0.3 }]}><Ionicons name="people" size={size * 0.5} color={Brand.accent} /></View>;
   }
   return <Avatar path={about[chat.id]?.path} name={chat.name} size={size} bucket={chat.community === '1' ? 'community-avatars' : 'avatars'} />;
 }
@@ -108,7 +108,7 @@ export function MiniChats({ user }: { user: string }) {
                   <>
                     <View pointerEvents="none" style={styles.tip}><Text style={styles.tipText} numberOfLines={1}>{chat.name}</Text></View>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Close mini chat with ${chat.name}`} onPress={() => closeMini(chat.id)} style={styles.shut}>
-                      <Ionicons name="close" size={14} color={Brand.white} />
+                      <Ionicons name="close" size={14} color={Brand.text} />
                     </Pressable>
                   </>
                 ) : null}
@@ -123,25 +123,25 @@ export function MiniChats({ user }: { user: string }) {
 
 export type Mini = { height: number; face: ReactNode; onFull: () => void; onMinimise: () => void; onClose: () => void };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   dock: { position: 'absolute', right: 20, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
   window: {
     width: WIDTH,
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     overflow: 'hidden',
-    backgroundColor: Brand.black,
+    backgroundColor: Brand.base,
     borderWidth: 1,
     borderBottomWidth: 0,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: ink(0.16),
     ...({ boxShadow: '0 12px 40px rgba(0,0,0,0.6)' } as object),
   },
   squares: { gap: 12, paddingBottom: 20 },
   square: { borderRadius: 17, ...({ boxShadow: '0 8px 22px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.18)' } as object) },
-  groupFace: { alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.raised },
+  groupFace: { alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.scheme === 'dark' ? '#1F1F24' : '#FFFFFF' },
   badge: { position: 'absolute', top: -6, left: -8, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, backgroundColor: Brand.green, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: Brand.onSaffron, fontSize: 12, fontWeight: '800' },
-  shut: { position: 'absolute', top: -8, right: -8, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#3A3A40', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' },
-  tip: { position: 'absolute', right: 66, top: 12, maxWidth: 220, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: 'rgba(31,31,36,0.96)' },
-  tipText: { color: Brand.white, fontSize: 14, fontWeight: '600' },
-});
+  shut: { position: 'absolute', top: -8, right: -8, width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.scheme === 'dark' ? '#3A3A40' : '#FFFFFF', borderWidth: 1, borderColor: ink(0.25) },
+  tip: { position: 'absolute', right: 66, top: 12, maxWidth: 220, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: Brand.scheme === 'dark' ? 'rgba(31,31,36,0.96)' : 'rgba(255,255,255,0.96)' },
+  tipText: { color: Brand.text, fontSize: 14, fontWeight: '600' },
+}));

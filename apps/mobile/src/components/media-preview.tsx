@@ -9,7 +9,7 @@ import { canPlayVideo, MediaViewer } from '@/components/media-viewer';
 const canPlayInline = canPlayVideo || Platform.OS === 'web';
 const PreviewVideo = canPlayInline ? (require('@/components/preview-video') as typeof import('@/components/preview-video')).PreviewVideo : undefined;
 import { useVideoPoster } from '@/components/video-poster';
-import { Brand } from '@/constants/brand';
+import { Night as Brand } from '@/constants/brand';
 import { TrimStrip } from '@/components/trim-strip';
 import { LIMITS, sizeText } from '@/lib/media';
 import { canEditVideo, chosenRange, estimateSend, videoFrames, videoLength } from '@/lib/video-edit';
@@ -33,11 +33,11 @@ function Thumb({ file, current, onPress, onRemove }: { file: Attachment; current
     <Pressable accessibilityRole="button" accessibilityLabel={`${file.kind === 'image' ? 'Photo' : file.kind === 'video' ? 'Video' : 'File'} ${file.name}`} accessibilityState={{ selected: current }} onPress={onPress} style={[styles.thumb, current && styles.thumbOn]}>
       {file.kind === 'image' ? <Image source={{ uri: file.uri }} style={styles.thumbImage} resizeMode="cover" /> : null}
       {file.kind === 'video' ? (poster ? <Image source={{ uri: poster }} style={styles.thumbImage} resizeMode="cover" /> : <View style={[styles.thumbImage, styles.thumbBlank]} />) : null}
-      {file.kind === 'file' ? <View style={[styles.thumbImage, styles.thumbBlank]}><Ionicons name="document-text" size={26} color={Brand.saffron} /></View> : null}
-      {file.kind === 'video' ? <Ionicons name="videocam" size={14} color={Brand.white} style={styles.thumbVideo} /> : null}
+      {file.kind === 'file' ? <View style={[styles.thumbImage, styles.thumbBlank]}><Ionicons name="document-text" size={26} color={Brand.accent} /></View> : null}
+      {file.kind === 'video' ? <Ionicons name="videocam" size={14} color={Brand.text} style={styles.thumbVideo} /> : null}
       {current ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${file.name}`} onPress={onRemove} style={styles.thumbBin}>
-          <Ionicons name="trash" size={22} color={Brand.white} />
+          <Ionicons name="trash" size={22} color={Brand.text} />
         </Pressable>
       ) : null}
     </Pressable>
@@ -160,14 +160,14 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
             </>
           ) : (
             <View style={styles.fileBox}>
-              <Ionicons name="document-text" size={90} color={Brand.saffron} />
+              <Ionicons name="document-text" size={90} color={Brand.accent} />
               <Text style={styles.fileName} numberOfLines={3}>{file.name}</Text>
             </View>
           )}
         </View>
 
         <View style={[styles.top, { top: insets.top + 6, left: gutter, right: gutter }]} pointerEvents="box-none">
-          <Glass label="Close" onPress={onClose}><Ionicons name="close" size={26} color={Brand.white} /></Glass>
+          <Glass label="Close" onPress={onClose}><Ionicons name="close" size={26} color={Brand.text} /></Glass>
           {hasPhoto ? (
             <Glass label={hd ? 'HD on' : 'HD off'} on={hd} onPress={() => setHd((value) => !value)}>
               <Text style={[styles.hd, hd && styles.hdOn]}>HD</Text>
@@ -194,7 +194,7 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
           <View style={[styles.infoRow, { top: insets.top + 68 + (editable && total > 0 ? 82 : 0), left: gutter, right: gutter }]} pointerEvents="box-none">
             {editable ? (
               <Glass label={file.muted ? 'Sound off' : 'Sound on'} on={!file.muted} onPress={() => setItem(at, { muted: !file.muted })}>
-                <Ionicons name={file.muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.white} />
+                <Ionicons name={file.muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.text} />
               </Glass>
             ) : null}
             <View style={styles.chip} pointerEvents="none">
@@ -215,7 +215,7 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
             <View style={[styles.caption, { width: width - 32 - 56 }]}>
               <BlurView intensity={40} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
               <Pressable accessibilityRole="button" accessibilityLabel="Add more" onPress={onAdd} hitSlop={8} disabled={sending}>
-                <Ionicons name="add-circle-outline" size={26} color={Brand.white} />
+                <Ionicons name="add-circle-outline" size={26} color={Brand.text} />
               </Pressable>
               <TextInput
                 value={file.caption ?? ''}
@@ -245,29 +245,29 @@ const styles = StyleSheet.create({
   play: { alignSelf: 'center', width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(240,230,228,0.92)', alignItems: 'center', justifyContent: 'center' },
   playIcon: { marginLeft: 5 },
   fileBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 },
-  fileName: { color: Brand.white, fontSize: 18, fontWeight: '600', textAlign: 'center' },
+  fileName: { color: Brand.text, fontSize: 18, fontWeight: '600', textAlign: 'center' },
   top: { position: 'absolute', flexDirection: 'row', justifyContent: 'space-between' },
   glass: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: 'rgba(40,40,44,0.45)', alignItems: 'center', justifyContent: 'center' },
   glassWide: { width: 72 },
-  hd: { color: Brand.white, fontSize: 15, fontWeight: '800', opacity: 0.7 },
-  hdOn: { color: Brand.saffron, opacity: 1 },
+  hd: { color: Brand.text, fontSize: 15, fontWeight: '800', opacity: 0.7 },
+  hdOn: { color: Brand.accent, opacity: 1 },
   stripBox: { position: 'absolute' },
   infoRow: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 10 },
   chip: { borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: 'rgba(40,40,44,0.45)' },
-  chipText: { color: Brand.white, fontSize: 15, fontWeight: '600' },
+  chipText: { color: Brand.text, fontSize: 15, fontWeight: '600' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, gap: 10 },
-  note: { color: Brand.white, textAlign: 'center', fontSize: 14 },
+  note: { color: Brand.text, textAlign: 'center', fontSize: 14 },
   error: { color: Brand.danger, textAlign: 'center', fontSize: 14, paddingHorizontal: 16 },
   row: { flexGrow: 0, height: 76 },
   rowContent: { gap: 6, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', flexGrow: 1 },
   thumb: { width: 60, height: 60, borderRadius: 8, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent' },
-  thumbOn: { borderColor: Brand.white, width: 68, height: 68 },
+  thumbOn: { borderColor: Brand.text, width: 68, height: 68 },
   thumbImage: { width: '100%', height: '100%' },
   thumbBlank: { backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
   thumbVideo: { position: 'absolute', left: 4, bottom: 4 },
   thumbBin: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
   captionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
   caption: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 26, overflow: 'hidden', paddingHorizontal: 14, backgroundColor: 'rgba(30,30,34,0.55)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.2)' },
-  captionInput: { flex: 1, color: Brand.white, fontSize: 16, minHeight: 48 },
+  captionInput: { flex: 1, color: Brand.text, fontSize: 16, minHeight: 48 },
   send: { width: 48, height: 48, borderRadius: 24, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
 });

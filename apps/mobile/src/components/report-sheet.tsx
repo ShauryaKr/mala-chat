@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, Field, LinkButton } from '@/components/form';
 import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 
 export const REPORT_REASONS: [string, string][] = [
   ['spam', 'Spam'],
@@ -73,10 +73,10 @@ export function ReportSheet({ visible, title, onClose, onPick }: {
   );
 }
 
-const styles = StyleSheet.create({
-  title: { color: Brand.white, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
+const styles = themed(() => StyleSheet.create({
+  title: { color: Brand.text, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
   noteText: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
   box: { paddingBottom: 12, gap: 8 },
   input: { marginHorizontal: 20, minHeight: 100, textAlignVertical: 'top' },
   count: { color: Brand.gray, fontSize: 12, textAlign: 'right', paddingHorizontal: 20 },
-});
+}));

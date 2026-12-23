@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Brand } from '@/constants/brand';
+import { Night as Brand } from '@/constants/brand';
 import { openLink } from '@/lib/link-preview';
 
 // Phone builds made before expo-video was added can't play video inside the app.
@@ -45,7 +45,7 @@ export function MediaViewer({ kind, uri, onClose }: { kind: 'image' | 'video'; u
           </View>
         )}
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} style={[styles.close, { top: insets.top + 8 }]}>
-          <Ionicons name="close" size={26} color={Brand.white} />
+          <Ionicons name="close" size={26} color={Brand.text} />
         </Pressable>
       </View>
     </Modal>
@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   close: { position: 'absolute', left: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(30,30,34,0.85)', alignItems: 'center', justifyContent: 'center' },
   old: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
-  oldText: { color: Brand.white, fontSize: 16, textAlign: 'center' },
+  oldText: { color: Brand.text, fontSize: 16, textAlign: 'center' },
   oldButton: { minHeight: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   oldButtonText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '600' },
 });

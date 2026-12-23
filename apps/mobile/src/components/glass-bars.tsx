@@ -1,3 +1,4 @@
+import { Brand, ink, themed } from '@/constants/brand';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { goBack } from '@/lib/nav';
@@ -8,7 +9,7 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle, View } from 'rea
 export function GlassPill({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.pill, style]}>
-      <BlurView intensity={50} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <BlurView intensity={50} tint={Brand.scheme} blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
       {children}
     </View>
   );
@@ -19,13 +20,13 @@ export function GlassBack() {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => goBack()}>
       <GlassPill style={styles.round}>
-        <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
+        <Ionicons name="chevron-back" size={26} color={Brand.text} />
       </GlassPill>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  pill: { borderRadius: 30, overflow: 'hidden', backgroundColor: 'rgba(30,30,34,0.6)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+const styles = themed(() => StyleSheet.create({
+  pill: { borderRadius: 30, overflow: 'hidden', backgroundColor: Brand.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: ink(0.18), alignItems: 'center', justifyContent: 'center' },
   round: { width: 52, height: 52 },
-});
+}));

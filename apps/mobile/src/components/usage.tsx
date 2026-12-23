@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import type { Usage } from '@/lib/translation';
 
 export function UsageBar({ usage, onReset }: { usage?: Usage; onReset: () => void }) {
@@ -22,10 +22,10 @@ export function UsageBar({ usage, onReset }: { usage?: Usage; onReset: () => voi
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   text: { flex: 1, color: Brand.gray, fontSize: 13 },
   empty: { color: Brand.warning },
   tap: { minHeight: 44, justifyContent: 'center' },
-  reset: { color: Brand.white, fontSize: 13, fontWeight: '600' },
-});
+  reset: { color: Brand.text, fontSize: 13, fontWeight: '600' },
+}));

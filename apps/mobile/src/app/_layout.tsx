@@ -1,11 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import { NavTrail } from '@/lib/nav';
 import { PresenceProvider } from '@/lib/presence';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { Stack } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 
+import { Backdrop } from '@/components/backdrop';
 import { AdminGate } from '@/components/admin-gate';
 import { Button, ErrorText, LinkButton, Screen } from '@/components/form';
 import { MiniChats } from '@/components/mini-chats';
@@ -18,15 +18,13 @@ import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { useSessionWatch } from '@/lib/session-watch';
 import { HyperlocalProvider } from '@/lib/hyperlocal';
-import { MENU_SPACE, useDesktop } from '@/lib/layout';
+import { chooseTheme, isChoice, ThemeRoot } from '@/lib/theme';
 import { LiveProvider } from '@/lib/live';
 import { UnreadProvider } from '@/lib/unread';
 import { supabase } from '@/lib/supabase';
 import { installWebFocusStyle } from '@/lib/web-focus';
 
 function AppLayout() {
-  // Pages that use the full width keep clear of the website's floating menu.
-  const besideMenu = { contentStyle: { backgroundColor: Brand.black, paddingLeft: useDesktop() ? MENU_SPACE : 0 } };
   // undefined means "still loading"
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<{ userId: string; profile: Profile | null; settings: Settings }>();
@@ -82,6 +80,12 @@ function AppLayout() {
     reloadProfile();
   }, [reloadProfile]);
 
+  // The look saved in the account wins over the one kept on this device, so all devices match.
+  const savedTheme = loaded?.userId === userId ? loaded?.settings.theme : undefined;
+  useEffect(() => {
+    if (isChoice(savedTheme)) chooseTheme(savedTheme);
+  }, [savedTheme]);
+
   const ready = session !== undefined && (!userId || (loaded?.userId === userId && others?.userId === userId));
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
 
@@ -108,20 +112,20 @@ function AppLayout() {
 
   if (!ready) {
     return error ? (
-      <Screen title="Couldn't load your profile" subtitle="Check your internet and try again.">
+      <Backdrop><Screen title="Couldn't load your profile" subtitle="Check your internet and try again.">
         <ErrorText message={error} />
         <Button label="Try again" onPress={reloadProfile} />
         <LinkButton label="Sign out" onPress={() => supabase.auth.signOut({ scope: 'local' })} />
-      </Screen>
+      </Screen></Backdrop>
     ) : (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: Brand.black }}>
-        <ActivityIndicator color={Brand.saffron} size="large" />
-      </View>
+      <Backdrop>
+        <View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={Brand.accent} size="large" /></View>
+      </Backdrop>
     );
   }
 
   if (userId && others?.userId === userId && others.list.length > 0) {
-    return <LoginLimit logins={others.list} onChange={(list) => setOthers({ userId, list })} />;
+    return <Backdrop><LoginLimit logins={others.list} onChange={(list) => setOthers({ userId, list })} /></Backdrop>;
   }
 
   return (
@@ -130,56 +134,68 @@ function AppLayout() {
       <PresenceProvider enabled={!!profile}>
       <UnreadProvider enabled={!!profile}>
       <HyperlocalProvider enabled={!!profile}>
-      <ThemeProvider value={DarkTheme}>
-        <StatusBar style="light" />
-        <NavTrail />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.black } }}>
-          <Stack.Protected guard={!session}>
-            <Stack.Screen name="sign-in" />
-          </Stack.Protected>
-          <Stack.Protected guard={!!session && !profile}>
-            <Stack.Screen name="setup" />
-          </Stack.Protected>
-          <Stack.Protected guard={!!session && !!profile}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="requests" />
-            <Stack.Screen name="restricted" />
-            <Stack.Screen name="my-reports" />
-            <Stack.Screen name="request/[id]" />
-            <Stack.Screen name="notifications" />
-            <Stack.Screen name="follow-requests" />
-            <Stack.Screen name="follow-list/[id]" />
-            <Stack.Screen name="post/[id]" />
-            <Stack.Screen name="chat/[id]" />
-            <Stack.Screen name="settings" />
-            <Stack.Screen name="edit-profile" />
-            <Stack.Screen name="person/[id]" />
-            <Stack.Screen name="community/new" />
-            <Stack.Screen name="community/[id]" />
-            <Stack.Screen name="chat-info/[id]" />
-            <Stack.Screen name="chat-media/[id]" options={besideMenu} />
-            <Stack.Screen name="chat-storage/[id]" options={besideMenu} />
-            <Stack.Screen name="chat-sounds/[id]" />
-            <Stack.Screen name="chat-search/[id]" />
-            <Stack.Screen name="group/new" />
-            <Stack.Screen name="group/[id]" />
-            <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
-          </Stack.Protected>
-        </Stack>
-        {Platform.OS === 'web' && profile ? (
-          <>
-            <SideMenu />
-            <MiniChats user={profile.id} />
-            <WebCamera />
-          </>
-        ) : null}
-        {profile ? <IncomingCalls /> : null}
-      </ThemeProvider>
+      <ThemeRoot>
+        <Pages signedIn={!!session} profile={profile} />
+      </ThemeRoot>
       </HyperlocalProvider>
       </UnreadProvider>
       </PresenceProvider>
       </LiveProvider>
     </SessionContext.Provider>
+  );
+}
+
+/** All pages and what floats over them. Drawn again from scratch when the look changes. */
+function Pages({ signedIn, profile }: { signedIn: boolean; profile: Profile | null }) {
+  return (
+    <>
+    <NavTrail />
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.base } }}
+      // Every page sits on the look's picture.
+      screenLayout={({ children }) => <Backdrop>{children}</Backdrop>}>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="sign-in" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !profile}>
+        <Stack.Screen name="setup" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !!profile}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="requests" />
+        <Stack.Screen name="restricted" />
+        <Stack.Screen name="my-reports" />
+        <Stack.Screen name="request/[id]" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="follow-requests" />
+        <Stack.Screen name="follow-list/[id]" />
+        <Stack.Screen name="post/[id]" />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="appearance" />
+        <Stack.Screen name="edit-profile" />
+        <Stack.Screen name="person/[id]" />
+        <Stack.Screen name="community/new" />
+        <Stack.Screen name="community/[id]" />
+        <Stack.Screen name="chat-info/[id]" />
+        <Stack.Screen name="chat-media/[id]" />
+        <Stack.Screen name="chat-storage/[id]" />
+        <Stack.Screen name="chat-sounds/[id]" />
+        <Stack.Screen name="chat-search/[id]" />
+        <Stack.Screen name="group/new" />
+        <Stack.Screen name="group/[id]" />
+        <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
+      </Stack.Protected>
+    </Stack>
+    {Platform.OS === 'web' && profile ? (
+      <>
+        <SideMenu />
+        <MiniChats user={profile.id} />
+        <WebCamera />
+      </>
+    ) : null}
+    {profile ? <IncomingCalls /> : null}
+    </>
   );
 }
 

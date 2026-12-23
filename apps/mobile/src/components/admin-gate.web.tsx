@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Button, ErrorText, Field, Screen } from '@/components/form';
+import { Backdrop } from '@/components/backdrop';
 import { Brand } from '@/constants/brand';
 
 const PASS_KEY = 'mala-admin-pass';
@@ -80,12 +81,13 @@ export function AdminGate({ children }: { children: ReactNode }) {
   if (state === 'open') return <>{children}</>;
   if (state === 'checking') {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: Brand.black }}>
-        <ActivityIndicator color={Brand.saffron} size="large" />
-      </View>
+      <Backdrop>
+        <View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={Brand.accent} size="large" /></View>
+      </Backdrop>
     );
   }
   return (
+    <Backdrop>
     <Screen title="Mala.chat" subtitle="Private test version. Sign in as admin to continue.">
       <Field
         placeholder="Admin username"
@@ -111,5 +113,6 @@ export function AdminGate({ children }: { children: ReactNode }) {
       <ErrorText message={error} />
       <Button label="Continue" onPress={signIn} busy={busy} disabled={!username || !password} />
     </Screen>
+    </Backdrop>
   );
 }

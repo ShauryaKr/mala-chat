@@ -8,12 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassBack, GlassPill } from '@/components/glass-bars';
 import { useVideoPoster } from '@/components/video-poster';
 import { MediaViewer } from '@/components/media-viewer';
-import { Brand } from '@/constants/brand';
+import { Brand, ink, themed } from '@/constants/brand';
 import { SMOOTH } from '@/lib/lists';
 import { sizeText, useSignedUrl } from '@/lib/media';
 import { useDocumentOpener } from '@/components/document-viewer';
 import { cachedUri, sourceFor, useCacheVersion } from '@/lib/media-cache';
 import { openLink, type LinkPreview } from '@/lib/link-preview';
+import { MENU_SPACE, useDesktop } from '@/lib/layout';
 import { supabase } from '@/lib/supabase';
 
 type Row = { id: string; kind: 'image' | 'video' | 'file' | 'text'; media_path: string | null; media_name: string | null; media_size: number | null; duration_seconds: number | null; original_text: string | null; link_preview?: LinkPreview | null; created_at: string };
@@ -57,7 +58,7 @@ function Tile({ row, chat, onOpen }: { row: Row; chat: string; onOpen: (kind: 'i
       {row.kind === 'image' && source ? <Image source={{ uri: source, cacheKey: local ? undefined : `chat-media/${row.media_path}` }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={0} /> : poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} /> : <View style={[StyleSheet.absoluteFill, styles.empty]} />}
       {row.kind === 'video' ? (
         <View style={styles.videoTag}>
-          <Ionicons name="videocam" size={18} color={Brand.white} />
+          <Ionicons name="videocam" size={18} color={Brand.onPhoto} />
           {row.duration_seconds ? <Text style={styles.videoText}>{clock(row.duration_seconds)}</Text> : null}
         </View>
       ) : null}
@@ -138,8 +139,10 @@ export default function ChatMedia() {
     return { entries: out, footer: count ? `${count} ${tab === 'docs' ? (count === 1 ? 'Document' : 'Documents') : count === 1 ? 'Link' : 'Links'}` : '' };
   }, [rows, tab]);
 
+  const desktop = useDesktop();
   const top = insets.top + 8;
   return (
+    <View style={[styles.flex, { paddingLeft: desktop ? MENU_SPACE : 0 }]}>
     <View style={styles.screen}>
       <FlatList {...SMOOTH}
         key={tab}
@@ -187,30 +190,32 @@ export default function ChatMedia() {
       {viewer ? <MediaViewer kind={viewer.kind} uri={viewer.uri} onClose={() => setViewer(undefined)} /> : null}
       {docs.viewer}
     </View>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Brand.black, width: '100%', maxWidth: 640, alignSelf: 'center' },
+const styles = themed(() => StyleSheet.create({
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: Brand.sheet, width: '100%', maxWidth: 640, alignSelf: 'center' },
   topBar: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   segment: { flex: 1, height: 52, flexDirection: 'row', padding: 5, gap: 2 },
   seg: { flex: 1, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: 'rgba(8,8,10,0.75)' },
-  segText: { color: Brand.white, fontSize: 17, fontWeight: '700' },
+  segOn: { backgroundColor: ink(0.16) },
+  segText: { color: Brand.text, fontSize: 17, fontWeight: '700' },
   spacer: { width: 4 },
-  tile: { flex: 1 / COLUMNS, aspectRatio: 1, backgroundColor: Brand.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: Brand.black, overflow: 'hidden' },
+  tile: { flex: 1 / COLUMNS, aspectRatio: 1, backgroundColor: Brand.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: Brand.page, overflow: 'hidden' },
   empty: { backgroundColor: Brand.raised },
   videoTag: { position: 'absolute', left: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  videoText: { color: Brand.white, fontSize: 14, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 4 },
+  videoText: { color: Brand.onPhoto, fontSize: 14, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 4 },
   empty2: { color: Brand.gray, fontSize: 14, textAlign: 'center', padding: 32 },
-  footer: { color: Brand.white, fontSize: 20, fontWeight: '600', textAlign: 'center', paddingVertical: 28 },
-  head: { color: Brand.white, fontSize: 20, fontWeight: '700', backgroundColor: Brand.surface, paddingHorizontal: 16, paddingVertical: 14, marginTop: 8 },
+  footer: { color: Brand.text, fontSize: 20, fontWeight: '600', textAlign: 'center', paddingVertical: 28 },
+  head: { color: Brand.text, fontSize: 20, fontWeight: '700', backgroundColor: Brand.surface, paddingHorizontal: 16, paddingVertical: 14, marginTop: 8 },
   card: { marginHorizontal: 16, marginTop: 14, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: Brand.raised, backgroundColor: Brand.surface },
   cardTop: { flexDirection: 'row', minHeight: 92 },
   cardIcon: { width: 92, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.raised },
   cardWords: { flex: 1, padding: 12, gap: 4, justifyContent: 'center' },
-  cardTitle: { color: Brand.white, fontSize: 16 },
+  cardTitle: { color: Brand.text, fontSize: 16 },
   cardSub: { color: Brand.silver, fontSize: 14 },
-  view: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, minHeight: 48, backgroundColor: Brand.black },
+  view: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, minHeight: 48, backgroundColor: Brand.page },
   viewText: { color: Brand.silver, fontSize: 16 },
-});
+}));

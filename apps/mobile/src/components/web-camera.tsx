@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Night as Brand } from '@/constants/brand';
 import type { Attachment } from '@/lib/media';
 import { registerWebCamera } from '@/lib/web-camera';
 
@@ -158,7 +158,7 @@ export function WebCamera() {
           ) : null}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Close camera" onPress={() => done({})} style={styles.close}>
-          <Ionicons name="close" size={26} color={Brand.white} />
+          <Ionicons name="close" size={26} color={Brand.text} />
         </Pressable>
         {recording ? <Text style={styles.timer}>● {String(Math.floor(seconds / 60))}:{String(seconds % 60).padStart(2, '0')} / 0:30</Text> : null}
         {!problem ? (
@@ -168,7 +168,7 @@ export function WebCamera() {
             </Pressable>
             {!recording ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Record a video" onPress={startVideo} style={styles.record}>
-                <Ionicons name="videocam" size={24} color={Brand.white} />
+                <Ionicons name="videocam" size={24} color={Brand.text} />
               </Pressable>
             ) : null}
           </View>
@@ -182,14 +182,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   stage: { flex: 1 },
   close: { position: 'absolute', top: 24, left: 24, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(60,60,66,0.8)', alignItems: 'center', justifyContent: 'center' },
-  timer: { position: 'absolute', top: 34, alignSelf: 'center', color: Brand.white, fontSize: 16, fontWeight: '700' },
+  timer: { position: 'absolute', top: 34, alignSelf: 'center', color: Brand.text, fontSize: 16, fontWeight: '700' },
   bar: { position: 'absolute', bottom: 32, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
-  shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 5, borderColor: Brand.white, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
+  shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 5, borderColor: Brand.text, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   shutterOn: { backgroundColor: '#D32F2F' },
-  stop: { width: 24, height: 24, borderRadius: 4, backgroundColor: Brand.white },
+  stop: { width: 24, height: 24, borderRadius: 4, backgroundColor: Brand.text },
   record: { position: 'absolute', left: '50%', marginLeft: 70, width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(60,60,66,0.8)', alignItems: 'center', justifyContent: 'center' },
   problemBox: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
-  problem: { color: Brand.white, fontSize: 16, textAlign: 'center', maxWidth: 420 },
+  problem: { color: Brand.text, fontSize: 16, textAlign: 'center', maxWidth: 420 },
   fileButton: { backgroundColor: Brand.saffron, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 22 },
   fileText: { color: Brand.onSaffron, fontWeight: '700', fontSize: 15 },
 });

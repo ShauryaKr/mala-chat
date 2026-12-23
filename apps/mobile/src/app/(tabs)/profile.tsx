@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page, pageScroll } from '@/components/page';
-import { Brand, Languages } from '@/constants/brand';
+import { Brand, Languages, themed } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { PressableLabel } from '@/components/pressable-label';
 import { Stats } from '@/components/stats';
@@ -27,7 +27,7 @@ export default function ProfileScreen() {
   const spoken = [profile!.language, ...settings.understood.filter((code) => code !== profile!.language)];
   return (
     <Page title={profile!.username ? `@${profile!.username}` : profile!.display_name} action={{ label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }}>
-      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.tabSheet]}>
         <View style={styles.top}>
           <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} circle />
           <Stats followers={counts.followers} following={counts.following} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'following' } })} />
@@ -51,16 +51,16 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { gap: 16, paddingTop: 16, paddingBottom: TAB_BAR_SPACE },
   top: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   who: { gap: 6 },
-  name: { color: Brand.white, fontSize: 20, fontWeight: '700' },
+  name: { color: Brand.text, fontSize: 20, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { backgroundColor: Brand.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { color: Brand.silver, fontSize: 13 },
-  bio: { color: Brand.white, fontSize: 16, lineHeight: 22 },
+  bio: { color: Brand.text, fontSize: 16, lineHeight: 22 },
   soon: { backgroundColor: Brand.surface, borderRadius: 16, padding: 24, alignItems: 'center', gap: 4, marginTop: 8 },
-  soonTitle: { color: Brand.white, fontSize: 16, fontWeight: '600' },
+  soonTitle: { color: Brand.text, fontSize: 16, fontWeight: '600' },
   soonText: { color: Brand.gray, fontSize: 14 },
-});
+}));

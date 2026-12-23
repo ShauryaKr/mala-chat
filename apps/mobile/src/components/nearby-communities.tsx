@@ -7,7 +7,7 @@ import { ErrorText } from '@/components/form';
 import { LocationConsent } from '@/components/location-consent';
 import { toMapData } from '@/components/nearby-map-core';
 import { NearbyMap } from '@/components/nearby-map';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { getConsent, getMapHidden, HYPERLOCAL_DAYS, setConsent, setMapHidden, useHyperlocal, type Consent } from '@/lib/hyperlocal';
 
 /** Communities tab, top section: a map of the community areas around you, with a refresh that spins while it looks. */
@@ -67,7 +67,7 @@ export function NearbyCommunities() {
   return (
     <View style={styles.card} accessibilityLabel="Nearby communities">
       <View style={styles.top}>
-        <Ionicons name="location" size={18} color={Brand.saffron} />
+        <Ionicons name="location" size={18} color={Brand.accent} />
         <Text style={styles.label}>Nearby communities</Text>
         {data ? (
           <Pressable
@@ -78,14 +78,14 @@ export function NearbyCommunities() {
               setHidden(!hidden);
               setMapHidden(!hidden);
             }}>
-            <Ionicons name={hidden ? 'chevron-down' : 'chevron-up'} size={20} color={Brand.white} />
+            <Ionicons name={hidden ? 'chevron-down' : 'chevron-up'} size={20} color={Brand.text} />
           </Pressable>
         ) : null}
         {data ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Refresh my location" disabled={checking} style={styles.refresh} onPress={find}>
             <Text style={[styles.refreshText, checking && styles.refreshBusy]}>{checking ? 'Looking…' : 'Refresh'}</Text>
             <Animated.View style={{ transform: [{ rotate }] }}>
-              <Ionicons name="refresh" size={20} color={checking ? Brand.saffron : Brand.white} />
+              <Ionicons name="refresh" size={20} color={checking ? Brand.accent : Brand.text} />
             </Animated.View>
           </Pressable>
         ) : null}
@@ -152,22 +152,22 @@ export function NearbyCommunities() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   card: { backgroundColor: Brand.surface, borderRadius: 16, padding: 12, gap: 10, marginBottom: 12 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  label: { flex: 1, color: Brand.white, fontSize: 17, fontWeight: '800' },
+  label: { flex: 1, color: Brand.text, fontSize: 17, fontWeight: '800' },
   toggle: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: Brand.raised, marginVertical: -4 },
   refresh: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: Brand.raised, marginVertical: -4 },
-  refreshText: { color: Brand.white, fontSize: 14, fontWeight: '700' },
-  refreshBusy: { color: Brand.saffron },
+  refreshText: { color: Brand.text, fontSize: 14, fontWeight: '700' },
+  refreshBusy: { color: Brand.accent },
   muted: { color: Brand.silver, fontSize: 14 },
   suggestBox: { gap: 4 },
-  suggest: { color: Brand.saffron, fontSize: 14, fontWeight: '600' },
+  suggest: { color: Brand.accent, fontSize: 14, fontWeight: '600' },
   note: { color: Brand.gray, fontSize: 12 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
   primary: { minHeight: 44, paddingHorizontal: 22, borderRadius: 22, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: Brand.onSaffron, fontSize: 15, fontWeight: '800' },
   off: { opacity: 0.6 },
   ghost: { minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  ghostText: { color: Brand.white, fontSize: 15, fontWeight: '600' },
-});
+  ghostText: { color: Brand.text, fontSize: 15, fontWeight: '600' },
+}));

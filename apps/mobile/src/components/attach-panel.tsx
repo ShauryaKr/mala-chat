@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { SMOOTH } from '@/lib/lists';
 import { canBrowseGallery, loadGallery, MAX_AT_ONCE, type GalleryAsset } from '@/lib/media';
 
@@ -13,7 +13,7 @@ type Tile = { key: string; label: string; icon: React.ComponentProps<typeof Ioni
 const TILES: Tile[] = [
   { key: 'photos', label: 'Photos', icon: 'image', color: '#4C8DFF', canDo: true },
   { key: 'videos', label: 'Videos', icon: 'videocam', color: '#B36BFF', canDo: true },
-  { key: 'camera', label: 'Camera', icon: 'camera', color: '#EDEDED', canDo: true },
+  { key: 'camera', label: 'Camera', icon: 'camera', color: '#8A8A94', canDo: true },
   { key: 'location', label: 'Location', icon: 'location', color: '#3CCB8A', canDo: true },
   { key: 'document', label: 'Document', icon: 'document', color: '#3D8BE0', canDo: true },
 ];
@@ -92,7 +92,7 @@ export function AttachPanel({ onPhotos, onVideos, onCamera, onLocation, onDocume
         numColumns={COLUMNS}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={header}
-        ListFooterComponent={loading ? <ActivityIndicator color={Brand.saffron} style={styles.loading} /> : <View style={styles.pad} />}
+        ListFooterComponent={loading ? <ActivityIndicator color={Brand.accent} style={styles.loading} /> : <View style={styles.pad} />}
         onEndReachedThreshold={0.6}
         onEndReached={() => {
           if (next && !loading) more(next);
@@ -110,7 +110,7 @@ export function AttachPanel({ onPhotos, onVideos, onCamera, onLocation, onDocume
               <Image source={{ uri: item.uri }} style={styles.photo} resizeMode="cover" />
               {item.kind === 'video' ? (
                 <View style={styles.videoTag}>
-                  <Ionicons name="videocam" size={14} color={Brand.white} />
+                  <Ionicons name="videocam" size={14} color={Brand.onPhoto} />
                   <Text style={styles.videoText}>{clock(item.seconds)}</Text>
                 </View>
               ) : null}
@@ -137,26 +137,26 @@ export function AttachPanel({ onPhotos, onVideos, onCamera, onLocation, onDocume
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   panel: { backgroundColor: Brand.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden', marginHorizontal: -16 },
   content: { paddingHorizontal: 16 },
   handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: Brand.gray, opacity: 0.6, marginTop: 10, marginBottom: 12 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', paddingBottom: 12 },
   tile: { width: '25%', alignItems: 'center', gap: 6, paddingVertical: 8 },
   tileIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
-  tileLabel: { color: Brand.white, fontSize: 13, fontWeight: '600' },
+  tileLabel: { color: Brand.text, fontSize: 13, fontWeight: '600' },
   denied: { alignItems: 'center', gap: 10, padding: 16 },
   deniedText: { color: Brand.silver, fontSize: 14, textAlign: 'center' },
   allow: { minHeight: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   allowText: { color: Brand.onSaffron, fontWeight: '600', fontSize: 15 },
   photo: { flex: 1, backgroundColor: Brand.raised },
   videoTag: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  videoText: { color: Brand.white, fontSize: 12, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 4 },
-  tick: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: Brand.white, alignItems: 'center', justifyContent: 'center' },
+  videoText: { color: Brand.onPhoto, fontSize: 12, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 4 },
+  tick: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: Brand.onPhoto, alignItems: 'center', justifyContent: 'center' },
   tickOn: { backgroundColor: Brand.saffron, borderColor: Brand.saffron },
   tickText: { color: Brand.onSaffron, fontSize: 13, fontWeight: '700' },
   loading: { padding: 16 },
   pad: { height: 80 },
   next: { position: 'absolute', alignSelf: 'center', bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 22, borderRadius: 24, backgroundColor: Brand.saffron },
   nextText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '700' },
-});
+}));

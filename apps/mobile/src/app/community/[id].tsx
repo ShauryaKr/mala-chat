@@ -5,7 +5,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { SMOOTH } from '@/lib/lists';
 import { languageName } from '@/lib/calls';
 import { useSession } from '@/lib/session';
@@ -88,7 +88,7 @@ export default function CommunityInfo() {
       <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={members}
         keyExtractor={(m) => m.user_id}
-        contentContainerStyle={[styles.list, pageScroll.content]}
+        contentContainerStyle={[styles.list, pageScroll.sheet]}
         ListHeaderComponent={
           <View style={styles.head}>
             <Avatar path={info?.avatar_path} name={title} size={88} bucket="community-avatars" />
@@ -152,22 +152,22 @@ export default function CommunityInfo() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   list: { paddingBottom: 48 },
   head: { alignItems: 'center', gap: 8, paddingVertical: 16 },
-  title: { color: Brand.white, fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  title: { color: Brand.text, fontSize: 24, fontWeight: '700', textAlign: 'center' },
   about: { color: Brand.silver, fontSize: 15, textAlign: 'center' },
   count: { color: Brand.gray, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   words: { flex: 1, gap: 2 },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { color: Brand.white, fontSize: 16, fontWeight: '600' },
+  name: { color: Brand.text, fontSize: 16, fontWeight: '600' },
   muted: { color: Brand.gray, fontSize: 13 },
   remove: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   removeText: { color: Brand.danger, fontSize: 14, fontWeight: '600' },
   actions: { gap: 12, paddingTop: 24 },
   danger: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: Brand.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   neutral: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: Brand.saffron, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  neutralText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
+  neutralText: { color: Brand.accent, fontSize: 16, fontWeight: '600' },
   dangerText: { color: Brand.danger, fontSize: 16, fontWeight: '600' },
-});
+}));

@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { SMOOTH } from '@/lib/lists';
 import { languageName } from '@/lib/calls';
 import { useLiveReload } from '@/lib/live';
@@ -143,10 +143,10 @@ export default function GroupInfo() {
         keyboardShouldPersistTaps="handled"
         data={members}
         keyExtractor={(m) => m.user_id}
-        contentContainerStyle={[styles.list, pageScroll.content]}
+        contentContainerStyle={[styles.list, pageScroll.sheet]}
         ListHeaderComponent={
           <View style={styles.head}>
-            <View style={styles.icon}><Ionicons name="people" size={44} color={Brand.saffron} /></View>
+            <View style={styles.icon}><Ionicons name="people" size={44} color={Brand.accent} /></View>
             {editing ? (
               <View style={styles.edit}>
                 <Field value={draftName} onChangeText={setDraftName} placeholder="Group name" maxLength={50} accessibilityLabel="Group name" />
@@ -181,7 +181,7 @@ export default function GroupInfo() {
                         <Pressable key={person.id} accessibilityRole="button" accessibilityLabel={`Add ${person.display_name}`} disabled={busy} style={styles.addRow} onPress={() => addPerson(person)}>
                           <Avatar path={person.avatar_path} name={person.display_name} size={40} />
                           <Text style={styles.name} numberOfLines={1}>{person.display_name}</Text>
-                          <Ionicons name="add-circle" size={26} color={Brand.saffron} />
+                          <Ionicons name="add-circle" size={26} color={Brand.accent} />
                         </Pressable>
                       ))
                     : null}
@@ -189,7 +189,7 @@ export default function GroupInfo() {
                 </View>
               ) : (
                 <Pressable accessibilityRole="button" accessibilityLabel="Add people" style={styles.neutral} onPress={() => setAdding(true)}>
-                  <Ionicons name="person-add-outline" size={20} color={Brand.saffron} />
+                  <Ionicons name="person-add-outline" size={20} color={Brand.accent} />
                   <Text style={styles.neutralText}>Add people</Text>
                 </Pressable>
               )
@@ -274,15 +274,15 @@ export default function GroupInfo() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   list: { paddingBottom: 48 },
   head: { alignItems: 'center', gap: 8, paddingVertical: 16 },
   icon: { width: 88, height: 88, borderRadius: 26, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
-  title: { color: Brand.white, fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  title: { color: Brand.text, fontSize: 24, fontWeight: '700', textAlign: 'center' },
   aboutText: { color: Brand.silver, fontSize: 15, textAlign: 'center' },
   count: { color: Brand.gray, fontSize: 13 },
-  warn: { color: '#FF6B6B', fontSize: 14, textAlign: 'center' },
-  notice: { color: Brand.saffron, fontSize: 14, textAlign: 'center' },
+  warn: { color: Brand.danger, fontSize: 14, textAlign: 'center' },
+  notice: { color: Brand.accent, fontSize: 14, textAlign: 'center' },
   edit: { width: '100%', gap: 10 },
   about: { minHeight: 80, textAlignVertical: 'top' },
   add: { width: '100%', gap: 8 },
@@ -290,14 +290,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Brand.surface },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   words: { flex: 1, gap: 2 },
-  name: { color: Brand.white, fontSize: 16, fontWeight: '600', flexShrink: 1 },
+  name: { color: Brand.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
   muted: { color: Brand.gray, fontSize: 13 },
   more: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   neutral: { flexDirection: 'row', gap: 8, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: Brand.saffron, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, alignSelf: 'stretch' },
-  neutralText: { color: Brand.saffron, fontSize: 16, fontWeight: '600' },
+  neutralText: { color: Brand.accent, fontSize: 16, fontWeight: '600' },
   actions: { gap: 12, paddingTop: 24 },
   danger: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: Brand.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   dangerText: { color: Brand.danger, fontSize: 16, fontWeight: '600' },
-  sheetTitle: { color: Brand.white, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
+  sheetTitle: { color: Brand.text, fontSize: 18, fontWeight: '700', paddingHorizontal: 20, paddingTop: 16 },
   sheetNote: { color: Brand.silver, fontSize: 14, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 8 },
-});
+}));

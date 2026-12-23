@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ErrorText } from '@/components/form';
 import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Page, pageScroll } from '@/components/page';
-import { Brand } from '@/constants/brand';
+import { Brand, themed } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 
@@ -65,17 +65,17 @@ export default function ChatSounds() {
     tones.map((tone, index) => (
       <Pressable key={tone} accessibilityRole="radio" accessibilityState={{ checked: current === tone }} accessibilityLabel={`${kind === 'message' ? 'Message' : 'Call'} tone ${tone}`} style={[styles.row, index < tones.length - 1 && styles.line]} onPress={() => choose(kind, tone)}>
         <Text style={styles.label}>{tone}</Text>
-        {current === tone ? <Ionicons name="checkmark" size={22} color={Brand.saffron} /> : null}
+        {current === tone ? <Ionicons name="checkmark" size={22} color={Brand.accent} /> : null}
       </Pressable>
     ));
 
   return (
     <Page title="Notifications" back>
-      <ScrollView style={pageScroll.list} contentContainerStyle={[styles.content, pageScroll.content]}>
+      <ScrollView style={pageScroll.list} contentContainerStyle={[styles.content, pageScroll.sheet]}>
         <ErrorText message={error} />
         <View style={styles.card}>
           <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={styles.row} onPress={() => (muted ? unmute() : setSheet(true))}>
-            <Ionicons name={muted ? 'notifications-outline' : 'notifications-off-outline'} size={24} color={Brand.white} />
+            <Ionicons name={muted ? 'notifications-outline' : 'notifications-off-outline'} size={24} color={Brand.text} />
             <Text style={[styles.label, styles.flex]}>{muted ? 'Muted. Tap to unmute' : 'Mute notifications'}</Text>
           </Pressable>
         </View>
@@ -97,13 +97,13 @@ export default function ChatSounds() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   content: { gap: 12, paddingTop: 8, paddingBottom: 48 },
   flex: { flex: 1 },
   card: { backgroundColor: Brand.surface, borderRadius: 18, paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, minHeight: 52, paddingVertical: 8 },
   line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Brand.raised },
-  label: { color: Brand.white, fontSize: 16 },
-  heading: { color: Brand.white, fontSize: 17, fontWeight: '700', paddingHorizontal: 4, marginTop: 8 },
+  label: { color: Brand.text, fontSize: 16 },
+  heading: { color: Brand.text, fontSize: 17, fontWeight: '700', paddingHorizontal: 4, marginTop: 8 },
   hint: { color: Brand.gray, fontSize: 13, paddingHorizontal: 4 },
-});
+}));

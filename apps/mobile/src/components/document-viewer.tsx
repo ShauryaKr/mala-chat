@@ -3,7 +3,7 @@ import { Component, useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Brand } from '@/constants/brand';
+import { Night as Brand } from '@/constants/brand';
 import { fetchDocument, openDocument, shareFile } from '@/lib/media-cache';
 
 // The reader is the phone's built-in web view, which shows PDFs, Word/Excel/PowerPoint files and text on iPhone.
@@ -37,11 +37,11 @@ function Viewer({ uri, name, onClose }: { uri: string; name: string; onClose: ()
       <View style={styles.screen}>
         <View style={[styles.header, { paddingTop: Math.max(insets.top, 50) + 4 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.round} hitSlop={8}>
-            <Ionicons name="close" size={26} color={Brand.white} />
+            <Ionicons name="close" size={26} color={Brand.text} />
           </Pressable>
           <Text style={styles.title} numberOfLines={1}>{name}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Share or open in another app" onPress={share} style={styles.round} hitSlop={8}>
-            <Ionicons name="share-outline" size={24} color={Brand.white} />
+            <Ionicons name="share-outline" size={24} color={Brand.text} />
           </Pressable>
         </View>
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
@@ -54,7 +54,7 @@ function Viewer({ uri, name, onClose }: { uri: string; name: string; onClose: ()
                 allowingReadAccessToURL={folder}
                 allowFileAccess
                 startInLoadingState
-                renderLoading={() => <ActivityIndicator color={Brand.saffron} style={StyleSheet.absoluteFill} />}
+                renderLoading={() => <ActivityIndicator color={Brand.accent} style={StyleSheet.absoluteFill} />}
                 onError={() => setProblem('This file can’t be shown here. Use the share button to open it in another app.')}
                 style={styles.web}
               />
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.surface },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: Brand.surface },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: Brand.raised, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, color: Brand.white, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  title: { flex: 1, color: Brand.text, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   problem: { color: Brand.danger, fontSize: 14, textAlign: 'center', padding: 12 },
   body: { flex: 1 },
   web: { flex: 1, backgroundColor: '#FFFFFF' },

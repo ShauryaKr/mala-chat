@@ -3,7 +3,7 @@ import { BlurView } from 'expo-blur';
 import { useState, type ComponentRef, type ReactNode } from 'react';
 import { LayoutAnimation, Platform, Pressable, StyleSheet, TextInput, UIManager, View } from 'react-native';
 
-import { Brand } from '@/constants/brand';
+import { Brand, themed, ink } from '@/constants/brand';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);
 
@@ -11,7 +11,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 function Glass({ children, style, wide, ring }: { children: ReactNode; style: object; wide?: boolean; ring?: boolean }) {
   return (
     <View style={[styles.glass, style, ring && { borderWidth: 0 }]}>
-      <BlurView intensity={45} tint="dark" blurMethod="dimezisBlurView" style={[StyleSheet.absoluteFill, styles.blur]} />
+      <BlurView intensity={45} tint={Brand.scheme} blurMethod="dimezisBlurView" style={[StyleSheet.absoluteFill, styles.blur]} />
       <View style={[styles.above, wide && styles.aboveWide]}>{children}</View>
       {/* The saffron edge is its own rounded layer on top, so its curve is always exactly the pill's. */}
       {ring ? <View pointerEvents="none" style={styles.ring} /> : null}
@@ -52,7 +52,7 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
       {editing ? null : (
         <Pressable accessibilityRole="button" accessibilityLabel={panelOpen ? 'Show keyboard' : 'Attach'} onPress={onTogglePanel} disabled={busy}>
           <Glass style={styles.round}>
-            <Ionicons name={panelOpen ? 'keypad-outline' : 'add'} size={panelOpen ? 24 : 28} color={Brand.white} />
+            <Ionicons name={panelOpen ? 'keypad-outline' : 'add'} size={panelOpen ? 24 : 28} color={Brand.text} />
           </Glass>
         </Pressable>
       )}
@@ -79,7 +79,7 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
       {showSend ? null : (
         <Pressable accessibilityRole="button" accessibilityLabel="Take a photo or video" onPress={onCamera} disabled={busy}>
           <Glass style={styles.round}>
-            <Ionicons name="camera-outline" size={26} color={Brand.white} />
+            <Ionicons name="camera-outline" size={26} color={Brand.text} />
           </Glass>
         </Pressable>
       )}
@@ -101,9 +101,9 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  glass: { overflow: 'hidden', backgroundColor: 'rgba(22,22,26,0.62)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
+  glass: { overflow: 'hidden', backgroundColor: Brand.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: ink(0.22) },
   // Rounded itself too: inside a rounded window browsers don't clip the blur to its parent.
   blur: { borderRadius: 24, overflow: 'hidden' },
   round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
@@ -117,9 +117,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
     backgroundColor: 'transparent',
     zIndex: 1,
-    color: Brand.white,
+    color: Brand.text,
     fontSize: 16,
     paddingHorizontal: 18,
     paddingVertical: 12,
   },
-});
+}));
