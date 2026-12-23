@@ -8,7 +8,7 @@ import { BlockSheet, type BlockKind } from '@/components/block-sheet';
 import { ErrorText, LinkButton } from '@/components/form';
 import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { InfoCard, InfoRow, RoundAction } from '@/components/info-ui';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { ReportSheet } from '@/components/report-sheet';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
@@ -110,7 +110,7 @@ export default function ChatInfo() {
 
   return (
     <Page title="Chat info" back>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
         <View style={styles.head}>
           {isGroup ? (
             <View style={styles.groupIcon}><Ionicons name="people" size={44} color={Brand.saffron} /></View>

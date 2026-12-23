@@ -8,6 +8,18 @@ import { Brand } from '@/constants/brand';
 
 type Action = { label: string; icon?: keyof typeof Ionicons.glyphMap; onPress: () => void };
 
+const closeKeyboard = Platform.OS === 'web' ? undefined : () => Keyboard.dismiss();
+const EDGE = 16;
+
+/**
+ * For the main scrolling area of a page. It reaches both edges of the screen, so a thumb at the very left or right
+ * scrolls too, while the content keeps its margins.
+ */
+export const pageScroll = StyleSheet.create({
+  list: { marginHorizontal: -EDGE },
+  content: { paddingHorizontal: EDGE },
+});
+
 export function Page({ title, subtitle, back, leading, action, onTitlePress, children }: {
   title: string;
   subtitle?: string;
@@ -22,9 +34,12 @@ export function Page({ title, subtitle, back, leading, action, onTitlePress, chi
 }) {
   return (
     <SafeAreaView style={styles.safe}>
-      <Pressable accessible={false} style={styles.column} onPress={Platform.OS === 'web' ? undefined : Keyboard.dismiss}>
+      {/* Never wrap the page in a Pressable: a touch on empty space would go to it, and iOS then refuses to scroll any
+          list inside. Lists close the keyboard themselves; the header and the space behind the page do it here. */}
+      <View style={styles.column}>
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={closeKeyboard} />
         {title || back || action ? (
-        <View style={styles.header}>
+        <Pressable accessible={false} style={styles.header} onPress={closeKeyboard}>
           {back ? (
             <Pressable
               accessibilityRole="button"
@@ -53,17 +68,17 @@ export function Page({ title, subtitle, back, leading, action, onTitlePress, chi
               )}
             </Pressable>
           ))}
-        </View>
+        </Pressable>
         ) : null}
         {children}
-      </Pressable>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Brand.black },
-  column: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 16 },
+  column: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: EDGE },
   header: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 8 },
   tap: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   back: { color: Brand.white, fontSize: 32 },

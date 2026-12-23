@@ -45,24 +45,31 @@ export function PresenceProvider({ enabled, children }: { enabled: boolean; chil
 
 /** The online / last-active line for one person, or undefined when they or I have chosen not to share it. */
 export function usePresence(userId?: string): string | undefined {
-  const [data, setData] = useState<{ shown: string; at: string | null } | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [label, setLabel] = useState<{ user: string; text?: string }>();
   useEffect(() => {
     if (!userId) return;
     let alive = true;
+    let data: { shown: string; at: string | null } | null = null;
+    // Only a changed wording redraws the screen.
+    const show = () => {
+      if (!alive) return;
+      const text = data ? presenceLabel(data.shown, data.at) : undefined;
+      setLabel((old) => (old?.user === userId && old.text === text ? old : { user: userId, text }));
+    };
     const load = () => {
       supabase.rpc('person_presence', { p_user: userId }).then(({ data: rows }) => {
-        if (alive) setData((rows as { shown: string; at: string | null }[] | null)?.[0] ?? null);
+        data = (rows as { shown: string; at: string | null }[] | null)?.[0] ?? null;
+        show();
       });
     };
     load();
     const refresh = setInterval(load, 20_000);
-    const clock = setInterval(() => setNow(Date.now()), 30_000);
+    const clock = setInterval(show, 30_000);
     return () => {
       alive = false;
       clearInterval(refresh);
       clearInterval(clock);
     };
   }, [userId]);
-  return userId && data ? presenceLabel(data.shown, data.at, now) : undefined;
+  return label && label.user === userId ? label.text : undefined;
 }

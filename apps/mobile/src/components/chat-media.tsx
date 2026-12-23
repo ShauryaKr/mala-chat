@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { useVideoPoster } from '@/components/video-poster';
@@ -97,7 +98,7 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
   if (item.kind === 'image') {
     return (
       <Pressable accessibilityRole="imagebutton" accessibilityLabel="Open photo" onPress={open} {...hold} style={styles.photo}>
-        {source ? <Image source={{ uri: source }} style={styles.photo} resizeMode="cover" /> : <View style={[styles.photo, styles.loading]} />}
+        {source ? <Image source={{ uri: source, cacheKey: media.uri ? undefined : `chat-media/${item.media_path}` }} style={[styles.photo, styles.loading]} contentFit="cover" cachePolicy="memory-disk" transition={0} /> : <View style={[styles.photo, styles.loading]} />}
       </Pressable>
     );
   }
@@ -106,7 +107,7 @@ function MediaBody({ item, mine, conversation, messageId, mode, onLongPress, sho
     // A real still from the video with a play button and the length, like a photo.
     return (
       <Pressable accessibilityRole="button" accessibilityLabel="Open video" onPress={open} {...hold} style={[styles.photo, styles.hiddenTile]}>
-        {poster ? <Image source={{ uri: poster }} style={styles.photo} resizeMode="cover" /> : null}
+        {poster ? <Image source={{ uri: poster }} style={[styles.photo, styles.loading]} contentFit="cover" transition={0} /> : null}
         <View style={styles.playDisc}>
           <Ionicons name="play" size={28} color="#3A3A3E" style={styles.playNudge} />
         </View>

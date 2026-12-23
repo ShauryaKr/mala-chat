@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand, Languages } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { PressableLabel } from '@/components/pressable-label';
@@ -27,7 +27,7 @@ export default function ProfileScreen() {
   const spoken = [profile!.language, ...settings.understood.filter((code) => code !== profile!.language)];
   return (
     <Page title={profile!.username ? `@${profile!.username}` : profile!.display_name} action={{ label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }}>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
         <View style={styles.top}>
           <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} circle />
           <Stats followers={counts.followers} following={counts.following} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'following' } })} />

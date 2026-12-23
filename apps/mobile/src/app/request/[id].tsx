@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { Avatar } from '@/components/avatar';
 import { BlockSheet, type BlockKind } from '@/components/block-sheet';
 import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
 import { Brand } from '@/constants/brand';
@@ -85,7 +85,7 @@ export default function RequestScreen() {
 
   return (
     <Page title={name} back leading={<Avatar path={request.avatar_path} name={name} size={36} />}>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
         <View style={styles.intro}>
           <Avatar path={request.avatar_path} name={name} size={120} />
           <Text style={styles.big}>{name}</Text>

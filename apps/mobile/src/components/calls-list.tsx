@@ -6,7 +6,9 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
+import { pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
+import { keepSame, SMOOTH } from '@/lib/lists';
 import { clock, type Call } from '@/lib/calls';
 import { useStartCall } from '@/lib/start-call';
 import { supabase } from '@/lib/supabase';
@@ -36,7 +38,7 @@ export function CallsList() {
   const load = useCallback(async () => {
     const { data, error: failed } = await supabase.rpc('call_list');
     setError(failed?.message ?? '');
-    if (!failed) setCalls(data as Call[]);
+    if (!failed) setCalls(keepSame<Call[] | undefined>(data as Call[]));
   }, []);
 
   useFocusEffect(
@@ -68,9 +70,9 @@ export function CallsList() {
           ) : null}
         </View>
       ) : null}
-      <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+      <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={calls ?? []}
-        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
+        contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE }, pageScroll.content]}
         keyExtractor={(call) => call.call_id}
         ListEmptyComponent={
           <Text style={styles.muted}>{calls ? 'No calls yet. Open a chat and tap the phone icon.' : 'Loading…'}</Text>

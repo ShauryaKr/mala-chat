@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
 import { Brand } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
@@ -79,7 +79,7 @@ export default function Notifications() {
 
   return (
     <Page title="Notifications" back>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
         <ErrorText message={error} />
         {items === undefined ? (
           error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />

@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
 import { Brand } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
@@ -83,7 +83,7 @@ export default function Requests() {
           </Pressable>
         ))}
       </View>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
         <Text style={styles.note}>Open a chat to get more info about who’s messaging you. They won’t know that you’ve seen it until you accept.</Text>
         <Pressable accessibilityRole="link" style={styles.linkTap} onPress={() => router.push('/settings')}>
           <Text style={styles.link}>Decide who can message you</Text>

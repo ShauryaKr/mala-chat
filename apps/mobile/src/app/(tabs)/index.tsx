@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { DEMO_POSTS, feedAspect, type DemoPost } from '@/lib/demo-posts';
 import { badgeText } from '@/lib/unread';
@@ -127,7 +127,7 @@ export default function Home() {
           ) : null}
         </Pressable>
       </View>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }} showsVerticalScrollIndicator={false}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE }, pageScroll.content]} showsVerticalScrollIndicator={false}>
         <Beads />
         <Text style={styles.demo}>Demo layout: posts and stories are coming soon.</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>

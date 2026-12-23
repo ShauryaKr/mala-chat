@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { loadRecents, type RecentPerson } from '@/lib/recent-searches';
 import { useSession } from '@/lib/session';
@@ -76,7 +76,7 @@ export default function NewGroup() {
 
   return (
     <Page title="New group" back>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
         <Field value={name} onChangeText={setName} placeholder="Group name" maxLength={50} accessibilityLabel="Group name" />
         <Field value={about} onChangeText={setAbout} placeholder="What is this group about? (optional)" maxLength={300} multiline style={styles.about} accessibilityLabel="Description" />
 

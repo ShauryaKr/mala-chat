@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle, View } from 'react-native';
+import { Pressable, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { hostOf, openLink, splitLinks, type LinkPreview } from '@/lib/link-preview';
@@ -40,7 +41,7 @@ function Picture({ image, style, iconSize }: { image: string | null | undefined;
   }
   return (
     <View style={[style, styles.pictureBack]}>
-      <Image source={{ uri: image }} onError={() => setBroken(true)} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image source={{ uri: image }} onError={() => setBroken(true)} style={StyleSheet.absoluteFill} contentFit="cover" />
     </View>
   );
 }
@@ -57,7 +58,7 @@ export function LinkCard({ preview, mine, onLongPress }: { preview: LinkPreview;
       <View style={styles.hostRow}>
         <Ionicons name="link" size={15} color={mine ? Brand.onSaffron : Brand.silver} />
         <Text style={[styles.cardHost, ink]} numberOfLines={1}>{host}</Text>
-        {wide && preview.icon ? <Image source={{ uri: preview.icon }} style={styles.siteIcon} resizeMode="contain" /> : null}
+        {wide && preview.icon ? <Image source={{ uri: preview.icon }} style={styles.siteIcon} contentFit="contain" /> : null}
       </View>
     </>
   );

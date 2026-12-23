@@ -16,11 +16,11 @@ export function Avatar({ path, uri, name, size = 44, bucket = 'avatars', circle 
   /** A full circle, for profile photos. Everywhere else photos are rounded squares. */
   circle?: boolean;
 }) {
-  const [, redraw] = useState(0);
+  const [, setLink] = useState<string>();
   const [onPhone, setOnPhone] = useState<{ path: string; uri: string }>();
 
-  // Redraw when a link arrives or a new photo is chosen anywhere in the app.
-  useEffect(() => subscribeAvatars(() => redraw((n) => n + 1)), []);
+  // Redraw when this photo's link arrives or a new photo is chosen anywhere in the app.
+  useEffect(() => (path ? subscribeAvatars(() => setLink(knownAvatar(bucket, path)?.uri)) : undefined), [path, bucket]);
 
   useEffect(() => {
     if (!path || uri) return;

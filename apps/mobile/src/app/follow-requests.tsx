@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText, Field } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { SmallButton } from '@/components/small-button';
 import { Brand } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
@@ -60,7 +60,7 @@ export default function FollowRequests() {
       action={{ label: managing ? 'Cancel' : 'Manage', onPress: () => { setManaging(!managing); setPicked([]); } }}>
       <Field value={search} onChangeText={setSearch} placeholder="Search username or display name" autoCapitalize="none" autoCorrect={false} accessibilityLabel="Search follow requests" />
       <ErrorText message={error} />
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
         {people === undefined ? (
           error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />
         ) : matches.length === 0 ? (

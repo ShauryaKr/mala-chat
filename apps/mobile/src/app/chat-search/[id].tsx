@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text } from 'react-native';
 
 import { Field } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
+import { SMOOTH } from '@/lib/lists';
 import { supabase } from '@/lib/supabase';
 
 type Hit = { id: string; original_text: string | null; created_at: string };
@@ -49,12 +50,12 @@ export default function ChatSearch() {
     <Page title="Search chat" back>
       <Field value={text} onChangeText={setText} placeholder="Search this chat" autoFocus autoCapitalize="none" autoCorrect={false} accessibilityLabel="Search this chat" />
       {error ? <Text style={styles.hint}>{error}</Text> : key.length < 2 ? <Text style={styles.hint}>Type at least 2 letters.</Text> : !list ? <Text style={styles.hint}>Searching…</Text> : list.length === 0 ? <Text style={styles.hint}>No messages found. This searches the words as they were written, not translations.</Text> : null}
-      <FlatList
+      <FlatList {...SMOOTH} style={pageScroll.list}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         data={list ?? []}
         keyExtractor={(hit) => hit.id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, pageScroll.content]}
         renderItem={({ item }) => (
           <Pressable accessibilityRole="button" accessibilityLabel={`Open message: ${item.original_text}`} style={styles.row} onPress={() => open(item)}>
             <Text style={styles.date}>{new Date(item.created_at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>

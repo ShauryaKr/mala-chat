@@ -48,7 +48,7 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
   };
   const showSend = typing || editing || !hasMic;
   return (
-    <View style={styles.bar}>
+    <View style={styles.bar} pointerEvents="box-none">
       {editing ? null : (
         <Pressable accessibilityRole="button" accessibilityLabel={panelOpen ? 'Show keyboard' : 'Attach'} onPress={onTogglePanel} disabled={busy}>
           <Glass style={styles.round}>

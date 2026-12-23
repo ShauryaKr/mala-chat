@@ -1,13 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassBack, GlassPill } from '@/components/glass-bars';
 import { useVideoPoster } from '@/components/video-poster';
 import { MediaViewer } from '@/components/media-viewer';
 import { Brand } from '@/constants/brand';
+import { SMOOTH } from '@/lib/lists';
 import { sizeText, useSignedUrl } from '@/lib/media';
 import { useDocumentOpener } from '@/components/document-viewer';
 import { cachedUri, sourceFor, useCacheVersion } from '@/lib/media-cache';
@@ -52,7 +54,7 @@ function Tile({ row, chat, onOpen }: { row: Row; chat: string; onOpen: (kind: 'i
   };
   return (
     <Pressable accessibilityRole="imagebutton" accessibilityLabel={row.kind === 'video' ? 'Open video' : 'Open photo'} onPress={open} style={styles.tile}>
-      {row.kind === 'image' && source ? <Image source={{ uri: source }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, styles.empty]} />}
+      {row.kind === 'image' && source ? <Image source={{ uri: source, cacheKey: local ? undefined : `chat-media/${row.media_path}` }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={0} /> : poster ? <Image source={{ uri: poster }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} /> : <View style={[StyleSheet.absoluteFill, styles.empty]} />}
       {row.kind === 'video' ? (
         <View style={styles.videoTag}>
           <Ionicons name="videocam" size={18} color={Brand.white} />
@@ -139,7 +141,7 @@ export default function ChatMedia() {
   const top = insets.top + 8;
   return (
     <View style={styles.screen}>
-      <FlatList
+      <FlatList {...SMOOTH}
         key={tab}
         data={entries}
         numColumns={tab === 'media' ? COLUMNS : 1}

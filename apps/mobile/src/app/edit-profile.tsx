@@ -5,7 +5,7 @@ import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field } from '@/components/form';
 import { LanguagePicker } from '@/components/language-picker';
 import { UsernameField } from '@/components/username-field';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { pickPhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { useSession } from '@/lib/session';
@@ -64,7 +64,7 @@ export default function EditProfile() {
 
   return (
     <Page title="Edit profile" back>
-      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, pageScroll.content]} keyboardShouldPersistTaps="handled">
         <Pressable accessibilityRole="button" style={styles.photo} onPress={async () => setPhoto((await pickPhoto()) ?? photo)}>
           <Avatar path={profile!.avatar_path} uri={photo?.uri} name={name} size={96} />
           <Text style={styles.link}>Change photo</Text>

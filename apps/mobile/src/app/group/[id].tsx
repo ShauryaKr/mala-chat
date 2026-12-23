@@ -6,8 +6,9 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
+import { SMOOTH } from '@/lib/lists';
 import { languageName } from '@/lib/calls';
 import { useLiveReload } from '@/lib/live';
 import { type RecentPerson } from '@/lib/recent-searches';
@@ -135,12 +136,12 @@ export default function GroupInfo() {
 
   return (
     <Page title="Group" back>
-      <FlatList
+      <FlatList {...SMOOTH} style={pageScroll.list}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         data={members}
         keyExtractor={(m) => m.user_id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, pageScroll.content]}
         ListHeaderComponent={
           <View style={styles.head}>
             <View style={styles.icon}><Ionicons name="people" size={44} color={Brand.saffron} /></View>

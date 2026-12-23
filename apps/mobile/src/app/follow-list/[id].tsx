@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { languageName } from '@/lib/calls';
 import { useLiveReload } from '@/lib/live';
@@ -33,7 +33,7 @@ export default function FollowList() {
 
   return (
     <Page title={which === 'followers' ? 'Followers' : 'Following'} back>
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
         <ErrorText message={error} />
         {people === undefined ? (
           error ? null : <ActivityIndicator color={Brand.saffron} style={styles.wait} />

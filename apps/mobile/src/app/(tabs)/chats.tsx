@@ -6,9 +6,10 @@ import { FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
+import { keepSame, SMOOTH } from '@/lib/lists';
 import { useLiveReload } from '@/lib/live';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -43,7 +44,7 @@ function ChatsList() {
   const load = useCallback(async () => {
     const { data, error: failed } = await supabase.rpc('chat_list');
     setError(failed?.message ?? '');
-    if (!failed) setChats(data as Chat[]);
+    if (!failed) setChats(keepSame<Chat[] | undefined>(data as Chat[]));
     const asked = await supabase.rpc('message_requests');
     if (!asked.error) setRequests((asked.data as unknown[] | null)?.length ?? 0);
     const held = await supabase.rpc('restricted_chats');
@@ -138,9 +139,9 @@ function ChatsList() {
           </>
         ) : null}
       </GlassModal>
-      <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+      <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={chats ?? []}
-        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
+        contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE }, pageScroll.content]}
         keyExtractor={(chat) => chat.conversation_id}
         ListHeaderComponent={
           requests > 0 || restricted > 0 ? (

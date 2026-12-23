@@ -7,7 +7,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, LinkButton } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
 import { Stats } from '@/components/stats';
@@ -157,7 +157,7 @@ export default function PersonScreen() {
       {person === undefined || (person === null && safety === undefined) ? (
         <ActivityIndicator color={Brand.saffron} style={styles.wait} />
       ) : safety?.block_kind ? (
-        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
           <View style={styles.top}>
             <Avatar path={safety.avatar_path} name="?" size={88} circle />
             <Stats posts={0} followers={0} following={0} />
@@ -184,7 +184,7 @@ export default function PersonScreen() {
           <ErrorText message={error} />
         </View>
       ) : (
-        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
           {relation?.asked_me && person.id !== profile!.id ? (
             <View style={styles.asked} accessibilityLabel={`${person.display_name} requested to follow you`}>
               <Text style={styles.askedText}>

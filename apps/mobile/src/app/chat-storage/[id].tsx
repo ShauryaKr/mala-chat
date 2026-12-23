@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassBack, GlassPill } from '@/components/glass-bars';
 import { Brand } from '@/constants/brand';
+import { SMOOTH } from '@/lib/lists';
 import { sizeText } from '@/lib/media';
 import { cachedBytes, cachedUri, canCache, removeDownloaded, useCacheVersion } from '@/lib/media-cache';
 import { supabase } from '@/lib/supabase';
@@ -79,7 +81,7 @@ export default function ChatStorage() {
           <Text style={styles.note}>The website doesn’t keep copies of media. Use the phone app to manage storage. On the website, right-click a photo or file to download it.</Text>
         </View>
       ) : (
-        <FlatList
+        <FlatList {...SMOOTH}
           data={cells}
           numColumns={COLUMNS}
           keyExtractor={(cell) => cell.id}
@@ -98,7 +100,7 @@ export default function ChatStorage() {
                 disabled={!selecting || !here}
                 onPress={() => toggle(item)}
                 style={[styles.cell, selecting && !here && styles.dim]}>
-                {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : (
+                {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} /> : (
                   <View style={styles.empty}><Ionicons name={item.kind === 'image' ? 'image-outline' : item.kind === 'video' ? 'videocam-outline' : 'document-text-outline'} size={34} color={Brand.gray} /></View>
                 )}
                 <Text style={styles.size}>{sizeText(item.media_size)}</Text>

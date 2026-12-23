@@ -5,9 +5,10 @@ import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Brand } from '@/constants/brand';
+import { keepSame, SMOOTH } from '@/lib/lists';
 import { supabase } from '@/lib/supabase';
 import { NearbyCommunities } from '@/components/nearby-communities';
 import { leavesText, useHyperlocal } from '@/lib/hyperlocal';
@@ -60,7 +61,7 @@ export default function Communities() {
   const load = useCallback(async (text: string) => {
     const { data, error: failed } = await supabase.rpc('list_communities', { p_query: text.trim() || null });
     setError(failed?.message ?? '');
-    if (!failed) setFound({ query: text, list: data as Community[] });
+    if (!failed) setFound(keepSame<{ query: string; list: Community[] } | undefined>({ query: text, list: data as Community[] }));
   }, []);
 
   // Reload when the tab comes into view, and a moment after typing stops.
@@ -107,10 +108,10 @@ export default function Communities() {
           />
         </View>
         <ErrorText message={error} />
-        <FlatList keyboardDismissMode="on-drag"
+        <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag"
           data={rows}
           keyExtractor={(row) => row.key}
-          contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + 60 }}
+          contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE + 60 }, pageScroll.content]}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={<NearbyCommunities />}
           refreshing={pulling}

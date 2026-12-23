@@ -240,23 +240,46 @@ export async function uploadToChat(
   return path;
 }
 
-/** A link that works for an hour, for a file in a private bucket. */
+const links = new Map<string, { url: string; until: number }>();
+const asking = new Map<string, Promise<string | undefined>>();
+const savedLink = (key: string) => {
+  const found = links.get(key);
+  return found && found.until > Date.now() ? found.url : undefined;
+};
+function signedLink(bucket: 'chat-media' | 'voice', path: string): Promise<string | undefined> {
+  const key = `${bucket}/${path}`;
+  const saved = savedLink(key);
+  if (saved) return Promise.resolve(saved);
+  const running = asking.get(key);
+  if (running) return running;
+  const request = supabase.storage
+    .from(bucket)
+    .createSignedUrl(path, 3600)
+    .then(({ data }) => {
+      if (data) links.set(key, { url: data.signedUrl, until: Date.now() + 50 * 60_000 });
+      return data?.signedUrl;
+    })
+    .finally(() => asking.delete(key));
+  asking.set(key, request);
+  return request;
+}
+
+/** A link that works for an hour, for a file in a private bucket. Reused, so scrolling back to a photo shows it at once. */
 export function useSignedUrl(bucket: 'chat-media' | 'voice', path: string | null) {
-  const [url, setUrl] = useState<string>();
+  const key = path ? `${bucket}/${path}` : '';
+  const [got, setGot] = useState<{ key: string; url?: string }>(() => ({ key, url: savedLink(key) }));
   useEffect(() => {
     if (!path) return;
     let alive = true;
-    supabase.storage
-      .from(bucket)
-      .createSignedUrl(path, 3600)
-      .then(({ data }) => {
-        if (alive) setUrl(data?.signedUrl);
-      });
+    signedLink(bucket, path).then(
+      (url) => alive && setGot((old) => (old.key === key && old.url === url ? old : { key, url })),
+      () => undefined,
+    );
     return () => {
       alive = false;
     };
-  }, [bucket, path]);
-  return url;
+  }, [bucket, path, key]);
+  return path && got.key === key ? got.url : undefined;
 }
 
 export const sizeText = (bytes: number | null) =>

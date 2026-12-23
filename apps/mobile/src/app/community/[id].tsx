@@ -4,8 +4,9 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
+import { SMOOTH } from '@/lib/lists';
 import { languageName } from '@/lib/calls';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -82,10 +83,10 @@ export default function CommunityInfo() {
   const title = info?.name ?? name ?? 'Community';
   return (
     <Page title="Community" back>
-      <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+      <FlatList {...SMOOTH} style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         data={members}
         keyExtractor={(m) => m.user_id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, pageScroll.content]}
         ListHeaderComponent={
           <View style={styles.head}>
             <Avatar path={info?.avatar_path} name={title} size={88} bucket="community-avatars" />

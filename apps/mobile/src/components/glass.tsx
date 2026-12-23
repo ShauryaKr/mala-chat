@@ -9,12 +9,11 @@ import { Brand } from '@/constants/brand';
 export function GlassModal({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close menu" style={styles.shade} onPress={onClose}>
-        {/* The inner view swallows taps so pressing a panel doesn't close the menu. */}
-        <Pressable style={styles.stack} onPress={() => {}} accessible={false}>
-          {children}
-        </Pressable>
-      </Pressable>
+      {/* The close area sits behind the panels, not around them, so lists inside a panel scroll from anywhere. */}
+      <View style={styles.shade}>
+        <Pressable accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={styles.stack} pointerEvents="box-none">{children}</View>
+      </View>
     </Modal>
   );
 }

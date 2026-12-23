@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ErrorText } from '@/components/form';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { REPORT_REASONS } from '@/components/report-sheet';
 import { Brand } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
@@ -50,7 +50,7 @@ export default function MyReportsScreen() {
       {reports === undefined ? (
         <ActivityIndicator color={Brand.saffron} style={styles.wait} />
       ) : (
-        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.content]}>
           <Text style={styles.hint}>Reports you sent. The other person is never told it was you.</Text>
           {reports.length === 0 ? <Text style={styles.hint}>You haven’t reported anyone.</Text> : null}
           {reports.map((report) => {

@@ -6,7 +6,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { BlockedPeople } from '@/components/blocked-people';
 import { GlassDialog } from '@/components/glass';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Section } from '@/components/section';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { UsageBar } from '@/components/usage';
@@ -131,7 +131,7 @@ export default function SettingsScreen() {
 
   return (
     <Page title="Settings" back>
-      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, pageScroll.content]} keyboardShouldPersistTaps="handled">
         <Section title="Account">
           {phone ? (
             <View>

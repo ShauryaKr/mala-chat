@@ -1,67 +1,45 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChatMedia } from '@/components/chat-media';
+import { MessageBubble, MessageRow, type BubbleActions, type BubbleData, type Message } from '@/components/message-bubble';
 import { prepareVideo } from '@/lib/video-edit';
 import { AttachPanel } from '@/components/attach-panel';
 import { ComposerBar } from '@/components/composer-bar';
 import { LiftedMenu, type Rect } from '@/components/lifted-menu';
 import { MediaPreview } from '@/components/media-preview';
 import { WebCamera } from '@/components/web-camera';
-import { LinkCard, LinkPreviewBar, LinkText } from '@/components/link-text';
+import { LinkPreviewBar } from '@/components/link-text';
 import { ReportSheet } from '@/components/report-sheet';
 import { GlassDialog, GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Button, ErrorText, LinkButton } from '@/components/form';
-import { Page } from '@/components/page';
-import { Ticks, type TickState } from '@/components/ticks';
+import { Page, pageScroll } from '@/components/page';
+import type { TickState } from '@/components/ticks';
 import { UsageBar } from '@/components/usage';
 import { Brand } from '@/constants/brand';
 import { languageName, TRANSLATION_WARNING } from '@/lib/calls';
 import { canPickFiles, canRecord, MAX_AT_ONCE, pickFiles, pickPhotos, pickVideos, preparePhoto, resolveGallery, takeWithCamera, uploadToChat, type Attachment, type GalleryAsset, type Picked } from '@/lib/media';
-import { emojiOnly, emojiSize } from '@/lib/emoji';
 import { usePresence } from '@/lib/presence';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
+import { keepSame } from '@/lib/lists';
 import { useLiveReload } from '@/lib/live';
 import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
 import { tick } from '@/lib/haptics';
-import { fetchPreview, firstUrl, isOnlyLink, looksFinished, type LinkPreview } from '@/lib/link-preview';
+import { fetchPreview, firstUrl, looksFinished, type LinkPreview } from '@/lib/link-preview';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { useUsage } from '@/lib/translation';
 
-type Message = {
-  id: string;
-  sender_id: string;
-  kind: 'text' | 'voice' | 'image' | 'video' | 'file';
-  original_text: string | null;
-  original_language: string;
-  audio_path: string | null;
-  media_path: string | null;
-  media_name: string | null;
-  media_type?: string | null;
-  media_size: number | null;
-  duration_seconds: number | null;
-  edited_at: string | null;
-  deleted_at: string | null;
-  reply_to: string | null;
-  forwarded: boolean;
-  link_preview?: LinkPreview | null;
-  created_at: string;
-};
 const COLUMNS =
   'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_type, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, link_preview, created_at';
 
-// The recorder and the player need expo-audio, which an older phone app may not have.
+// The recorder needs expo-audio, which an older phone app may not have.
 const Recorder = canRecord
   ? (require('@/components/voice-recorder') as typeof import('@/components/voice-recorder')).VoiceRecorder
-  : undefined;
-const Player = canRecord
-  ? (require('@/components/voice-player') as typeof import('@/components/voice-player')).VoicePlayer
   : undefined;
 type Row = Message & { message_translations?: { language: string; body: string }[] };
 
@@ -74,6 +52,10 @@ type Member = { user_id: string; display_name: string; avatar_path: string | nul
 const VIEWABILITY = { itemVisiblePercentThreshold: 40, minimumViewTime: 250 };
 const EMPTY_CONTENT = { original_text: null, audio_path: null, media_path: null, media_name: null, media_size: null, duration_seconds: null };
 
+const forwardable = (m: Message) =>
+  !m.deleted_at && (m.kind === 'text' ? !!m.original_text : m.kind === 'voice' ? !!m.audio_path : !!m.media_path);
+const rowKey = (row: BubbleData) => row.item.id;
+
 /** A short, readable reason why the translate function failed. */
 function reasonOf(problem: unknown) {
   const status = (problem as { context?: { status?: unknown } } | null)?.context?.status;
@@ -85,12 +67,22 @@ function reasonOf(problem: unknown) {
   return 'Try again';
 }
 
-/** Newest first, without duplicates. */
+const FIELDS = COLUMNS.split(', ') as (keyof Message)[];
+const sameMessage = (a: Message, b: Message) => FIELDS.every((f) => (a[f] ?? null) === (b[f] ?? null) || (f === 'link_preview' && JSON.stringify(a[f]) === JSON.stringify(b[f])));
+
+/** Newest first, without duplicates. A message that didn't change stays the very same object, so it isn't drawn again. */
 function merge(current: Message[], incoming: Message[]) {
-  const byId = new Map([...current, ...incoming].map((m) => [m.id, m]));
+  const byId = new Map(current.map((m) => [m.id, m]));
+  let changed = false;
+  for (const m of incoming) {
+    const old = byId.get(m.id);
+    if (old && sameMessage(old, m)) continue;
+    byId.set(m.id, m);
+    changed = true;
+  }
+  if (!changed) return current;
   return [...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
-
 export default function Chat() {
   const { id, name, community, group, at } = useLocalSearchParams<{ id: string; name?: string; community?: string; group?: string; at?: string }>();
   // A community is a group chat. Everything else works as in a one-to-one chat.
@@ -122,9 +114,13 @@ export default function Chat() {
   const [progress, setProgress] = useState('');
   const [menu, setMenu] = useState<{ item: Message; confirm?: boolean; note?: string; rect?: Rect } | null>(null);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
+  // Only automatic translation needs to know what is on screen, so wait until the scrolling settles.
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: { key: string }[] }) => {
-    setVisible(Object.fromEntries(viewableItems.map((v) => [v.key, true])));
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => setVisible(keepSame<Record<string, boolean>>(Object.fromEntries(viewableItems.map((v) => [v.key, true])))), 250);
   }, []);
+  useEffect(() => () => clearTimeout(settle.current), []);
   const [editing, setEditing] = useState<Message | null>(null);
   const [error, setError] = useState('');
   const [peer, setPeer] = useState<{ language: string }>();
@@ -142,7 +138,7 @@ export default function Chat() {
   const [forwardList, setForwardList] = useState<{ conversation_id: string; name: string }[]>();
   const [chosen, setChosen] = useState<string[]>([]);
   const [search, setSearch] = useState('');
-  const listRef = useRef<FlatList<Message>>(null);
+  const listRef = useRef<FlatList<BubbleData>>(null);
   const [notice, setNotice] = useState('');
   const triedMembers = useRef('');
   const startCall = useStartCall(setError);
@@ -196,17 +192,20 @@ export default function Chat() {
     setMessages((current) => merge(current, rows));
     setTranslations((current) => {
       const next = { ...current };
+      let changed = false;
       for (const row of rows) {
         const saved = row.message_translations?.find((t) => t.language === language);
-        if (saved) next[row.id] = saved.body;
+        if (!saved || next[row.id] === saved.body) continue;
+        next[row.id] = saved.body;
+        changed = true;
       }
-      return next;
+      return changed ? next : current;
     });
   }, [id, language]);
 
   const loadReactions = useCallback(async () => {
     const { data } = await supabase.rpc('chat_reactions', { p_conversation: id });
-    if (data) setReactions(data as Reaction[]);
+    if (data) setReactions(keepSame(data as Reaction[]));
   }, [id]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -307,7 +306,7 @@ export default function Chat() {
   const showTicks = !isCommunity || isGroup;
   const loadReceipts = useCallback(() => {
     if (!showTicks) return;
-    supabase.rpc('chat_receipts', { p_conversation: id }).then(({ data }) => setReceipts((data as Receipts[] | null)?.[0] ?? null));
+    supabase.rpc('chat_receipts', { p_conversation: id }).then(({ data }) => setReceipts(keepSame((data as Receipts[] | null)?.[0] ?? null)));
   }, [id, showTicks]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -326,7 +325,7 @@ export default function Chat() {
 
   const loadMembers = useCallback(async () => {
     const { data } = await supabase.rpc(isGroup ? 'group_members_list' : 'community_members_list', { p_conversation: id });
-    if (data) setMembers(data as Member[]);
+    if (data) setMembers(keepSame(data as Member[]));
   }, [id, isGroup]);
   useLiveReload(() => {
     if (isGroup) loadMembers();
@@ -605,8 +604,6 @@ export default function Chat() {
     loadReactions();
   }
 
-  const forwardable = (m: Message) =>
-    !m.deleted_at && (m.kind === 'text' ? !!m.original_text : m.kind === 'voice' ? !!m.audio_path : !!m.media_path);
   function startSelect(message: Message) {
     setMenu(null);
     setReplyTo(null);
@@ -719,27 +716,8 @@ export default function Chat() {
     listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
   }
 
-  /** While choosing messages to forward, each row gets a circle on its left. */
-  const withSelect = (item: Message, bubble: ReactNode) => {
-    if (!selected) return bubble;
-    const can = forwardable(item);
-    const on = selected.includes(item.id);
-    return (
-      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: !can }} accessibilityLabel={`Select message${can ? '' : ' (can’t be forwarded)'}`} onPress={() => toggleSelect(item)} style={styles.selectRow}>
-        <View style={[styles.tick, on && styles.tickOn, !can && styles.tickOff]}>{on ? <Ionicons name="checkmark" size={16} color={Brand.onSaffron} /> : null}</View>
-        <View style={styles.selectBody} pointerEvents="none">{bubble}</View>
-      </Pressable>
-    );
-  };
-
   const canEdit = (m: Message) =>
     m.sender_id === me && !m.deleted_at && m.kind !== 'voice' && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS;
-  // Long-press on a phone, right-click on the website.
-  const menuProps = (m: Message) =>
-    (Platform.OS === 'web'
-      ? { onContextMenu: (event: { preventDefault: () => void }) => { event.preventDefault(); openMenu(m); } }
-      : {}) as object;
-
   const bubbleRefs = useRef<Record<string, ComponentRef<typeof View> | null>>({});
   /** Holding a message: a tiny vibration, then the menu with the message lifted forward where it was. */
   const openMenu = (item: Message) => {
@@ -752,152 +730,73 @@ export default function Chat() {
     }
   };
 
-  /** One message bubble. `lifted` is the copy shown floating above the blur while the menu is open. */
-  const renderBubble = (item: Message, lifted = false): ReactNode => {
+  // The bubbles always get this same object, which calls whatever the screen's latest functions are.
+  const latest = useRef({ openMenu, jumpTo, react, toggleSelect });
+  useEffect(() => {
+    latest.current = { openMenu, jumpTo, react, toggleSelect };
+  });
+  const [actions] = useState<BubbleActions>(() => ({
+    openMenu: (item) => latest.current.openMenu(item),
+    jumpTo: (messageId) => latest.current.jumpTo(messageId),
+    react: (item, emoji) => latest.current.react(item, emoji),
+    toggleSelect: (item) => latest.current.toggleSelect(item),
+    register: (messageId, node) => {
+      if (node) bubbleRefs.current[messageId] = node;
+      else delete bubbleRefs.current[messageId];
+    },
+    showOriginal: (messageId, on) => setOriginals((c) => ({ ...c, [messageId]: on })),
+    translate: (messageId) => {
+      setFailed((c) => ({ ...c, [messageId]: '' }));
+      setWanted((c) => ({ ...c, [messageId]: true }));
+    },
+  }));
+
+  const describe = (item: Message): BubbleData => {
     const mine = item.sender_id === me;
     const translated = mine ? undefined : translations[item.id];
-    const original = originals[item.id];
     const needs = translatable(item);
-    // Only emoji: one alone sits big with no bubble, several sit big in a snug bubble.
-    const emojis = item.kind === 'text' && !item.reply_to && !item.forwarded && !item.link_preview ? emojiOnly(item.original_text) : 0;
-    const clock = new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const meta = (onDark: boolean) => (
-      <View style={styles.meta}>
-        <Text style={[styles.time, mine && !onDark && styles.timeMine]}>{clock}</Text>
-        {mine && showTicks ? <Ticks state={tickFor(item)} onDark={onDark} /> : null}
-      </View>
-    );
-    // Only a message in another language gets a visible link. In your own language, use the hold menu.
-    const differs = !readable(item.original_language);
-    const waiting = item.id === next || wanted[item.id];
-    const voice = item.kind === 'voice';
-    // Text, and the caption of a photo, video or file. A voice note has only its translation.
-    const text = !voice;
-    const same = !!translated && translated === item.original_text;
-    const shown = !same && !!translated && !(text && original);
-    const body = text ? (translated && !original ? translated : item.original_text) : translated;
-    const noteStyle = [styles.note, mine && styles.noteMine];
-    const link = (label: string, onPress: () => void) => (
-      <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6}>
-        <Text style={styles.link}>{label}</Text>
-      </Pressable>
-    );
-    if (item.deleted_at) {
-      return (
-        <Pressable
-          onLongPress={lifted ? undefined : () => openMenu(item)}
-          {...(lifted ? {} : menuProps(item))}
-          ref={lifted ? undefined : (node: ComponentRef<typeof View> | null) => { bubbleRefs.current[item.id] = node; }}
-          style={[styles.bubble, styles.deleted, mine ? styles.mineSide : styles.theirs, lifted && styles.liftedBubble]}>
-          <Text style={styles.deletedText}>This message was deleted</Text>
-        </Pressable>
-      );
-    }
-    if (emojis === 1) {
-      return (
-        <Pressable
-          onLongPress={lifted ? undefined : () => openMenu(item)}
-          delayLongPress={350}
-          {...(lifted ? {} : menuProps(item))}
-          ref={lifted ? undefined : (node: ComponentRef<typeof View> | null) => { bubbleRefs.current[item.id] = node; }}
-          style={[styles.bigEmoji, mine ? styles.mineSide : styles.theirs, styles.noBackground, lifted && styles.liftedBubble]}>
-          <Text style={{ fontSize: emojiSize(1), lineHeight: emojiSize(1) + 14 }}>{item.original_text?.trim()}</Text>
-          <View style={styles.timePill}>{meta(true)}</View>
-          {(() => {
-            const reacted = reactions.filter((r) => r.message_id === item.id);
-            if (!reacted.length) return null;
-            const groups = REACTIONS.map((e) => [e, reacted.filter((r) => r.emoji === e)] as const).filter(([, list]) => list.length);
-            return (
-              <View style={[styles.chips, mine ? styles.chipsMine : styles.chipsTheirs, styles.chipsBig]}>
-                {groups.map(([emoji, list]) => (
-                  <View key={emoji} style={styles.chip}>
-                    <Text style={styles.chipText}>{emoji}{list.length > 1 ? ` ${list.length}` : ''}</Text>
-                  </View>
-                ))}
-              </View>
-            );
-          })()}
-        </Pressable>
-      );
-    }
-    return (
-      <Pressable
-        onLongPress={lifted ? undefined : () => openMenu(item)}
-        delayLongPress={350}
-        {...(lifted ? {} : menuProps(item))}
-        ref={lifted ? undefined : (node: ComponentRef<typeof View> | null) => { bubbleRefs.current[item.id] = node; }}
-        style={[styles.bubble, mine ? styles.mine : styles.theirs, lifted && styles.liftedBubble, emojis > 1 && styles.emojiBubble, reactions.some((r) => r.message_id === item.id) && styles.withReactions]}>
-        {isCommunity && !mine && memberName(item.sender_id) ? (
-          <Text style={styles.sender}>{memberName(item.sender_id)}</Text>
-        ) : null}
-        {item.forwarded ? <Text style={noteStyle}>↪ Forwarded</Text> : null}
-        {item.reply_to ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Go to the original message" onPress={() => jumpTo(item.reply_to!)} style={[styles.quote, mine && styles.quoteMine]}>
-            {find(item.reply_to) ? (
-              <>
-                <Text style={[styles.quoteName, mine && styles.textMine]} numberOfLines={1}>{senderName(find(item.reply_to)!)}</Text>
-                <Text style={[styles.quoteText, mine && styles.textMine]} numberOfLines={2}>{preview(find(item.reply_to)!)}</Text>
-              </>
-            ) : (
-              <Text style={[styles.quoteText, mine && styles.textMine]}>Original message unavailable</Text>
-            )}
-          </Pressable>
-        ) : null}
-        {voice ? (
-          Player && item.audio_path ? (
-            <Player path={item.audio_path} seconds={item.duration_seconds} mine={mine} />
-          ) : (
-            <Text style={[styles.text, mine && styles.textMine]}>Voice note · update the app to play it</Text>
-          )
-        ) : null}
-        {item.kind === 'image' || item.kind === 'video' || item.kind === 'file' ? (
-          <ChatMedia item={{ ...item, kind: item.kind }} mine={mine} conversation={id} messageId={item.id} mode={mediaMode} onLongPress={lifted ? undefined : () => openMenu(item)} />
-        ) : null}
-        {needs && translated && !same && text
-          ? link(original ? 'Translate' : 'Show original', () => setOriginals((c) => ({ ...c, [item.id]: !original })))
-          : needs && !translated && failed[item.id]
-            ? link(`Couldn’t translate · ${failed[item.id]} · Retry`, () => {
-                setFailed((c) => ({ ...c, [item.id]: '' }));
-                setWanted((c) => ({ ...c, [item.id]: true }));
-              })
-            : needs && !translated && waiting
-              ? <Text style={noteStyle}>Translating…</Text>
-              : needs && !translated && differs && !out
-                ? link('Translate', () => setWanted((c) => ({ ...c, [item.id]: true })))
-                : null}
-        {item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url ? (
-          <LinkCard preview={item.link_preview} mine={mine} onLongPress={lifted ? undefined : () => openMenu(item)} />
-        ) : null}
-        {emojis > 1 ? <Text style={{ fontSize: emojiSize(emojis), lineHeight: emojiSize(emojis) + 8 }}>{item.original_text?.trim()}</Text> : null}
-        {!emojis && body && !(item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url && isOnlyLink(body)) ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={lifted ? undefined : () => openMenu(item)} /> : null}
-        {same ? <Text style={noteStyle}>Already in your language</Text> : null}
-        {shown ? (
-          <Text style={noteStyle}>
-            {text ? 'Translated by AI · may not be exact' : 'Translated from voice by AI · may not be exact'}
-          </Text>
-        ) : null}
-        {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
-        {meta(false)}
-        {(() => {
-          const mine_ = reactions.filter((r) => r.message_id === item.id);
-          if (!mine_.length) return null;
-          const groups = REACTIONS.map((e) => [e, mine_.filter((r) => r.emoji === e)] as const).filter(([, list]) => list.length);
-          return (
-            <View style={[styles.chips, mine ? styles.chipsMine : styles.chipsTheirs]}>
-              {groups.map(([emoji, list]) => {
-                const own = list.some((r) => r.user_id === me);
-                return (
-                  <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`${emoji} ${list.length}`} onPress={() => (own ? react(item, emoji) : undefined)} style={[styles.chip, own && styles.chipOwn]}>
-                    <Text style={styles.chipText}>{emoji}{list.length > 1 ? ` ${list.length}` : ''}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          );
-        })()}
-      </Pressable>
-    );
+    const quoted = item.reply_to ? find(item.reply_to) : undefined;
+    const reacted = reactions.filter((r) => r.message_id === item.id);
+    return {
+      item,
+      mine,
+      sender: (isCommunity && !mine && memberName(item.sender_id)) || undefined,
+      quoteName: quoted && senderName(quoted),
+      quoteText: quoted && preview(quoted),
+      translated,
+      original: !!originals[item.id],
+      needs,
+      waiting: item.id === next || !!wanted[item.id],
+      // Only a message in another language gets a visible link. In your own language, use the hold menu.
+      offer: needs && !translated && !readable(item.original_language) && !out,
+      failed: failed[item.id] || undefined,
+      tick: mine && showTicks ? tickFor(item) : undefined,
+      reactions: REACTIONS.map((emoji) => {
+        const list = reacted.filter((r) => r.emoji === emoji);
+        return list.length ? `${emoji},${list.length},${list.some((r) => r.user_id === me) ? 1 : 0}` : '';
+      }).filter(Boolean).join('|'),
+    };
   };
+  // Worked out again only when something a bubble shows has changed: not while typing, scrolling or opening a menu.
+  const rows = useMemo(
+    () => messages.map(describe),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [messages, translations, originals, failed, wanted, next, out, reactions, receipts, members, quotes, settings.understood, language, me, name, isCommunity, showTicks],
+  );
+  const renderRow = useCallback(
+    ({ item: row }: { item: BubbleData }) => (
+      <MessageRow
+        {...row}
+        conversation={id}
+        mode={mediaMode}
+        actions={actions}
+        pick={!selected ? undefined : !forwardable(row.item) ? 'no' : selected.includes(row.item.id) ? 'on' : 'off'}
+      />
+    ),
+    [id, mediaMode, actions, selected],
+  );
+  const listStyle = useMemo(() => [styles.list, pageScroll.content, { paddingTop: floorHeight + 8 }], [floorHeight]);
+  const tooFar = useCallback(() => setNotice('That message is further up.'), []);
 
   return (
     <Page
@@ -985,7 +884,7 @@ export default function Chat() {
         <LiftedMenu
           rect={menu.rect}
           mine={menu.item.sender_id === me}
-          bubble={renderBubble(menu.item, true)}
+          bubble={<MessageBubble {...describe(menu.item)} conversation={id} mode={mediaMode} actions={actions} lifted />}
           onClose={() => setMenu(null)}
           reactions={
             !menu.item.deleted_at ? (
@@ -1043,19 +942,24 @@ export default function Chat() {
         <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           ref={listRef}
           inverted
-          data={messages}
-          onScrollToIndexFailed={() => setNotice('That message is further up.')}
-          keyExtractor={(m) => m.id}
+          data={rows}
+          onScrollToIndexFailed={tooFar}
+          keyExtractor={rowKey}
           onViewableItemsChanged={onViewable}
           viewabilityConfig={VIEWABILITY}
-          contentContainerStyle={[styles.list, { paddingTop: floorHeight + 8 }]}
-          extraData={selected}
-          renderItem={({ item }) => withSelect(item, renderBubble(item))}
+          style={pageScroll.list}
+          contentContainerStyle={listStyle}
+          renderItem={renderRow}
+          // Draw well ahead of the thumb, so a fast flick never runs out of messages and stops dead.
+          initialNumToRender={20}
+          maxToRenderPerBatch={20}
+          updateCellsBatchingPeriod={16}
+          windowSize={31}
         />
         {/* Everything under the messages floats over them, so messages scroll visibly (blurred) beneath the glass buttons. */}
         <View style={[styles.floor, { marginTop: -floorHeight }]} pointerEvents="box-none" onLayout={(event) => setFloorHeight(event.nativeEvent.layout.height)}>
-        {notice ? <Text style={styles.warning}>{notice}</Text> : null}
-        {iAsked ? <Text style={styles.warning}>Message request sent. They’ll see your messages if they accept. You can send up to 3 until then.</Text> : null}
+        {notice ? <Text pointerEvents="none" style={styles.warning}>{notice}</Text> : null}
+        {iAsked ? <Text pointerEvents="none" style={styles.warning}>Message request sent. They’ll see your messages if they accept. You can send up to 3 until then.</Text> : null}
         {notActive && !iAsked ? (
           <View style={styles.card}>
             <Text style={styles.text}>This person isn’t in your chats yet. Accept to reply.</Text>
@@ -1159,21 +1063,6 @@ const styles = StyleSheet.create({
   cardTitle: { color: Brand.white, fontSize: 20, fontWeight: '700' },
   list: { gap: 8, paddingVertical: 8 },
   warning: { color: Brand.gray, fontSize: 12, textAlign: 'center' },
-  sender: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
-  liftedBubble: { maxWidth: '100%', alignSelf: 'stretch' },
-  meta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 4 },
-  time: { color: Brand.white, opacity: 0.6, fontSize: 11 },
-  timeMine: { color: Brand.onSaffron, opacity: 0.65 },
-  timePill: { backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2, alignSelf: 'flex-end' },
-  bigEmoji: { maxWidth: '80%', gap: 2 },
-  noBackground: { backgroundColor: 'transparent' },
-  emojiBubble: { paddingVertical: 6 },
-  bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
-  mine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
-  theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },
-  mineSide: { alignSelf: 'flex-end' },
-  deleted: { backgroundColor: 'transparent', borderWidth: 1, borderColor: Brand.raised },
-  deletedText: { color: Brand.gray, fontSize: 14, fontStyle: 'italic' },
   trayScroll: { flexGrow: 0, flexShrink: 0, height: 98 },
   tray: { gap: 8, paddingVertical: 8, paddingRight: 8 },
   tile: { width: 76, height: 76, borderRadius: 12, backgroundColor: Brand.surface, overflow: 'visible' },
@@ -1208,31 +1097,12 @@ const styles = StyleSheet.create({
   sendSection: { color: Brand.silver, fontSize: 14, fontWeight: '700', paddingHorizontal: 20, paddingVertical: 6 },
   sendBtn: { marginHorizontal: 16, marginTop: 8, minHeight: 48, borderRadius: 24, backgroundColor: Brand.saffron, alignItems: 'center', justifyContent: 'center' },
   sendBtnText: { color: Brand.onSaffron, fontSize: 16, fontWeight: '700' },
-  selectRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  selectBody: { flex: 1 },
   selectBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, minHeight: 56, marginVertical: 8 },
   selectSide: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   selectCount: { color: Brand.white, fontSize: 17, fontWeight: '600' },
-  quote: { borderLeftWidth: 3, borderLeftColor: Brand.saffron, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, gap: 2 },
-  quoteMine: { borderLeftColor: Brand.onSaffron, backgroundColor: 'rgba(0,0,0,0.12)' },
-  quoteName: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
   quoteNameBar: { color: Brand.saffron, fontSize: 13, fontWeight: '700' },
-  quoteText: { color: Brand.silver, fontSize: 13 },
   replyWords: { flex: 1, paddingVertical: 4 },
-  // Reactions sit in small pills that overlap the bottom edge of the bubble, like iMessage and WhatsApp.
-  withReactions: { marginBottom: 16 },
-  chips: { position: 'absolute', bottom: -16, flexDirection: 'row', gap: 4 },
-  chipsBig: { bottom: 24 },
-  chipsTheirs: { left: 8 },
-  chipsMine: { right: 8 },
-  chip: { borderRadius: 14, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: '#1C1C1E', borderWidth: 2, borderColor: Brand.black },
-  chipOwn: { borderColor: Brand.saffron },
-  chipText: { color: Brand.white, fontSize: 16 },
   text: { color: Brand.white, fontSize: 16 },
-  textMine: { color: Brand.onSaffron },
-  note: { color: Brand.white, opacity: 0.6, fontSize: 12 },
-  link: { color: Brand.saffron, fontSize: 13, fontWeight: '600' },
-  noteMine: { color: Brand.onSaffron, opacity: 0.75 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   input: {
     flex: 1,

@@ -9,7 +9,7 @@ import { Avatar } from '@/components/avatar';
 import { GlassModal, GlassPanel } from '@/components/glass';
 import { Field, LinkButton } from '@/components/form';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { Countries } from '@/constants/countries';
 import { languageName } from '@/lib/calls';
@@ -211,7 +211,7 @@ export default function SearchTab() {
 
   return (
     <Page title="">
-      <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_SPACE }]} keyboardShouldPersistTaps="handled">
+      <ScrollView style={pageScroll.list} keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_SPACE }, pageScroll.content]} keyboardShouldPersistTaps="handled">
         <View style={styles.bar}>
           <Animated.View style={{ width: chipWidth, marginRight: chipGap, opacity: slide, overflow: 'hidden' }} pointerEvents={numberMode ? 'auto' : 'none'}>
             <Pressable

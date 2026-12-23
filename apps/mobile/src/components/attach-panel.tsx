@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
+import { SMOOTH } from '@/lib/lists';
 import { canBrowseGallery, loadGallery, MAX_AT_ONCE, type GalleryAsset } from '@/lib/media';
 
 const COLUMNS = 4;
@@ -86,7 +87,7 @@ export function AttachPanel({ onPhotos, onVideos, onCamera, onLocation, onDocume
 
   return (
     <View style={[styles.panel, { height }]} accessibilityLabel="Attach panel">
-      <FlatList
+      <FlatList {...SMOOTH}
         data={canBrowseGallery && allowed ? items : []}
         numColumns={COLUMNS}
         keyExtractor={(item) => item.id}

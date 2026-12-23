@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ErrorText } from '@/components/form';
 import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
-import { Page } from '@/components/page';
+import { Page, pageScroll } from '@/components/page';
 import { Brand } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -71,7 +71,7 @@ export default function ChatSounds() {
 
   return (
     <Page title="Notifications" back>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={pageScroll.list} contentContainerStyle={[styles.content, pageScroll.content]}>
         <ErrorText message={error} />
         <View style={styles.card}>
           <Pressable accessibilityRole="button" accessibilityLabel={muted ? 'Unmute' : 'Mute'} style={styles.row} onPress={() => (muted ? unmute() : setSheet(true))}>
