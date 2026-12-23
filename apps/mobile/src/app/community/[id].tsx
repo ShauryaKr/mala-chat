@@ -9,6 +9,7 @@ import { Brand } from '@/constants/brand';
 import { SMOOTH } from '@/lib/lists';
 import { languageName } from '@/lib/calls';
 import { useSession } from '@/lib/session';
+import { closeMini } from '@/lib/mini-chats';
 import { supabase } from '@/lib/supabase';
 
 type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: string };
@@ -57,6 +58,7 @@ export default function CommunityInfo() {
     act('leave', async () => {
       const { error: failed } = await supabase.rpc('leave_community', { p_conversation: id });
       if (failed) return failed.message;
+      closeMini(id);
       goToList();
     });
 

@@ -4,10 +4,13 @@ import { PresenceProvider } from '@/lib/presence';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 
 import { AdminGate } from '@/components/admin-gate';
 import { Button, ErrorText, LinkButton, Screen } from '@/components/form';
+import { MiniChats } from '@/components/mini-chats';
+import { SideMenu } from '@/components/side-menu';
+import { WebCamera } from '@/components/web-camera';
 import { IncomingCalls } from '@/components/incoming-calls';
 import { LoginLimit } from '@/components/login-limit';
 import { Brand } from '@/constants/brand';
@@ -15,12 +18,15 @@ import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { useSessionWatch } from '@/lib/session-watch';
 import { HyperlocalProvider } from '@/lib/hyperlocal';
+import { MENU_SPACE, useDesktop } from '@/lib/layout';
 import { LiveProvider } from '@/lib/live';
 import { UnreadProvider } from '@/lib/unread';
 import { supabase } from '@/lib/supabase';
 import { installWebFocusStyle } from '@/lib/web-focus';
 
 function AppLayout() {
+  // Pages that use the full width keep clear of the website's floating menu.
+  const besideMenu = { contentStyle: { backgroundColor: Brand.black, paddingLeft: useDesktop() ? MENU_SPACE : 0 } };
   // undefined means "still loading"
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [loaded, setLoaded] = useState<{ userId: string; profile: Profile | null; settings: Settings }>();
@@ -151,8 +157,8 @@ function AppLayout() {
             <Stack.Screen name="community/new" />
             <Stack.Screen name="community/[id]" />
             <Stack.Screen name="chat-info/[id]" />
-            <Stack.Screen name="chat-media/[id]" />
-            <Stack.Screen name="chat-storage/[id]" />
+            <Stack.Screen name="chat-media/[id]" options={besideMenu} />
+            <Stack.Screen name="chat-storage/[id]" options={besideMenu} />
             <Stack.Screen name="chat-sounds/[id]" />
             <Stack.Screen name="chat-search/[id]" />
             <Stack.Screen name="group/new" />
@@ -160,6 +166,13 @@ function AppLayout() {
             <Stack.Screen name="call/[id]" options={{ gestureEnabled: false }} />
           </Stack.Protected>
         </Stack>
+        {Platform.OS === 'web' && profile ? (
+          <>
+            <SideMenu />
+            <MiniChats user={profile.id} />
+            <WebCamera />
+          </>
+        ) : null}
         {profile ? <IncomingCalls /> : null}
       </ThemeProvider>
       </HyperlocalProvider>

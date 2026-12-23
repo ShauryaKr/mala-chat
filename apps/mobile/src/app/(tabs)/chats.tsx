@@ -12,6 +12,7 @@ import { Brand } from '@/constants/brand';
 import { keepSame, SMOOTH } from '@/lib/lists';
 import { useLiveReload } from '@/lib/live';
 import { useSession } from '@/lib/session';
+import { closeMini } from '@/lib/mini-chats';
 import { supabase } from '@/lib/supabase';
 import { CallsList } from '@/components/calls-list';
 import { badgeText, useUnread } from '@/lib/unread';
@@ -69,6 +70,7 @@ function ChatsList() {
     setOptions(null);
     const { error: problem } = await supabase.rpc('delete_chat', { p_conversation: chat.conversation_id });
     if (problem) return setError('Couldn’t delete the chat. Try again.');
+    closeMini(chat.conversation_id);
     setChats((current) => current?.filter((c) => c.conversation_id !== chat.conversation_id));
     load();
   }

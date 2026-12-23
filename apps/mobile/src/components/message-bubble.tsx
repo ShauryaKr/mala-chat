@@ -73,14 +73,14 @@ export type BubbleData = {
 
 type BubbleProps = BubbleData & { conversation: string; mode: MediaMode; actions: BubbleActions; lifted?: boolean };
 
-function Reactions({ item, reactions, mine, big, actions }: Pick<BubbleProps, 'item' | 'reactions' | 'mine' | 'actions'> & { big?: boolean }) {
+function Reactions({ item, reactions, big, actions }: Pick<BubbleProps, 'item' | 'reactions' | 'actions'> & { big?: boolean }) {
   if (!reactions) return null;
   return (
-    <View style={[styles.chips, mine ? styles.chipsMine : styles.chipsTheirs, big && styles.chipsBig]}>
+    <View style={[styles.chips, big && styles.chipsBig]}>
       {reactions.split('|').map((part) => {
         const [emoji, count, own] = part.split(',');
         return (
-          <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`${emoji} ${count}`} onPress={() => (own === '1' ? actions.react(item, emoji) : undefined)} style={[styles.chip, own === '1' && styles.chipOwn]}>
+          <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`${emoji} ${count}`} onPress={() => (own === '1' ? actions.react(item, emoji) : undefined)} hitSlop={6} style={styles.chip}>
             <Text style={styles.chipText}>{emoji}{count === '1' ? '' : ` ${count}`}</Text>
           </Pressable>
         );
@@ -127,7 +127,7 @@ export const MessageBubble = memo(function MessageBubble(props: BubbleProps) {
       <Pressable {...press} style={[styles.bigEmoji, mine ? styles.mineSide : styles.theirs, styles.noBackground, lift]}>
         <Text style={{ fontSize: emojiSize(1), lineHeight: emojiSize(1) + 14 }}>{item.original_text?.trim()}</Text>
         <View style={styles.timePill}>{meta(true)}</View>
-        <Reactions item={item} reactions={reactions} mine={mine} actions={actions} big />
+        <Reactions item={item} reactions={reactions} actions={actions} big />
       </Pressable>
     );
   }
@@ -189,7 +189,7 @@ export const MessageBubble = memo(function MessageBubble(props: BubbleProps) {
       ) : null}
       {item.edited_at ? <Text style={noteStyle}>edited</Text> : null}
       {meta(false)}
-      <Reactions item={item} reactions={reactions} mine={mine} actions={actions} />
+      <Reactions item={item} reactions={reactions} actions={actions} />
     </Pressable>
   );
 });
@@ -220,22 +220,19 @@ const styles = StyleSheet.create({
   mine: { alignSelf: 'flex-end', backgroundColor: Brand.saffron },
   theirs: { alignSelf: 'flex-start', backgroundColor: Brand.surface },
   mineSide: { alignSelf: 'flex-end' },
-  deleted: { backgroundColor: 'transparent', borderWidth: 1, borderColor: Brand.raised },
+  deleted: { backgroundColor: 'rgba(11,11,13,0.72)', borderWidth: 1, borderColor: Brand.raised },
   deletedText: { color: Brand.gray, fontSize: 14, fontStyle: 'italic' },
   sender: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
   quote: { borderLeftWidth: 3, borderLeftColor: Brand.saffron, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, gap: 2 },
   quoteMine: { borderLeftColor: Brand.onSaffron, backgroundColor: 'rgba(0,0,0,0.12)' },
   quoteName: { color: Brand.saffron, fontSize: 12, fontWeight: '700' },
   quoteText: { color: Brand.silver, fontSize: 13 },
-  // Reactions sit in small pills that overlap the bottom edge of the bubble, like iMessage and WhatsApp.
-  withReactions: { marginBottom: 16 },
-  chips: { position: 'absolute', bottom: -16, flexDirection: 'row', gap: 4 },
-  chipsBig: { bottom: 24 },
-  chipsTheirs: { left: 8 },
-  chipsMine: { right: 8 },
-  chip: { borderRadius: 14, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: '#1C1C1E', borderWidth: 2, borderColor: Brand.black },
-  chipOwn: { borderColor: Brand.saffron },
-  chipText: { color: Brand.white, fontSize: 16 },
+  // A reaction is just the emoji, over the bottom left corner, clear of the time and ticks on the right.
+  withReactions: { marginBottom: 14 },
+  chips: { position: 'absolute', bottom: -14, left: 8, flexDirection: 'row', gap: 2 },
+  chipsBig: { bottom: 22, left: -6 },
+  chip: { flexDirection: 'row' },
+  chipText: { color: Brand.white, fontSize: 20, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   textMine: { color: Brand.onSaffron },
   note: { color: Brand.white, opacity: 0.6, fontSize: 12 },
   link: { color: Brand.saffron, fontSize: 13, fontWeight: '600' },

@@ -13,6 +13,7 @@ import { languageName } from '@/lib/calls';
 import { useLiveReload } from '@/lib/live';
 import { type RecentPerson } from '@/lib/recent-searches';
 import { useSession } from '@/lib/session';
+import { closeMini } from '@/lib/mini-chats';
 import { supabase } from '@/lib/supabase';
 
 type Member = { user_id: string; display_name: string; avatar_path: string | null; language: string; role: Role; banned_until: string | null };
@@ -107,7 +108,7 @@ export default function GroupInfo() {
   function leave() {
     if (confirm !== 'leave') return setConfirm('leave');
     setConfirm('');
-    run(supabase.rpc('leave_group', { p_conversation: id }), () => router.replace('/chats'));
+    run(supabase.rpc('leave_group', { p_conversation: id }), () => { closeMini(id); router.replace('/chats'); });
   }
 
   async function deleteGroup() {
@@ -123,6 +124,7 @@ export default function GroupInfo() {
     const { error: failed } = await supabase.rpc('delete_group', { p_conversation: id });
     setBusy(false);
     if (failed) return setError(failed.message);
+    closeMini(id);
     router.replace('/chats');
   }
 

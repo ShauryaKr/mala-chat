@@ -11,7 +11,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
 function Glass({ children, style, wide, ring }: { children: ReactNode; style: object; wide?: boolean; ring?: boolean }) {
   return (
     <View style={[styles.glass, style, ring && { borderWidth: 0 }]}>
-      <BlurView intensity={45} tint="dark" blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
+      <BlurView intensity={45} tint="dark" blurMethod="dimezisBlurView" style={[StyleSheet.absoluteFill, styles.blur]} />
       <View style={[styles.above, wide && styles.aboveWide]}>{children}</View>
       {/* The saffron edge is its own rounded layer on top, so its curve is always exactly the pill's. */}
       {ring ? <View pointerEvents="none" style={styles.ring} /> : null}
@@ -103,7 +103,9 @@ export function ComposerBar({ value, onChange, onSubmit, inputRef, onFocus, pane
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  glass: { overflow: 'hidden', backgroundColor: 'rgba(40,40,44,0.45)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
+  glass: { overflow: 'hidden', backgroundColor: 'rgba(22,22,26,0.62)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.22)' },
+  // Rounded itself too: inside a rounded window browsers don't clip the blur to its parent.
+  blur: { borderRadius: 24, overflow: 'hidden' },
   round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   above: { zIndex: 1, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', flex: 1 },
   ring: { ...StyleSheet.absoluteFill, borderRadius: 24, borderWidth: 2, borderColor: Brand.saffron },
