@@ -1,4 +1,4 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
@@ -7,12 +7,12 @@ import { PageScroll } from '@/components/page-list';
 import { Brand, themed } from '@/constants/brand';
 
 /** A page that is only a placeholder for now. */
-export function ComingSoon({ title, icon, text }: { title: string; icon: keyof typeof Ionicons.glyphMap; text: string }) {
+export function ComingSoon({ title, icon, text }: { title: string; icon: ReactNode; text: string }) {
   return (
     <Page title={title}>
       <PageScroll onRefresh={() => undefined} contentContainerStyle={[{ paddingBottom: TAB_BAR_SPACE }, pageScroll.tabSheet]}>
         <View style={styles.box}>
-          <View style={styles.icon}><Ionicons name={icon} size={40} color={Brand.accent} /></View>
+          <View style={styles.icon}>{icon}</View>
           <Text style={styles.title}>{title} is coming soon</Text>
           <Text style={styles.text}>{text}</Text>
         </View>

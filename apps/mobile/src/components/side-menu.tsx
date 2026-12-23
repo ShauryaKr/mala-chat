@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { ReelsIcon } from '@/components/reels-icon';
 import { Brand, ink, themed } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';
 import { tapHere } from '@/lib/page-top';
@@ -11,12 +12,11 @@ import { sectionOf, type Section } from '@/lib/sections';
 import { useSession } from '@/lib/session';
 import { badgeText, useUnread } from '@/lib/unread';
 
-const ITEMS: { name: Section; label: string; icon: 'home' | 'film' | 'chatbubbles' | 'people' | 'storefront' | 'search' | 'person-circle'; href: Href }[] = [
+const ITEMS: { name: Section; label: string; icon: 'home' | 'film' | 'chatbubbles' | 'people' | 'search' | 'person-circle'; href: Href }[] = [
   { name: 'index', label: 'Home', icon: 'home', href: '/' },
   { name: 'reels', label: 'Reels', icon: 'film', href: '/reels' },
   { name: 'chats', label: 'Chats', icon: 'chatbubbles', href: '/chats' },
   { name: 'communities', label: 'Communities', icon: 'people', href: '/communities' },
-  { name: 'marketplace', label: 'Marketplace', icon: 'storefront', href: '/marketplace' },
   { name: 'search', label: 'Search', icon: 'search', href: '/search' },
   { name: 'profile', label: 'Profile', icon: 'person-circle', href: '/profile' },
 ];
@@ -82,6 +82,8 @@ export function SideMenu() {
                       <View style={[styles.photo, on && styles.photoOn]}>
                         <Avatar path={profile.avatar_path} name={profile.display_name} size={28} circle />
                       </View>
+                    ) : item.name === 'reels' ? (
+                      <ReelsIcon size={27} color={color} filled={on} />
                     ) : (
                       <Ionicons name={on ? item.icon : `${item.icon}-outline`} size={27} color={color} />
                     )}

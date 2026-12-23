@@ -5,6 +5,7 @@ import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, type Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
+import { ReelsIcon } from '@/components/reels-icon';
 import { Brand, themed, ink } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';
 import { tapHere } from '@/lib/page-top';
@@ -38,7 +39,6 @@ const TABS: Record<string, Meta> = {
   reels: { label: 'Reels', icon: 'film' },
   chats: { label: 'Chats', icon: 'chatbubbles' },
   communities: { label: 'Communities', icon: 'people' },
-  marketplace: { label: 'Marketplace', icon: 'storefront' },
   search: { label: 'Search', icon: 'search' },
   profile: { label: 'Profile', icon: 'person-circle' },
 };
@@ -103,6 +103,8 @@ function PhoneTabBar({ state, navigateToTab }: BottomTabBarProps) {
                 <View style={[styles.phonePhoto, focused && styles.photoOn]}>
                   <Avatar path={profile.avatar_path} name={profile.display_name} size={26} circle />
                 </View>
+              ) : route.name === 'reels' ? (
+                <ReelsIcon size={25} color={color} filled={focused} />
               ) : (
                 <Ionicons name={focused ? meta.icon : (`${meta.icon}-outline` as keyof typeof Ionicons.glyphMap)} size={25} color={color} />
               )}
