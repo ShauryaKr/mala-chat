@@ -808,9 +808,11 @@ export default function Chat() {
             if (!reacted.length) return null;
             const groups = REACTIONS.map((e) => [e, reacted.filter((r) => r.emoji === e)] as const).filter(([, list]) => list.length);
             return (
-              <View style={styles.chips}>
+              <View style={[styles.chips, mine ? styles.chipsMine : styles.chipsTheirs, styles.chipsBig]}>
                 {groups.map(([emoji, list]) => (
-                  <Text key={emoji} style={styles.chipText}>{emoji}{list.length > 1 ? ` ${list.length}` : ''}</Text>
+                  <View key={emoji} style={styles.chip}>
+                    <Text style={styles.chipText}>{emoji}{list.length > 1 ? ` ${list.length}` : ''}</Text>
+                  </View>
                 ))}
               </View>
             );
@@ -824,7 +826,7 @@ export default function Chat() {
         delayLongPress={350}
         {...(lifted ? {} : menuProps(item))}
         ref={lifted ? undefined : (node: ComponentRef<typeof View> | null) => { bubbleRefs.current[item.id] = node; }}
-        style={[styles.bubble, mine ? styles.mine : styles.theirs, lifted && styles.liftedBubble, emojis > 1 && styles.emojiBubble]}>
+        style={[styles.bubble, mine ? styles.mine : styles.theirs, lifted && styles.liftedBubble, emojis > 1 && styles.emojiBubble, reactions.some((r) => r.message_id === item.id) && styles.withReactions]}>
         {isCommunity && !mine && memberName(item.sender_id) ? (
           <Text style={styles.sender}>{memberName(item.sender_id)}</Text>
         ) : null}
@@ -881,7 +883,7 @@ export default function Chat() {
           if (!mine_.length) return null;
           const groups = REACTIONS.map((e) => [e, mine_.filter((r) => r.emoji === e)] as const).filter(([, list]) => list.length);
           return (
-            <View style={styles.chips}>
+            <View style={[styles.chips, mine ? styles.chipsMine : styles.chipsTheirs]}>
               {groups.map(([emoji, list]) => {
                 const own = list.some((r) => r.user_id === me);
                 return (
@@ -1217,10 +1219,15 @@ const styles = StyleSheet.create({
   quoteNameBar: { color: Brand.saffron, fontSize: 13, fontWeight: '700' },
   quoteText: { color: Brand.silver, fontSize: 13 },
   replyWords: { flex: 1, paddingVertical: 4 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 2 },
-  chip: { borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: 'rgba(255,255,255,0.14)' },
-  chipOwn: { borderWidth: 1, borderColor: Brand.saffron },
-  chipText: { color: Brand.white, fontSize: 14 },
+  // Reactions sit in small pills that overlap the bottom edge of the bubble, like iMessage and WhatsApp.
+  withReactions: { marginBottom: 16 },
+  chips: { position: 'absolute', bottom: -16, flexDirection: 'row', gap: 4 },
+  chipsBig: { bottom: 24 },
+  chipsTheirs: { left: 8 },
+  chipsMine: { right: 8 },
+  chip: { borderRadius: 14, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: '#1C1C1E', borderWidth: 2, borderColor: Brand.black },
+  chipOwn: { borderColor: Brand.saffron },
+  chipText: { color: Brand.white, fontSize: 16 },
   text: { color: Brand.white, fontSize: 16 },
   textMine: { color: Brand.onSaffron },
   note: { color: Brand.white, opacity: 0.6, fontSize: 12 },
