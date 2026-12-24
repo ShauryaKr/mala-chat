@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AskAi } from '@/components/ask-ai';
 import { Avatar } from '@/components/avatar';
 import { PictureCount, PictureDots, PostPictures } from '@/components/post-pictures';
+import { PostView } from '@/components/post-view';
 import { Night as Brand } from '@/constants/brand';
 import { DEMO_POSTS } from '@/lib/demo-posts';
 import { useDesktop } from '@/lib/layout';
@@ -22,8 +23,14 @@ function Count({ icon, count, label }: { icon: ReactNode; count: number; label: 
   );
 }
 
-/** One photo or video, full screen, in its original shape. Controls sit on top of it. */
-export default function PostViewer() {
+/** Real posts have a long id. The made-up ones on Home (p1, p2...) stay until Home shows real posts. */
+export default function PostPage() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return DEMO_POSTS.some((demo) => demo.id === id) ? <DemoViewer /> : <PostView key={id} id={id} />;
+}
+
+/** DEMO: one photo or video, full screen, in its original shape. Controls sit on top of it. */
+function DemoViewer() {
   const { id, n } = useLocalSearchParams<{ id: string; n?: string }>();
   const post = DEMO_POSTS.find((candidate) => candidate.id === id);
   const [translated, setTranslated] = useState(false);

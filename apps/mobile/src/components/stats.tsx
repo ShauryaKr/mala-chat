@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Brand, themed } from '@/constants/brand';
 
-/** Posts, followers and following. Posts stays 0 until posts are built. Followers and Following open their lists. */
+/** Posts, followers and following. Followers and Following open their lists. */
 export function Stats({ posts = 0, followers = 0, following = 0, onFollowers, onFollowing }: {
   posts?: number;
   followers?: number;

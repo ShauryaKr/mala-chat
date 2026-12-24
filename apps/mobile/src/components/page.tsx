@@ -31,12 +31,14 @@ export const pageScroll = themed(() => StyleSheet.create({
   strip: Brand.picture ? { marginHorizontal: -EDGE / 2, paddingHorizontal: EDGE / 2, marginTop: 6, borderRadius: 22, backgroundColor: Brand.sheet } : {},
 }));
 
-export function Page({ title, subtitle, detail, back, leading, action, onTitlePress, under, onOverlap, mini, children }: {
+export function Page({ title, subtitle, detail, back, onBack, leading, action, onTitlePress, under, onOverlap, mini, children }: {
   title: string;
   subtitle?: string;
   /** One more small line under the subtitle. */
   detail?: string;
   back?: boolean;
+  /** What Back does, when it isn't simply going back. */
+  onBack?: () => void;
   /** Something small before the title, such as a photo. */
   leading?: ReactNode;
   /** Buttons on the right. With an icon, the label is only read out by screen readers. */
@@ -94,7 +96,7 @@ export function Page({ title, subtitle, detail, back, leading, action, onTitlePr
               accessibilityRole="button"
               accessibilityLabel="Back"
               style={styles.tap}
-              onPress={() => goBack()}>
+              onPress={() => (onBack ? onBack() : goBack())}>
               <Text style={styles.back}>‹</Text>
             </Pressable>
           ) : null}

@@ -15,6 +15,10 @@ export const LIMITS = {
   voiceSeconds: 120,
 };
 
+export type VideoLimit = { seconds: number; bytes: number };
+const CHAT_VIDEO: VideoLimit = { seconds: LIMITS.videoSeconds, bytes: LIMITS.videoBytes };
+export const limitOf = (file: Attachment) => file.most ?? CHAT_VIDEO;
+
 export type Attachment = {
   kind: 'image' | 'video' | 'file';
   uri: string;
@@ -29,6 +33,8 @@ export type Attachment = {
   muted?: boolean;
   /** The caption typed for this one item in the preview screen. */
   caption?: string;
+  /** Videos only: how long and how big it may be, when that isn't the same as in a chat. */
+  most?: VideoLimit;
 };
 
 // Phone apps built before these were added don't have the native part. Check first,
@@ -54,14 +60,17 @@ export const MAX_AT_ONCE = 10;
 
 export type Picked = { files: Attachment[]; skipped: string[] };
 
-function photoOrVideo(asset: ImagePicker.ImagePickerAsset): Attachment | string {
+function photoOrVideo(asset: ImagePicker.ImagePickerAsset, most?: VideoLimit): Attachment | string {
+  const limit = most ?? CHAT_VIDEO;
   const video = asset.type === 'video';
   const size = asset.fileSize ?? 0;
-  const seconds = asset.duration ? Math.round(asset.duration / 1000) : undefined;
-  if (video && !canEditVideos && seconds !== undefined && seconds > LIMITS.videoSeconds) {
-    return `A video is longer than ${LIMITS.videoSeconds} seconds.`;
+  // Phones give the length in milliseconds, browsers in seconds (or nothing useful for their own recordings).
+  const length = asset.duration && Number.isFinite(asset.duration) ? Math.round(asset.duration * (Platform.OS === 'web' ? 1000 : 1)) : undefined;
+  const seconds = length ? Math.round(length / 1000) : undefined;
+  if (video && !canEditVideos && seconds !== undefined && seconds > limit.seconds) {
+    return `A video is longer than ${limit.seconds} seconds.`;
   }
-  if (video && size > (canEditVideos ? PICK_VIDEO_BYTES : LIMITS.videoBytes)) return `A video is over ${megabytes(canEditVideos ? PICK_VIDEO_BYTES : LIMITS.videoBytes)}.`;
+  if (video && size > (canEditVideos ? PICK_VIDEO_BYTES : limit.bytes)) return `A video is over ${megabytes(canEditVideos ? PICK_VIDEO_BYTES : limit.bytes)}.`;
   return {
     kind: video ? 'video' : 'image',
     uri: asset.uri,
@@ -69,22 +78,25 @@ function photoOrVideo(asset: ImagePicker.ImagePickerAsset): Attachment | string 
     type: asset.mimeType ?? (video ? 'video/mp4' : 'image/jpeg'),
     size,
     seconds,
-    durationMs: video && asset.duration ? Math.round(asset.duration) : undefined,
+    durationMs: video ? length : undefined,
+    ...(video && most ? { most } : {}),
   };
 }
 
-const pickFrom = (types: ('images' | 'videos')[]) => async (room: number): Promise<Picked> => {
+const pickFrom = (types: ('images' | 'videos')[], most?: VideoLimit) => async (room: number): Promise<Picked> => {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: types,
     // Full quality here: the HD switch in the preview screen decides what is actually sent.
     quality: 1,
     allowsMultipleSelection: true,
     selectionLimit: room,
+    // Photos stay in the order they were tapped.
+    orderedSelection: true,
   });
   const out: Picked = { files: [], skipped: [] };
   if (result.canceled) return out;
   for (const asset of result.assets.slice(0, room)) {
-    const item = photoOrVideo(asset);
+    const item = photoOrVideo(asset, most);
     if (typeof item === 'string') out.skipped.push(item);
     else out.files.push(item);
   }
@@ -95,14 +107,17 @@ export const pickPhotos = pickFrom(['images']);
 /** Videos only. */
 export const pickVideos = pickFrom(['videos']);
 
+/** Photos and videos together, for a post. */
+export const pickForPost = (room: number, most: VideoLimit) => pickFrom(['images', 'videos'], most)(room);
+
 /** The phone's own camera, for a photo or a short video. */
-export async function takeWithCamera(): Promise<Picked> {
+export async function takeWithCamera(_room?: number, most?: VideoLimit): Promise<Picked> {
   const out: Picked = { files: [], skipped: [] };
   if (Platform.OS === 'web') {
     // Computers have no "take a photo" picker, so the website shows its own camera screen.
     const { openWebCamera } = require('@/lib/web-camera') as typeof import('@/lib/web-camera');
     const shot = await openWebCamera();
-    if (shot.file) out.files.push(shot.file);
+    if (shot.file) out.files.push(shot.file.kind === 'video' && most ? { ...shot.file, most } : shot.file);
     if (shot.problem) out.skipped.push(shot.problem);
     if (!shot.pickFile) return out;
   }
@@ -111,10 +126,10 @@ export async function takeWithCamera(): Promise<Picked> {
     out.skipped.push('Allow the camera in your phone’s settings to take photos here.');
     return out;
   }
-  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 1, videoMaxDuration: LIMITS.videoSeconds });
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 1, videoMaxDuration: most?.seconds ?? LIMITS.videoSeconds });
   if (result.canceled) return out;
   for (const asset of result.assets) {
-    const item = photoOrVideo(asset);
+    const item = photoOrVideo(asset, most);
     if (typeof item === 'string') out.skipped.push(item);
     else out.files.push(item);
   }

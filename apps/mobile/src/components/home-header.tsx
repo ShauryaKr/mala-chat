@@ -37,7 +37,7 @@ export function HomeHeader({ small, news }: { small: boolean; news: number }) {
         <Beads gap={8} />
       </Animated.View>
       <Animated.View {...hidden} style={[styles.left, part]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Create" style={[styles.icon, styles.create]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Create" style={[styles.icon, styles.create]} onPress={() => router.push('/new-post')}>
           <Ionicons name="add" size={26} color={Brand.onSaffron} />
         </Pressable>
       </Animated.View>

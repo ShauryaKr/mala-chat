@@ -381,7 +381,7 @@ export default function SettingsScreen() {
       <GlassDialog visible={confirming} onClose={() => !deleting && setConfirming(false)}>
         <Text style={styles.cardTitle}>Delete your account?</Text>
         <Text style={styles.label}>
-          This can’t be undone. Your profile, photo and all your chats will be erased from our database, for you and for the people you chatted with. To use Mala.chat again you will have to sign up again.
+          This can’t be undone. Your profile, photo, posts and all your chats will be erased from our database, for you and for the people you chatted with. To use Mala.chat again you will have to sign up again.
         </Text>
         <ErrorText message={deleteError} />
         <Button label="Delete permanently" onPress={deleteAccount} busy={deleting} />

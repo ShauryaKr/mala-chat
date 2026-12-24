@@ -17,6 +17,7 @@ import { LoginLimit } from '@/components/login-limit';
 import { Brand } from '@/constants/brand';
 import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
+import { useForgetPosts } from '@/lib/posts';
 import { useSessionWatch } from '@/lib/session-watch';
 import { Shown } from '@/lib/boot';
 import { HyperlocalProvider } from '@/lib/hyperlocal';
@@ -111,6 +112,7 @@ function AppLayout() {
   // Once in (not while choosing which other logins to end), notice if this login gets ended.
   const blocked = !!userId && others?.userId === userId && others.list.length > 0;
   useSessionWatch(!!userId && ready && !blocked);
+  useForgetPosts(userId);
 
   if (!ready) {
     return error ? (
@@ -173,6 +175,7 @@ function Pages({ signedIn, profile }: { signedIn: boolean; profile: Profile | nu
         <Stack.Screen name="follow-requests" />
         <Stack.Screen name="follow-list/[id]" />
         <Stack.Screen name="post/[id]" />
+        <Stack.Screen name="new-post" options={{ gestureEnabled: false }} />
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="appearance" />

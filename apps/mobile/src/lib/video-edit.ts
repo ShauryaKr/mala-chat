@@ -1,7 +1,7 @@
 import { Platform, TurboModuleRegistry } from 'react-native';
 
 import { estimateBytes, firstRange, isCut, type Range } from '@/lib/trim-math';
-import { LIMITS, type Attachment } from '@/lib/media';
+import { limitOf, type Attachment } from '@/lib/media';
 
 /** True on a phone build that has the video-editing part. Older builds and the website can't cut videos. */
 export const canEditVideo = Platform.OS !== 'web' && TurboModuleRegistry.get('VideoTrim') != null;
@@ -39,7 +39,7 @@ export async function videoFrames(uri: string, total: number, count: number, onF
 
 /** What will be sent for this video: its chosen part, with or without sound. */
 export function chosenRange(file: Attachment, total: number): Range {
-  const fallback = firstRange(total, LIMITS.videoSeconds * 1000);
+  const fallback = firstRange(total, limitOf(file).seconds * 1000);
   return { start: file.trimStart ?? fallback.start, end: file.trimEnd ?? fallback.end };
 }
 
@@ -57,7 +57,7 @@ export async function prepareVideo(file: Attachment, hd: boolean): Promise<Attac
   const { File } = require('expo-file-system') as typeof import('expo-file-system');
   const total = file.durationMs ?? 0;
   const range = chosenRange(file, total);
-  if (range.end - range.start > LIMITS.videoSeconds * 1000 + 500) throw new Error(`A video can be up to ${LIMITS.videoSeconds} seconds. Trim it shorter.`);
+  if (range.end - range.start > limitOf(file).seconds * 1000 + 500) throw new Error(`A video can be up to ${limitOf(file).seconds} seconds. Trim it shorter.`);
   const cut = isCut(range, total);
   const muted = !!file.muted;
 
@@ -73,7 +73,7 @@ export async function prepareVideo(file: Attachment, hd: boolean): Promise<Attac
   const uri = withScheme(path);
   const edited = path !== file.uri;
   const size = edited ? (new File(uri).size ?? file.size) : file.size;
-  if (size > LIMITS.videoBytes) throw new Error(`This video is still over ${Math.round(LIMITS.videoBytes / MB)} MB. Trim it or turn HD off.`);
+  if (size > limitOf(file).bytes) throw new Error(`This video is still over ${Math.round(limitOf(file).bytes / MB)} MB. Trim it or turn HD off.`);
   if (!edited) return file;
   return {
     ...file,

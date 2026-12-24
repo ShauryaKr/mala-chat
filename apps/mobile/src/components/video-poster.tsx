@@ -31,6 +31,14 @@ function webFrame(uri: string): Promise<string> {
 }
 const made = new Map<string, string>();
 
+/** A still from a video, as a picture file. */
+export async function makePoster(uri: string): Promise<string> {
+  if (!canMakePoster) throw new Error('Update the app to post videos.');
+  if (Platform.OS === 'web') return webFrame(uri);
+  const Thumbnails = require('expo-video-thumbnails') as typeof import('expo-video-thumbnails');
+  return (await Thumbnails.getThumbnailAsync(uri, { time: 500, quality: 0.8 })).uri;
+}
+
 /** A still picture from a video (about half a second in), to show instead of a blank tile. `key` stays the same for the same video. */
 export function useVideoPoster(key: string, uri: string | undefined | null): string | undefined {
   const [poster, setPoster] = useState<string | undefined>(made.get(key));
@@ -39,12 +47,7 @@ export function useVideoPoster(key: string, uri: string | undefined | null): str
     let alive = true;
     (async () => {
       try {
-        let picture: string;
-        if (Platform.OS === 'web') picture = await webFrame(uri);
-        else {
-          const Thumbnails = require('expo-video-thumbnails') as typeof import('expo-video-thumbnails');
-          picture = (await Thumbnails.getThumbnailAsync(uri, { time: 500, quality: 0.6 })).uri;
-        }
+        const picture = await makePoster(uri);
         made.set(key, picture);
         if (alive) setPoster(picture);
       } catch {

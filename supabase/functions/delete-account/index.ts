@@ -1,6 +1,8 @@
 // Permanently deletes the signed-in user's account, chats and files.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { r2FromSecrets } from '../_shared/r2.mjs';
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -52,6 +54,16 @@ Deno.serve(async (request) => {
         await emptyFolder('chat-media', chat.id);
       }
       if (data.length < 1000) break;
+    }
+
+    // Photos and videos of their posts are in Cloudflare R2.
+    const r2 = r2FromSecrets((name: string) => Deno.env.get(name));
+    if (r2) {
+      for (;;) {
+        const files = await r2.list(`posts/${userId}/`);
+        if (!files.length) break;
+        await r2.erase(files);
+      }
     }
 
     // Removing the login also removes every database row linked to it.

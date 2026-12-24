@@ -6,27 +6,33 @@ import { Avatar } from '@/components/avatar';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page, pageScroll } from '@/components/page';
 import { PageScroll } from '@/components/page-list';
+import { NoPostsYet, PostGrid } from '@/components/post-grid';
 import { Brand, Languages, themed } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { PressableLabel } from '@/components/pressable-label';
 import { Stats } from '@/components/stats';
+import { countPosts, usePosts } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
 
 /** Your profile as others see it. Everything about the app itself lives in Settings (gear, top right). */
 export default function ProfileScreen() {
   const { profile, settings, reloadProfile } = useSession();
-  const [counts, setCounts] = useState({ followers: 0, following: 0 });
+  const [counts, setCounts] = useState({ posts: 0, followers: 0, following: 0 });
+  const { load: loadPosts } = usePosts(profile!.id);
+  const me = profile!.id;
   const loadCounts = useCallback(async () => {
-    const { data } = await supabase.rpc('my_counts');
+    const [{ data }, posts] = await Promise.all([supabase.rpc('my_counts'), countPosts(me)]);
     const row = (data as { followers: number; following: number }[] | null)?.[0];
-    if (row) setCounts({ followers: row.followers, following: row.following });
-  }, []);
+    if (row) setCounts({ posts, followers: row.followers, following: row.following });
+  }, [me]);
   useFocusEffect(
     useCallback(() => {
       loadCounts();
-    }, [loadCounts]),
+      // The grid shows what went wrong, if anything did.
+      loadPosts().catch(() => undefined);
+    }, [loadCounts, loadPosts]),
   );
-  const reload = () => Promise.all([reloadProfile(), loadCounts()]);
+  const reload = () => Promise.all([reloadProfile(), loadCounts(), loadPosts(true)]);
   const name = (code: string) => Languages.find((language) => language.code === code)?.label ?? code;
   const spoken = [profile!.language, ...settings.understood.filter((code) => code !== profile!.language)];
   return (
@@ -34,7 +40,7 @@ export default function ProfileScreen() {
       <PageScroll onRefresh={reload} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.tabSheet]}>
         <View style={styles.top}>
           <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} circle />
-          <Stats followers={counts.followers} following={counts.following} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'following' } })} />
+          <Stats posts={counts.posts} followers={counts.followers} following={counts.following} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'following' } })} />
         </View>
         <View style={styles.who}>
           <Text style={styles.name} numberOfLines={2}>{profile!.display_name}</Text>
@@ -46,10 +52,7 @@ export default function ProfileScreen() {
         </View>
         {profile!.bio ? <Text style={styles.bio}>{profile!.bio}</Text> : null}
         <PressableLabel label="Edit profile" onPress={() => router.push('/edit-profile')} />
-        <View style={styles.soon}>
-          <Text style={styles.soonTitle}>Posts and reels are coming soon</Text>
-          <Text style={styles.soonText}>They will appear here, with your highlights.</Text>
-        </View>
+        <PostGrid user={profile!.id} empty={<NoPostsYet />} />
       </PageScroll>
     </Page>
   );
@@ -64,7 +67,4 @@ const styles = themed(() => StyleSheet.create({
   chip: { backgroundColor: Brand.surface, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { color: Brand.silver, fontSize: 13 },
   bio: { color: Brand.text, fontSize: 16, lineHeight: 22 },
-  soon: { backgroundColor: Brand.surface, borderRadius: 16, padding: 24, alignItems: 'center', gap: 4, marginTop: 8 },
-  soonTitle: { color: Brand.text, fontSize: 16, fontWeight: '600' },
-  soonText: { color: Brand.gray, fontSize: 14 },
 }));

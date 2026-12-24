@@ -9,6 +9,6 @@ export function sectionOf(path: string, community: boolean): Section | undefined
   if (['communities', 'community'].includes(first)) return 'communities';
   if (['search', 'person'].includes(first)) return 'search';
   if (['profile', 'settings', 'appearance', 'edit-profile', 'follow-list', 'restricted', 'my-reports'].includes(first)) return 'profile';
-  if (['', 'notifications', 'follow-requests', 'post'].includes(first)) return 'index';
+  if (['', 'notifications', 'follow-requests', 'post', 'new-post'].includes(first)) return 'index';
   return undefined;
 }

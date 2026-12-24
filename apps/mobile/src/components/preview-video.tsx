@@ -7,8 +7,10 @@ import { StyleSheet, View } from 'react-native';
  * following the mute button. `seek` jumps to a moment (used while dragging the trim handles). Kept in its own file so
  * old app builds without expo-video never load it.
  */
-export function PreviewVideo({ uri, start, end, muted, playing, seek, onTime, onEnded, onReady }: {
+export function PreviewVideo({ uri, start, end, muted, playing, seek, cover, onTime, onEnded, onReady }: {
   uri: string;
+  /** Fills the frame and cuts the edges, instead of showing all of it. */
+  cover?: boolean;
   /** The chosen part, in milliseconds. */
   start: number;
   end: number;
@@ -85,7 +87,7 @@ export function PreviewVideo({ uri, start, end, muted, playing, seek, onTime, on
 
   return (
     <View style={[StyleSheet.absoluteFill, !ready && styles.hidden]} pointerEvents="none">
-      <VideoView player={player} nativeControls={false} contentFit="contain" style={StyleSheet.absoluteFill} />
+      <VideoView player={player} nativeControls={false} contentFit={cover ? 'cover' : 'contain'} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

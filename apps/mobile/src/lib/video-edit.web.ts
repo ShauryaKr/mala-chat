@@ -1,5 +1,5 @@
 import { estimateBytes, firstRange, isCut, type Range } from '@/lib/trim-math';
-import { LIMITS, type Attachment } from '@/lib/media';
+import { limitOf, type Attachment } from '@/lib/media';
 
 // The website version of video editing. Browsers can't cut a video file directly, so the chosen part is played
 // out of sight and recorded again (this takes as long as the chosen part, at most 30 seconds).
@@ -74,7 +74,7 @@ export async function videoFrames(uri: string, total: number, count: number, onF
 }
 
 export function chosenRange(file: Attachment, total: number): Range {
-  const fallback = firstRange(total, LIMITS.videoSeconds * 1000);
+  const fallback = firstRange(total, limitOf(file).seconds * 1000);
   return { start: file.trimStart ?? fallback.start, end: file.trimEnd ?? fallback.end };
 }
 
@@ -129,16 +129,16 @@ export async function prepareVideo(file: Attachment, hd: boolean): Promise<Attac
   if (!canEditVideo) return file;
   const total = file.durationMs ?? 0;
   const range = chosenRange(file, total);
-  if (range.end - range.start > LIMITS.videoSeconds * 1000 + 500) throw new Error(`A video can be up to ${LIMITS.videoSeconds} seconds. Trim it shorter.`);
+  if (range.end - range.start > limitOf(file).seconds * 1000 + 500) throw new Error(`A video can be up to ${limitOf(file).seconds} seconds. Trim it shorter.`);
   const cut = isCut(range, total);
   const muted = !!file.muted;
   const heavy = !hd && file.size > 6 * MB;
   if (!cut && !muted && !heavy) {
-    if (file.size > LIMITS.videoBytes) throw new Error(`This video is over ${Math.round(LIMITS.videoBytes / MB)} MB. Trim it or turn HD off.`);
+    if (file.size > limitOf(file).bytes) throw new Error(`This video is over ${Math.round(limitOf(file).bytes / MB)} MB. Trim it or turn HD off.`);
     return file;
   }
   const blob = await record(file, range, muted, hd);
-  if (blob.size > LIMITS.videoBytes) throw new Error(`This video is still over ${Math.round(LIMITS.videoBytes / MB)} MB. Trim it or turn HD off.`);
+  if (blob.size > limitOf(file).bytes) throw new Error(`This video is still over ${Math.round(limitOf(file).bytes / MB)} MB. Trim it or turn HD off.`);
   const mp4 = blob.type.includes('mp4');
   return {
     ...file,

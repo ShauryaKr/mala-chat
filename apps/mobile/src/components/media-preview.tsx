@@ -11,7 +11,7 @@ const PreviewVideo = canPlayInline ? (require('@/components/preview-video') as t
 import { useVideoPoster } from '@/components/video-poster';
 import { Night as Brand } from '@/constants/brand';
 import { TrimStrip } from '@/components/trim-strip';
-import { LIMITS, sizeText } from '@/lib/media';
+import { limitOf, sizeText } from '@/lib/media';
 import { canEditVideo, chosenRange, estimateSend, videoFrames, videoLength } from '@/lib/video-edit';
 import { clock as timeText, type Range } from '@/lib/trim-math';
 import type { Attachment } from '@/lib/media';
@@ -181,7 +181,7 @@ export function MediaPreview({ items, onChange, onClose, onAdd, onSend, sending,
               frames={frames[file.uri] ?? []}
               total={total}
               range={range}
-              maxSpan={LIMITS.videoSeconds * 1000}
+              maxSpan={limitOf(file).seconds * 1000}
               width={width - 32}
               playhead={inline ? playhead : undefined}
               onDragStart={() => setPlaying(false)}

@@ -5,8 +5,10 @@ import { StyleSheet, View } from 'react-native';
  * Website version of the preview video: a plain browser video that fills the screen, plays only the chosen part
  * (`start` to `end`), follows the mute button and jumps when `seek` changes.
  */
-export function PreviewVideo({ uri, start, end, muted, playing, seek, onTime, onEnded, onReady }: {
+export function PreviewVideo({ uri, start, end, muted, playing, seek, cover, onTime, onEnded, onReady }: {
   uri: string;
+  /** Fills the frame and cuts the edges, instead of showing all of it. */
+  cover?: boolean;
   start: number;
   end: number;
   muted: boolean;
@@ -77,7 +79,7 @@ export function PreviewVideo({ uri, start, end, muted, playing, seek, onTime, on
           setReady(true);
           onReady();
         },
-        style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#000' },
+        style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: cover ? 'cover' : 'contain', backgroundColor: '#000' },
       })}
     </View>
   );

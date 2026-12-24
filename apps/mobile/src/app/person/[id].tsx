@@ -9,6 +9,7 @@ import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, LinkButton } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { PageScroll } from '@/components/page-list';
+import { PostGrid } from '@/components/post-grid';
 import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
 import { Stats } from '@/components/stats';
@@ -17,6 +18,7 @@ import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
 import { spokenAll, useSpoken } from '@/lib/languages';
+import { countPosts, usePosts } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
 
 type Person = { id: string; display_name: string; username: string | null; language: string | null; bio: string | null; avatar_path: string | null; conversation_id: string | null };
@@ -65,10 +67,17 @@ export default function PersonScreen() {
       if (row) setSafety(row);
     });
   }, [id]);
+  const [posts, setPosts] = useState(0);
+  const { load: loadPosts } = usePosts(id);
   const loadAll = useCallback(() => {
     loadRelation();
     loadSafety();
-  }, [loadRelation, loadSafety]);
+    countPosts(id).then(setPosts);
+  }, [id, loadRelation, loadSafety]);
+  const refresh = () => {
+    loadAll();
+    return locked ? undefined : loadPosts(true).catch(() => undefined);
+  };
   useFocusEffect(loadAll);
   useLiveReload(loadAll);
 
@@ -187,7 +196,7 @@ export default function PersonScreen() {
           <ErrorText message={error} />
         </View>
       ) : (
-        <PageScroll onRefresh={loadAll} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
+        <PageScroll onRefresh={refresh} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.sheet]}>
           {relation?.asked_me && person.id !== profile!.id ? (
             <View style={styles.asked} accessibilityLabel={`${person.display_name} requested to follow you`}>
               <Text style={styles.askedText}>
@@ -201,7 +210,7 @@ export default function PersonScreen() {
           ) : null}
           <View style={styles.top}>
             <Avatar path={person.avatar_path} name={person.display_name} size={88} circle />
-            <Stats followers={relation?.followers ?? 0} following={relation?.following ?? 0} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'following' } })} />
+            <Stats posts={posts} followers={relation?.followers ?? 0} following={relation?.following ?? 0} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'following' } })} />
           </View>
           <View style={styles.words}>
             <Text style={styles.name} numberOfLines={2}>{person.display_name}</Text>
@@ -231,7 +240,7 @@ export default function PersonScreen() {
           {person.id !== profile!.id && relation && relation.can_message && !relation.direct_ok && !relation.chat_status ? (
             <Text style={styles.note}>If you don’t follow each other, your first message goes to their message requests.</Text>
           ) : null}
-          {locked ? (
+          {!relation && person.id !== profile!.id ? null : locked ? (
             <View style={styles.lock} accessibilityLabel="This profile is private">
               <View style={styles.lockRing}>
                 <Ionicons name="lock-closed-outline" size={44} color={Brand.text} />
@@ -240,9 +249,7 @@ export default function PersonScreen() {
               <Text style={styles.soonText}>Follow this profile to see their photos and videos.</Text>
             </View>
           ) : (
-            <View style={styles.soon}>
-              <Text style={styles.soonText}>Posts and reels will appear here.</Text>
-            </View>
+            <PostGrid user={person.id} empty={<View style={styles.soon}><Text style={styles.soonText}>No posts yet.</Text></View>} />
           )}
           {person.id !== profile!.id ? (
             <>
