@@ -25,10 +25,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "chat.mala.app",
-      "blockedPermissions": [
-        "android.permission.CAMERA"
-      ]
+      "package": "chat.mala.app"
     },
     "web": {
       "output": "single",
@@ -50,15 +47,24 @@
         "@config-plugins/react-native-webrtc",
         {
           "microphonePermission": "Mala.chat uses the microphone for voice calls.",
-          "cameraPermission": "Mala.chat does not use the camera for voice calls."
+          "cameraPermission": "Mala.chat needs the camera so you can take photos and videos to share."
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "Mala.chat needs your photos so you can send them in chats and choose a profile picture.",
-          "cameraPermission": "Mala.chat needs the camera so you can take photos and videos to send.",
+          "cameraPermission": "Mala.chat needs the camera so you can take photos and videos to share.",
           "microphonePermission": "Mala.chat uses the microphone for voice calls, voice notes and videos."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mala.chat needs the camera so you can take photos and videos to share.",
+          "microphonePermission": "Mala.chat uses the microphone for voice calls, voice notes and videos.",
+          "recordAudioAndroid": true,
+          "barcodeScannerEnabled": false
         }
       ],
       [

@@ -15,7 +15,7 @@ import { supabase } from '@/lib/supabase';
 import { dayGroup, shortAgo } from '@/lib/time';
 
 export type Item = {
-  kind: 'request' | 'follow' | 'accepted' | 'like' | 'comment' | 'reply';
+  kind: 'request' | 'follow' | 'accepted' | 'like' | 'comment' | 'reply' | 'tag' | 'mention';
   user_id: string;
   display_name: string;
   username: string | null;
@@ -28,6 +28,8 @@ export type Item = {
   post_id?: string | null;
   /** How many more people liked the same post. */
   others?: number;
+  /** For a mention: opens for as long as the story lasts. */
+  story_id?: string | null;
   /** The first words of the comment. */
   body?: string | null;
 };
@@ -38,6 +40,8 @@ const SAYS: Record<Item['kind'], string> = {
   like: ' liked your post. ',
   comment: ' commented on your post: ',
   reply: ' replied to your comment: ',
+  tag: ' tagged you in a post. ',
+  mention: ' mentioned you in a story. ',
 };
 
 type Invite = { conversation_id: string; name: string; inviter_id: string | null; inviter_name: string | null; created_at: string };
@@ -91,7 +95,7 @@ export default function Notifications() {
 
   const requests = (items ?? []).filter((item) => item.kind === 'request');
   const anyNew = (items ?? []).some((item) => item.is_new);
-  const open = (item: Item) => router.push(item.post_id ? { pathname: '/post/[id]', params: { id: item.post_id } } : { pathname: '/person/[id]', params: { id: item.user_id } });
+  const open = (item: Item) => router.push(item.story_id ? { pathname: '/story/[id]', params: { id: item.story_id } } : item.post_id ? { pathname: '/post/[id]', params: { id: item.post_id } } : { pathname: '/person/[id]', params: { id: item.user_id } });
 
   return (
     <Page title="Notifications" back>
@@ -158,8 +162,8 @@ export default function Notifications() {
                 <View key={group} style={styles.group}>
                   <Text style={styles.heading} accessibilityRole="header">{group}</Text>
                   {rows.map((item) => (
-                    <View key={`${item.kind}-${item.user_id}-${item.post_id ?? ''}-${item.created_at}`} style={styles.row}>
-                      <Pressable accessibilityRole="button" accessibilityLabel={item.post_id ? `Open the post ${item.display_name} reacted to` : `Open ${item.display_name}’s profile`} style={styles.who} onPress={() => open(item)}>
+                    <View key={`${item.kind}-${item.user_id}-${item.post_id ?? item.story_id ?? ''}-${item.created_at}`} style={styles.row}>
+                      <Pressable accessibilityRole="button" accessibilityLabel={item.post_id ? `Open the post ${item.display_name} reacted to` : item.story_id ? `Open the story by ${item.display_name}` : `Open ${item.display_name}’s profile`} style={styles.who} onPress={() => open(item)}>
                         <Avatar path={item.avatar_path} name={item.display_name} size={48} />
                         <Text style={styles.text}>
                           <Text style={styles.bold}>{item.username ?? item.display_name}</Text>
@@ -175,7 +179,7 @@ export default function Notifications() {
                             <Ionicons name="close" size={20} color={Brand.silver} />
                           </Pressable>
                         </View>
-                      ) : item.post_id ? null : item.i_follow ? (
+                      ) : item.post_id || item.story_id ? null : item.i_follow ? (
                         <SmallButton quiet label="Message" accessibilityLabel={`Message ${item.display_name}`} onPress={() => open(item)} />
                       ) : item.i_requested ? (
                         <SmallButton

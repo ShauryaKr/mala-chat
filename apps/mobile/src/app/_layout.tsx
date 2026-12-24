@@ -18,6 +18,7 @@ import { Brand } from '@/constants/brand';
 import type { Login } from '@/lib/logins';
 import { SessionContext, type Profile, type Settings } from '@/lib/session';
 import { useForgetPosts } from '@/lib/posts';
+import { useForgetStories } from '@/lib/stories';
 import { useSessionWatch } from '@/lib/session-watch';
 import { Shown } from '@/lib/boot';
 import { HyperlocalProvider } from '@/lib/hyperlocal';
@@ -114,6 +115,7 @@ function AppLayout() {
   const blocked = !!userId && others?.userId === userId && others.list.length > 0;
   useSessionWatch(!!userId && ready && !blocked);
   useForgetPosts(userId);
+  useForgetStories(userId);
 
   if (!ready) {
     return error ? (
@@ -177,7 +179,10 @@ function Pages({ signedIn, profile }: { signedIn: boolean; profile: Profile | nu
         <Stack.Screen name="follow-requests" />
         <Stack.Screen name="follow-list/[id]" />
         <Stack.Screen name="post/[id]" />
-        <Stack.Screen name="new-post" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="create" options={{ gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="stories/[user]" options={{ gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="story/[id]" options={{ gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="close-friends" />
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="appearance" />

@@ -43,7 +43,7 @@ function Swipe({ kit, page, children }: { kit: Gestures; page: string; children:
       const far = Math.abs(x) > FAR || (Math.abs(speed) > FAST && Math.sign(speed) === Math.sign(x) && Math.abs(x) > 30);
       const to = far && !event.canceled && !swipeHeld() ? besideOf(page, x < 0 ? 1 : -1) : undefined;
       Animated.spring(shift, { toValue: 0, friction: 9, tension: 90, useNativeDriver: true }).start();
-      if (to === '/new-post') router.push(to);
+      if (to === '/create') router.push(to);
       else if (to) router.navigate(to as Href);
     },
     // Runs last, however the touch ended.

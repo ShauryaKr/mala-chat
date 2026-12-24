@@ -17,6 +17,7 @@ export const TYPES = {
 };
 export const MAX_ITEMS = 10;
 export const MAX_SECONDS = 90;
+export const MAX_TAGS = 20;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isId = (value) => typeof value === 'string' && UUID.test(value);
@@ -93,9 +94,12 @@ export async function handle({ body, userId, r2, asUser, admin, newId = () => cr
     }
 
     case 'publish': {
-      const { media, caption } = body;
+      const { media, caption, place, frame, tags } = body;
       if (!Array.isArray(media) || !media.length || media.length > MAX_ITEMS) throw new Problem('Choose up to 10 photos and videos.');
       if (caption != null && (typeof caption !== 'string' || [...caption].length > 2200)) throw new Problem('A caption can have up to 2,200 characters.');
+      if (place != null && (typeof place !== 'string' || [...place.trim()].length > 80)) throw new Problem('A place can have up to 80 characters.');
+      if (frame != null && !(typeof frame === 'number' && frame >= 0.74 && frame <= 1.92)) throw new Problem('That shape can’t be used. Choose another one.');
+      if (tags != null && (!Array.isArray(tags) || tags.length > MAX_TAGS || !tags.every(isId))) throw new Problem(`You can tag up to ${MAX_TAGS} people.`);
       const mine = (path) => typeof path === 'string' && path.startsWith(`posts/${userId}/`);
       const items = media.map((item) => {
         const video = item?.kind === 'video';
@@ -112,7 +116,7 @@ export async function handle({ body, userId, r2, asUser, admin, newId = () => cr
         if (!found) throw new Problem('A photo or video didn’t finish uploading. Try again.');
         if (!Object.hasOwn(TYPES[role].types, found.type) || found.size < 1 || found.size > TYPES[role].max) throw new Problem('A photo or video is too big or the wrong kind.');
       }));
-      return { id: await call(admin, 'publish_post', { p_author: userId, p_caption: caption ?? null, p_media: items }) };
+      return { id: await call(admin, 'publish_post', { p_author: userId, p_caption: caption ?? null, p_media: items, p_place: place?.trim() || null, p_frame: frame ?? null, p_tags: tags ?? [] }) };
     }
 
     case 'list': {

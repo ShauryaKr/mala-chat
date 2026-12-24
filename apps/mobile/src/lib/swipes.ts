@@ -2,11 +2,11 @@
 export const ORDER = ['index', 'reels', 'chats', 'communities', 'search', 'profile'] as const;
 const PATHS: Record<(typeof ORDER)[number], string> = { index: '/', reels: '/reels', chats: '/chats', communities: '/communities', search: '/search', profile: '/profile' };
 
-/** Where a sideways swipe goes. Right on Home opens a new post; there is nothing left of that or right of Profile. */
+/** Where a sideways swipe goes. Right on Home opens the camera; there is nothing left of that or right of Profile. */
 export function besideOf(page: string, step: 1 | -1): string | undefined {
   const at = ORDER.indexOf(page as (typeof ORDER)[number]);
   if (at < 0) return undefined;
-  if (at === 0 && step === -1) return '/new-post';
+  if (at === 0 && step === -1) return '/create';
   const next = ORDER[at + step];
   return next && PATHS[next];
 }

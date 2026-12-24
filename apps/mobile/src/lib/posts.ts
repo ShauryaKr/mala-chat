@@ -37,6 +37,12 @@ export type Post = {
   foreign_words: boolean;
   /** The caption in my language, once it exists. */
   translation: string | null;
+  /** Where it is, in the words of the person who shared it. */
+  place?: string | null;
+  /** The shape chosen for the whole post, if one was. */
+  frame?: number | null;
+  /** The people in it. */
+  tags?: { id: string; name: string; username: string | null }[];
   /** Only on Home: a public post by someone I don't follow, and one I have already seen. */
   suggested?: boolean;
   seen?: boolean;
@@ -287,3 +293,11 @@ export async function countPosts(user: string): Promise<number> {
 
 /** The feed and the grid show media at its own shape, but never taller than 3:4 or wider than 1.91:1. */
 export const frameShape = (width: number, height: number) => Math.min(1.91, Math.max(3 / 4, width / height || 1));
+/** The shape of a whole post on Home. */
+export const shapeOf = (post: Post) => (post.frame ? Number(post.frame) : frameShape(post.media[0].width, post.media[0].height));
+
+/** Takes my name off someone's post. */
+export async function removeMyTag(id: string, me: string) {
+  await callPosts('remove_my_tag', { p_post: id });
+  one(id, (post) => ({ ...post, tags: post.tags?.filter((person) => person.id !== me) }));
+}

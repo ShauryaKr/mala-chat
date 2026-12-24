@@ -13,6 +13,7 @@ import { PostGrid } from '@/components/post-grid';
 import { PressableLabel } from '@/components/pressable-label';
 import { SmallButton } from '@/components/small-button';
 import { Stats } from '@/components/stats';
+import { StoryFace } from '@/components/story-row';
 import { Brand, themed } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
@@ -209,7 +210,7 @@ export default function PersonScreen() {
             </View>
           ) : null}
           <View style={styles.top}>
-            <Avatar path={person.avatar_path} name={person.display_name} size={88} circle />
+            <StoryFace user={person.id} path={person.avatar_path} name={person.display_name} size={88} />
             <Stats posts={posts} followers={relation?.followers ?? 0} following={relation?.following ?? 0} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: person.id, kind: 'following' } })} />
           </View>
           <View style={styles.words}>

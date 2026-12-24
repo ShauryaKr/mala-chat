@@ -7,7 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { Pressable } from '@/components/pressable';
 import { ReelsIcon } from '@/components/reels-icon';
 import { Brand, ink, themed } from '@/constants/brand';
-import { useDesktop } from '@/lib/layout';
+import { isFullScreen, useDesktop } from '@/lib/layout';
 import { tapHere } from '@/lib/page-top';
 import { sectionOf, type Section } from '@/lib/sections';
 import { useSession } from '@/lib/session';
@@ -45,7 +45,7 @@ export function SideMenu() {
     setStill(calm());
   }, []);
   // A call and the photo viewer use the whole screen.
-  if (!desktop || !profile || path.startsWith('/call/') || path.startsWith('/post/')) return null;
+  if (!desktop || !profile || isFullScreen(path)) return null;
   const here = sectionOf(path, community === '1' && group !== '1');
   const badges: Partial<Record<Section, number>> = { chats: unread.messages + unread.missedCalls, communities: unread.communities };
   const track = {

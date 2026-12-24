@@ -2,7 +2,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Page, pageScroll } from '@/components/page';
 import { PageScroll } from '@/components/page-list';
@@ -11,6 +10,7 @@ import { Brand, Languages, themed } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { PressableLabel } from '@/components/pressable-label';
 import { Stats } from '@/components/stats';
+import { StoryFace } from '@/components/story-row';
 import { countPosts, usePosts } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
 
@@ -39,7 +39,7 @@ export default function ProfileScreen() {
     <Page title={profile!.username ? `@${profile!.username}` : profile!.display_name} action={[{ label: 'Saved posts', icon: 'bookmark-outline', onPress: () => router.push('/saved') }, { label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }]}>
       <PageScroll onRefresh={reload} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.tabSheet]}>
         <View style={styles.top}>
-          <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} circle />
+          <StoryFace user={me} path={profile!.avatar_path} name={profile!.display_name} size={88} />
           <Stats posts={counts.posts} followers={counts.followers} following={counts.following} onFollowers={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'followers' } })} onFollowing={() => router.push({ pathname: '/follow-list/[id]', params: { id: profile!.id, kind: 'following' } })} />
         </View>
         <View style={styles.who}>

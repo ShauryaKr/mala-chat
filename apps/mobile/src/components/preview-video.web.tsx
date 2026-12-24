@@ -79,7 +79,7 @@ export function PreviewVideo({ uri, start, end, muted, playing, seek, cover, onT
           setReady(true);
           onReady();
         },
-        style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: cover ? 'cover' : 'contain', backgroundColor: '#000' },
+        style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: cover ? 'cover' : 'contain' },
       })}
     </View>
   );

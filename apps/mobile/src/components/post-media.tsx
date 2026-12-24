@@ -8,7 +8,7 @@ import { PictureCount, PictureDots } from '@/components/post-pictures';
 import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';
-import { frameShape, type Post, type PostItem } from '@/lib/posts';
+import { shapeOf, type Post, type PostItem } from '@/lib/posts';
 
 const PostVideo = canPlayVideo || Platform.OS === 'web' ? (require('@/components/post-video') as typeof import('@/components/post-video')).PostVideo : undefined;
 
@@ -114,7 +114,7 @@ export function PostMedia({ post, active, onOpen, onLike }: { post: Post; active
   );
   return (
     <>
-      <View style={[styles.media, { aspectRatio: frameShape(post.media[0].width, post.media[0].height) }]} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <View style={[styles.media, { aspectRatio: shapeOf(post) }]} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {total === 1 ? slide(post.media[0], 0) : (
           <ScrollView ref={list} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16} style={styles.fill} accessibilityLabel={`${total} by ${post.name}`}>
             {width ? post.media.map(slide) : null}

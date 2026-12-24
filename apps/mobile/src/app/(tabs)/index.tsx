@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ListViewToken as ViewToken } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ListViewToken as ViewToken } from 'react-native';
 
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Button, LinkButton } from '@/components/form';
@@ -11,33 +11,13 @@ import { Page, pageScroll } from '@/components/page';
 import { PageList } from '@/components/page-list';
 import { PostCard } from '@/components/post-card';
 import { usePostSheets } from '@/components/post-sheets';
+import { StoryRow } from '@/components/story-row';
 import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { noteView } from '@/lib/post-views';
 import { HOME, usePosts, type Post } from '@/lib/posts';
+import { loadRail } from '@/lib/stories';
 import { supabase } from '@/lib/supabase';
-
-// DEMO: these people and stories are made up, to show the layout. Real stories come later.
-const STORIES = [
-  { name: 'Priya', tint: '#3A2616' },
-  { name: 'Arjun', tint: '#16303A' },
-  { name: 'Meera', tint: '#3A1620' },
-  { name: 'Kabir', tint: '#26163A' },
-  { name: 'Anaya', tint: '#163A2A' },
-  { name: 'Rohan', tint: '#3A3416' },
-  { name: 'Sana', tint: '#16223A' },
-];
-/** Tall card, not a circle. A saffron edge means there is something new. */
-function Story({ name, tint, own }: { name: string; tint?: string; own?: boolean }) {
-  return (
-    <View style={styles.story} accessibilityLabel={own ? 'Your story' : `${name}'s story`}>
-      <View style={[styles.storyCard, own ? styles.storyOwn : { backgroundColor: tint, borderColor: Brand.saffron }]}>
-        {own ? <Ionicons name="add" size={30} color={Brand.accent} /> : <Text style={styles.storyInitial}>{name[0]}</Text>}
-        <Text style={[styles.storyName, !own && { color: Brand.onPhoto }]} numberOfLines={1}>{own ? 'Your story' : name}</Text>
-      </View>
-    </View>
-  );
-}
 
 /** A post is the one being looked at when it covers nearly half of the screen, or is all visible. */
 const LOOKING = { viewAreaCoveragePercentThreshold: 45, minimumViewTime: 200 };
@@ -91,6 +71,8 @@ export default function Home() {
       setFocused(true);
       loadNews();
       void loadPosts();
+      // Without stories Home still works, so nothing is said if this fails.
+      void loadRail().catch(() => undefined);
       for (const id of looking.keys()) looking.set(id, Date.now());
       return () => {
         setFocused(false);
@@ -111,7 +93,7 @@ export default function Home() {
     <Page title="">
       <View style={styles.flex}>
         <PageList<Post>
-          onRefresh={() => Promise.all([loadNews(), loadPosts(true)])}
+          onRefresh={() => Promise.all([loadNews(), loadPosts(true), loadRail(true).catch(() => undefined)])}
           topSpace={HEADER_TALL}
           onScroll={onScroll}
           data={posts ?? []}
@@ -128,10 +110,7 @@ export default function Home() {
           contentContainerStyle={[{ paddingTop: HEADER_TALL + 10, paddingBottom: TAB_BAR_SPACE }, pageScroll.content]}
           showsVerticalScrollIndicator={false}
           ListHeaderComponent={
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
-              <Story name="You" own />
-              {STORIES.map((story) => <Story key={story.name} name={story.name} tint={story.tint} />)}
-            </ScrollView>
+            <StoryRow />
           }
           renderItem={({ item: post, index }) => (
             <>
@@ -147,7 +126,7 @@ export default function Home() {
                 <Ionicons name="images-outline" size={34} color={Brand.accent} />
                 <Text style={styles.title}>No posts yet</Text>
                 <Text style={styles.text}>Share the first one, or find people to follow.</Text>
-                <View style={styles.wide}><Button label="New post" onPress={() => router.push('/new-post')} /></View>
+                <View style={styles.wide}><Button label="New post" onPress={() => router.push({ pathname: '/create', params: { mode: 'post' } })} /></View>
                 <LinkButton label="Find people" onPress={() => router.navigate('/search')} />
               </View>
             )
@@ -167,12 +146,6 @@ export default function Home() {
 
 const styles = themed(() => StyleSheet.create({
   flex: { flex: 1 },
-  stories: { gap: 10, paddingVertical: 8 },
-  story: { width: 84 },
-  storyCard: { height: 120, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'space-between', paddingTop: 30, paddingBottom: 8 },
-  storyOwn: { backgroundColor: Brand.surface, borderColor: Brand.raised, borderStyle: 'dashed', justifyContent: 'center', paddingTop: 0, gap: 8 },
-  storyInitial: { color: Brand.onPhoto, fontSize: 30, fontWeight: '800' },
-  storyName: { color: Brand.text, fontSize: 12, fontWeight: '600' },
   caught: { marginTop: 16, alignItems: 'center', gap: 6, backgroundColor: Brand.surface, borderRadius: 24, paddingVertical: 24, paddingHorizontal: 20 },
   middle: { alignItems: 'center', gap: 6, paddingVertical: 48 },
   title: { color: Brand.text, fontSize: 17, fontWeight: '700' },

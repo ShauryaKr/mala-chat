@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { ReactNode } from 'react';
+import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { PostSheet } from '@/components/post-sheets';
@@ -66,6 +67,27 @@ export function TranslatedNote({ post, night }: { post: Post; night?: boolean })
   );
 }
 
+/** "With Asha and Ravi": the people tagged in a post. */
+export function PostPeople({ post, night }: { post: Post; night?: boolean }) {
+  const [all, setAll] = useState(false);
+  const people = post.tags ?? [];
+  if (!people.length) return null;
+  const shown = all ? people : people.slice(0, 2);
+  const look = [styles.noteText, night && { color: Night.accent }];
+  const quiet = [styles.with, night && { color: Night.silver }];
+  return (
+    <View style={styles.people} accessibilityLabel={`With ${people.map((one) => one.name).join(', ')}`}>
+      <Text style={quiet}>With</Text>
+      {shown.map((one, i) => (
+        <Pressable key={one.id} accessibilityRole="button" accessibilityLabel={`Open the profile of ${one.name}`} hitSlop={6} onPress={() => router.push({ pathname: '/person/[id]', params: { id: one.id } })}>
+          <Text style={look}>{one.name}{i < shown.length - 1 ? ',' : ''}</Text>
+        </Pressable>
+      ))}
+      {people.length > shown.length ? <Pressable accessibilityRole="button" accessibilityLabel="Show everyone" hitSlop={6} onPress={() => setAll(true)}><Text style={look}>and {people.length - shown.length} more</Text></Pressable> : null}
+    </View>
+  );
+}
+
 const styles = themed(() => StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: Brand.raised, borderRadius: 18, paddingHorizontal: 8, minHeight: 50, borderWidth: StyleSheet.hairlineWidth, borderColor: ink(0.1) },
   barNight: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.16)' },
@@ -75,5 +97,7 @@ const styles = themed(() => StyleSheet.create({
   act: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 34, minHeight: 44, paddingHorizontal: 4 },
   count: { fontSize: 13, fontWeight: '700' },
   note: { alignSelf: 'flex-start' },
+  people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 5 },
+  with: { color: Brand.silver, fontSize: 13 },
   noteText: { color: Brand.accent, fontSize: 13, fontWeight: '600' },
 }));

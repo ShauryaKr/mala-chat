@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 const canMakePoster = Platform.OS === 'web' || !!requireOptionalNativeModule('ExpoVideoThumbnails');
 
 /** Website: draws one frame of the video onto a canvas. */
-function webFrame(uri: string): Promise<string> {
+function webFrame(uri: string, ms?: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const video = document.createElement('video');
     video.muted = true;
@@ -17,7 +17,7 @@ function webFrame(uri: string): Promise<string> {
     video.onerror = fail;
     video.onloadeddata = () => {
       // Some recordings have no length in the file, so a seek far past the start makes the browser work it out.
-      video.currentTime = Math.min(0.5, Number.isFinite(video.duration) ? video.duration / 2 : 0.5);
+      video.currentTime = ms !== undefined ? ms / 1000 : Math.min(0.5, Number.isFinite(video.duration) ? video.duration / 2 : 0.5);
     };
     video.onseeked = () => {
       const canvas = document.createElement('canvas');
@@ -31,12 +31,12 @@ function webFrame(uri: string): Promise<string> {
 }
 const made = new Map<string, string>();
 
-/** A still from a video, as a picture file. */
-export async function makePoster(uri: string): Promise<string> {
+/** A still from a video, as a picture file: from about half a second in, or from the moment `ms`. */
+export async function makePoster(uri: string, ms?: number): Promise<string> {
   if (!canMakePoster) throw new Error('Update the app to post videos.');
-  if (Platform.OS === 'web') return webFrame(uri);
+  if (Platform.OS === 'web') return webFrame(uri, ms);
   const Thumbnails = require('expo-video-thumbnails') as typeof import('expo-video-thumbnails');
-  return (await Thumbnails.getThumbnailAsync(uri, { time: 500, quality: 0.8 })).uri;
+  return (await Thumbnails.getThumbnailAsync(uri, { time: ms ?? 500, quality: 0.8 })).uri;
 }
 
 /** A still picture from a video (about half a second in), to show instead of a blank tile. `key` stays the same for the same video. */

@@ -4,7 +4,7 @@ import { memo, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { PostActions, TranslatedNote } from '@/components/post-actions';
+import { PostActions, PostPeople, TranslatedNote } from '@/components/post-actions';
 import { PostMedia } from '@/components/post-media';
 import type { PostSheet } from '@/components/post-sheets';
 import { Pressable } from '@/components/pressable';
@@ -38,6 +38,7 @@ export const PostCard = memo(function PostCard({ post, active, onSheet, onProble
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>{post.name}</Text>
             <Text style={styles.when} numberOfLines={1}>{post.suggested ? 'Suggested for you · ' : post.username ? `@${post.username} · ` : ''}{shortAgo(post.created_at)}</Text>
+            {post.place ? <Text style={styles.when} numberOfLines={1}>{post.place}</Text> : null}
           </View>
         </Pressable>
         {post.suggested ? <SmallButton label={follows} accessibilityLabel={`${follows} ${post.name}`} quiet={post.follow !== 'no'} onPress={() => void followAuthor(post.author_id, post.follow === 'no').catch((problem: Error) => onProblem(problem.message))} /> : null}
@@ -58,6 +59,7 @@ export const PostCard = memo(function PostCard({ post, active, onSheet, onProble
         </Pressable>
       ) : null}
       <View style={styles.words}><TranslatedNote post={post} /></View>
+      <View style={styles.words}><PostPeople post={post} /></View>
       {post.comments ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Open comments" style={styles.words} hitSlop={6} onPress={() => sheet('comments')}>
           <Text style={styles.view}>{post.comments === 1 ? 'View 1 comment' : `View all ${post.comments.toLocaleString('en-IN')} comments`}</Text>

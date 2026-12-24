@@ -83,7 +83,7 @@ export function NoPostsYet() {
       <Ionicons name="images-outline" size={34} color={Brand.accent} />
       <Text style={styles.title}>Share your first post</Text>
       <Text style={styles.words}>Photos, videos or both, up to 10 in one post.</Text>
-      <View style={styles.wide}><Button label="New post" onPress={() => router.push('/new-post')} /></View>
+      <View style={styles.wide}><Button label="New post" onPress={() => router.push({ pathname: '/create', params: { mode: 'post' } })} /></View>
     </View>
   );
 }

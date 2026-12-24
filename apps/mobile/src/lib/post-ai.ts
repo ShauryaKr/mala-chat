@@ -74,3 +74,15 @@ export async function translateIfForeign(post: Post) {
   if (words) setTranslation(post.id, words);
 }
 export const translationsUsedUp = () => full;
+
+/** The words on a story in my language: its caption first, then its texts. Nothing if that didn't work. */
+export async function translateStory(id: string): Promise<string[] | undefined> {
+  if (full) return undefined;
+  try {
+    const { words, limit_reached } = await askServer<{ words?: string[]; limit_reached?: boolean }>({ action: 'story', id });
+    if (limit_reached) full = true;
+    return words;
+  } catch {
+    return undefined;
+  }
+}

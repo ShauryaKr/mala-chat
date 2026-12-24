@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Image, Platform, TurboModuleRegistry } from 'react-native';
 
+import type { Crop } from '@/lib/crop-math';
 import { supabase } from '@/lib/supabase';
 
 const MB = 1024 * 1024;
@@ -35,6 +36,12 @@ export type Attachment = {
   caption?: string;
   /** Videos only: how long and how big it may be, when that isn't the same as in a chat. */
   most?: VideoLimit;
+  /** Photos only: the part of it that is shown, when it was moved or made bigger. See lib/crop-math.ts. */
+  crop?: Crop;
+  /** Videos only: the moment (milliseconds) whose picture is the cover. */
+  cover?: number;
+  /** Taken with the camera in the app just now. */
+  shot?: boolean;
 };
 
 // Phone apps built before these were added don't have the native part. Check first,
@@ -110,6 +117,9 @@ export const pickVideos = pickFrom(['videos']);
 /** Photos and videos together, for a post. */
 export const pickForPost = (room: number, most: VideoLimit) => pickFrom(['images', 'videos'], most)(room);
 
+/** One video, for a reel. */
+export const pickForReel = (most: VideoLimit) => pickFrom(['videos'], most)(1);
+
 /** The phone's own camera, for a photo or a short video. */
 export async function takeWithCamera(_room?: number, most?: VideoLimit): Promise<Picked> {
   const out: Picked = { files: [], skipped: [] };
@@ -161,6 +171,18 @@ export async function loadGallery(after?: string): Promise<{ items: GalleryAsset
       asset,
     })),
   };
+}
+
+/** The newest photo on this phone, for the gallery button. Only if the app may already see the photos: it never asks. */
+export async function newestPhoto(): Promise<string | undefined> {
+  if (!canBrowseGallery) return undefined;
+  try {
+    const Library = libraryModule();
+    if (!(await Library.getPermissionsAsync(false)).granted) return undefined;
+    return (await Library.getAssetsAsync({ first: 1, mediaType: ['photo'], sortBy: [[Library.SortBy.creationTime, false]] })).assets[0]?.uri;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Turns chosen gallery items into things that can be sent. Ones that are too long or big are skipped with a reason. */

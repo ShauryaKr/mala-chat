@@ -33,7 +33,7 @@ import { useLiveReload } from '@/lib/live';
 import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
 import { draftOf, keepDraft } from '@/lib/drafts';
 import { tick } from '@/lib/haptics';
-import { postInLink, withoutPostLink } from '@/lib/post-link';
+import { sharedInLink, withoutPostLink } from '@/lib/post-link';
 import { fetchPreview, firstUrl, looksFinished, type LinkPreview } from '@/lib/link-preview';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
@@ -329,7 +329,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
 
   // Received text, captions and voice notes can be translated. Only emoji and numbers, photos, videos and files can't.
   const translatable = (m: Message) =>
-    m.sender_id !== me && !m.deleted_at && !postInLink(m.original_text) && (m.kind === 'voice' || /[\p{L}&]/u.test(m.original_text ?? ''));
+    m.sender_id !== me && !m.deleted_at && !sharedInLink(m.original_text) && (m.kind === 'voice' || /[\p{L}&]/u.test(m.original_text ?? ''));
   // The sender's profile language is only a hint: people also write in other languages. So every received message
   // gets a Translate button, and Gemini decides whether it needs translating. Automatic mode translates only messages
   // whose profile language differs from yours, so it doesn't spend the daily limit on every message.

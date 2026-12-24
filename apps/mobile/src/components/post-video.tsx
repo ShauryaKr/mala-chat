@@ -14,17 +14,19 @@ export type PostVideoProps = {
   onFail: () => void;
   /** Website only: the browser refused to start with sound, so it plays without. */
   onSilenced?: () => void;
+  /** Plays once and tells when it is over, instead of playing over and over. */
+  onEnd?: () => void;
 };
 
 /** A post's video: plays over and over, all of it visible. In its own file so old app builds without expo-video never load it. */
-export function PostVideo({ uri, playing, muted, cover, onTime, onReady, onFail }: PostVideoProps) {
+export function PostVideo({ uri, playing, muted, cover, onTime, onReady, onFail, onEnd }: PostVideoProps) {
   const player = useVideoPlayer({ uri, useCaching: true }, (created) => {
-    created.loop = true;
+    created.loop = !onEnd;
     created.timeUpdateEventInterval = 0.25;
   });
-  const latest = useRef({ onTime, onReady, onFail });
+  const latest = useRef({ onTime, onReady, onFail, onEnd });
   useEffect(() => {
-    latest.current = { onTime, onReady, onFail };
+    latest.current = { onTime, onReady, onFail, onEnd };
   });
   useEffect(() => {
     player.muted = muted;
@@ -39,7 +41,9 @@ export function PostVideo({ uri, playing, muted, cover, onTime, onReady, onFail 
       if (now === 'readyToPlay') latest.current.onReady();
       if (now === 'error') latest.current.onFail();
     });
+    const end = player.addListener('playToEnd', () => latest.current.onEnd?.());
     return () => {
+      end.remove();
       time.remove();
       status.remove();
     };

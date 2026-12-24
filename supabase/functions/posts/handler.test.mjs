@@ -160,3 +160,12 @@ test('saved keeps the order things were saved in', async () => {
   const { run } = setup({ results: { saved_posts: [{ id: id(2) }, { id: id(1) }], post_rows: [bare(1), bare(2)] } });
   assert.deepEqual((await run({ action: 'saved' })).body.posts.map((p) => p.id), [id(2), id(1)]);
 });
+
+test('a place, a shape and people go with the post, inside their limits', async () => {
+  const { run, calls } = setup({ stored: arrived(), results: { publish_post: POST } });
+  await run({ action: 'publish', media: [photo], place: ' Patna ', frame: 0.8, tags: [POST] });
+  assert.deepEqual([calls[0][2].p_place, calls[0][2].p_frame, calls[0][2].p_tags], ['Patna', 0.8, [POST]]);
+  for (const change of [{ place: 'x'.repeat(81) }, { frame: 5 }, { frame: '1' }, { tags: ['bob'] }, { tags: Array(21).fill(POST) }]) {
+    assert.equal((await setup({ stored: arrived() }).run({ action: 'publish', media: [photo], ...change })).status, 400);
+  }
+});

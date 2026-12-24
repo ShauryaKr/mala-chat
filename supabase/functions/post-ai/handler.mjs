@@ -2,6 +2,7 @@
 //
 //   status    : how many questions are left today
 //   translate : captions and comments in the reader's language
+//   story     : the words on a story in the reader's language
 //   ask       : explains a post, or checks whether what it says is true (with sources)
 //
 // Everything AI makes is saved in the database, so the same thing is never paid for twice. Saved answers are free.
@@ -134,6 +135,39 @@ export async function handle({ body, userId, asUser, admin, ask, load, now = () 
       }));
       if (unused) await call(admin, 'refund_post_ai', { p_user: userId, p_what: 'translate', p_count: unused });
       return allowed < waiting.length ? { ...out, limit_reached: true } : out;
+    }
+
+    case 'story': {
+      if (!isId(body.id)) throw new Problem('Nothing to translate');
+      const language = await readerLanguage();
+      const story = (await call(asUser, 'story_rows', { p_ids: [body.id] }))?.[0];
+      if (!story) throw new Problem('This story isn’t available.', 404);
+      if (story.translation) return { words: story.translation };
+      // The caption first, then the texts, in order. A person's name (a mention) and an empty caption stay as they are.
+      const original = [story.caption ?? '', ...(story.texts ?? []).map((item) => item.text)];
+      const waiting = original.map((_, i) => i).filter((i) => HAS_WORDS.test(original[i]) && !(i && story.texts[i - 1].user));
+      if (!waiting.length) return { words: original };
+      const allowed = await call(admin, 'use_post_ai', { p_user: userId, p_what: 'translate', p_limit: TRANSLATIONS_A_DAY, p_want: waiting.length });
+      const refund = (count) => (count ? call(admin, 'refund_post_ai', { p_user: userId, p_what: 'translate', p_count: count }) : undefined);
+      // Half a story isn't much use, so it is all or nothing.
+      if (allowed < waiting.length) {
+        await refund(allowed);
+        return { limit_reached: true };
+      }
+      const words = [...original];
+      let unused = 0;
+      let failed = false;
+      await Promise.all(waiting.map(async (i) => {
+        const got = readReply(await ask(buildRequest(language, original[i])) ?? {});
+        if (!got || plain(got) === plain(original[i])) unused++;
+        if (got) words[i] = got;
+        else failed = true;
+      }));
+      await refund(unused);
+      if (failed) throw new Problem('Couldn’t translate just now. Try again.', 502);
+      const { error } = await admin.from('story_translations').upsert({ story_id: body.id, language, words }, { ignoreDuplicates: true });
+      if (error) console.error('Saving a translation failed', error.message);
+      return { words };
     }
 
     case 'ask': {

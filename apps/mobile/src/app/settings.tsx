@@ -217,6 +217,11 @@ export default function SettingsScreen() {
         </Section>
 
         <Section title="Privacy">
+          <Pressable accessibilityRole="button" accessibilityLabel="Close Friends" onPress={() => router.push('/close-friends')} style={styles.row}>
+            <Text style={styles.label}>Close Friends</Text>
+            <Ionicons name="chevron-forward" size={20} color={Brand.gray} />
+          </Pressable>
+          <Text style={styles.hint}>The people who see stories you share only with Close Friends. Nobody is told they are on this list.</Text>
           <View style={styles.row}>
             <Text style={styles.label}>Private account</Text>
             <Switch

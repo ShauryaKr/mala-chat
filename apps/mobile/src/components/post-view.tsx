@@ -9,7 +9,7 @@ import { Avatar } from '@/components/avatar';
 import { LinkButton } from '@/components/form';
 import { GlassRing } from '@/components/glass-ring';
 import { canPlayVideo } from '@/components/media-viewer';
-import { PostActions, TranslatedNote } from '@/components/post-actions';
+import { PostActions, PostPeople, TranslatedNote } from '@/components/post-actions';
 import { PictureCount, PictureDots } from '@/components/post-pictures';
 import { usePostSheets } from '@/components/post-sheets';
 import { Pressable } from '@/components/pressable';
@@ -212,7 +212,7 @@ function Shown({ post, mine, start }: { post: Post; mine: boolean; start: number
               <Avatar path={post.avatar_path} name={post.name} size={42} />
               <View style={styles.names}>
                 <Text style={styles.name} numberOfLines={1}>{post.name}</Text>
-                <Text style={styles.when} numberOfLines={1}>{post.username ? `@${post.username} · ` : ''}{shortAgo(post.created_at)}</Text>
+                <Text style={styles.when} numberOfLines={1}>{post.username ? `@${post.username} · ` : ''}{shortAgo(post.created_at)}{post.place ? ` · ${post.place}` : ''}</Text>
               </View>
             </Pressable>
             {words ? (
@@ -223,6 +223,7 @@ function Shown({ post, mine, start }: { post: Post; mine: boolean; start: number
               </ScrollView>
             ) : null}
             <TranslatedNote post={post} night />
+            <PostPeople post={post} night />
             <PostActions post={post} night onSheet={(sheet) => sheets.open(post.id, sheet)} onProblem={sheets.say} />
           </View>
           {now.kind === 'video' ? <View style={styles.track} accessibilityLabel="Video progress"><View style={[styles.done, { width: `${Math.round(Math.min(1, share) * 1000) / 10}%` }]} /></View> : null}

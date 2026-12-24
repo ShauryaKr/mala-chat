@@ -12,7 +12,7 @@ import { Brand, ink, themed } from '@/constants/brand';
 import { BUBBLE, freePlace, piles, settle, spread, toPx, toShare, type Area, type Spot } from '@/lib/bubble-layout';
 import { tick } from '@/lib/haptics';
 import { useKeyboardHeight } from '@/lib/keyboard';
-import { MENU_SPACE, useDesktop } from '@/lib/layout';
+import { isFullScreen, MENU_SPACE, useDesktop } from '@/lib/layout';
 import { keepSame } from '@/lib/lists';
 import { useLiveReload } from '@/lib/live';
 import { closeMini, loadMiniChats, minimiseMini, openMini, pageChanged, placeMini, useMiniChats, type MiniChat } from '@/lib/mini-chats';
@@ -80,7 +80,7 @@ export function MiniChats({ user }: { user: string }) {
   useLiveReload(load);
 
   // The chat whose own page (or info page) is open is not shown twice. Calls and the photo viewer use the whole screen.
-  const hidden = path.startsWith('/call/') || path.startsWith('/post/');
+  const hidden = isFullScreen(path);
   const shown = hidden ? [] : chats.filter((c) => !path.includes(c.id));
   const room = desktop ? Math.max(1, Math.min(MAX_OPEN, Math.floor((width - 120 - 88) / (WIDTH + GAP)))) : 1;
   const open = shown.filter((c) => c.open).slice(0, room);

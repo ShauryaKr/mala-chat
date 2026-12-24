@@ -3,7 +3,7 @@ import { createElement, useEffect, useRef } from 'react';
 import type { PostVideoProps } from './post-video';
 
 /** Website version of a post's video. */
-export function PostVideo({ uri, playing, muted, cover, onTime, onReady, onFail, onSilenced }: PostVideoProps) {
+export function PostVideo({ uri, playing, muted, cover, onTime, onReady, onFail, onSilenced, onEnd }: PostVideoProps) {
   const element = useRef<HTMLVideoElement | null>(null);
   const latest = useRef(onSilenced);
   useEffect(() => {
@@ -28,7 +28,8 @@ export function PostVideo({ uri, playing, muted, cover, onTime, onReady, onFail,
     ref: element,
     src: uri,
     playsInline: true,
-    loop: true,
+    loop: !onEnd,
+    onEnded: onEnd,
     preload: 'auto',
     onTimeUpdate: () => element.current && onTime(element.current.duration > 0 ? element.current.currentTime / element.current.duration : 0),
     onLoadedData: onReady,

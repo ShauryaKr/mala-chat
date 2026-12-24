@@ -50,7 +50,7 @@ export function TabSwipe({ page, children }: { page: string; children: ReactNode
       const to = event.type === 'touchend' && (Math.abs(dx) > FAR || (speed > FAST && Math.abs(dx) > 30)) ? besideOf(page, dx < 0 ? 1 : -1) : undefined;
       from = undefined;
       lean(0, true);
-      if (to === '/new-post') router.push(to);
+      if (to === '/create') router.push(to);
       else if (to) router.navigate(to as Href);
     };
     element.addEventListener('touchstart', start, { passive: true });

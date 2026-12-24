@@ -13,7 +13,7 @@ import { shortAgo } from '@/lib/time';
 
 type Report = {
   report_id: string;
-  what: 'person' | 'message' | 'post' | 'comment';
+  what: 'person' | 'message' | 'post' | 'comment' | 'story';
   name: string;
   reason: string;
   note: string | null;
@@ -60,7 +60,7 @@ export default function MyReportsScreen() {
             return (
               <View key={report.what + report.report_id} style={styles.card} accessibilityLabel={`Report about ${report.name}: ${status.label}`}>
                 <View style={styles.top}>
-                  <Text style={styles.name} numberOfLines={1}>{report.what === 'person' ? report.name : `${{ post: 'Post by', comment: 'Comment by', message: 'Message from' }[report.what]} ${report.name}`}</Text>
+                  <Text style={styles.name} numberOfLines={1}>{report.what === 'person' ? report.name : `${{ post: 'Post by', comment: 'Comment by', message: 'Message from', story: 'Story by' }[report.what]} ${report.name}`}</Text>
                   <Text style={[styles.status, { color: status.color }]}>{status.label}</Text>
                 </View>
                 <Text style={styles.reason}>{reason}</Text>

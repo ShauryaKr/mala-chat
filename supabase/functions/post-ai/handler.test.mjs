@@ -94,3 +94,16 @@ test('a failure gives the question back', async () => {
   const { status } = await t.run({ action: 'ask', id: id(1), what: 'explain' });
   assert.deepEqual([status, t.usage.ask, t.saved.length], [502, 0, 0]);
 });
+
+test('a story’s words are translated together: names stay, nothing is counted if it fails', async () => {
+  const story = { id: id(4), caption: null, texts: [{ text: 'नमस्ते' }, { text: '@ravi', user: ME }, { text: '123' }], translation: null };
+  const good = setup({ comments: [story], gemini: () => translated('Hello') });
+  assert.deepEqual((await good.run({ action: 'story', id: id(4) })).body, { words: ['', 'Hello', '@ravi', '123'] });
+  assert.deepEqual([good.asked.length, good.usage.translate, good.saved[0][0]], [1, 1, 'story_translations']);
+  const bad = setup({ comments: [story] });
+  assert.equal((await bad.run({ action: 'story', id: id(4) })).status, 502);
+  assert.deepEqual([bad.usage.translate, bad.saved.length], [0, 0]);
+  const known = setup({ comments: [{ ...story, translation: ['', 'Hi', '@ravi', '123'] }] });
+  assert.deepEqual([(await known.run({ action: 'story', id: id(4) })).body.words[1], known.asked.length], ['Hi', 0]);
+  assert.equal((await setup().run({ action: 'story', id: id(4) })).status, 404);
+});

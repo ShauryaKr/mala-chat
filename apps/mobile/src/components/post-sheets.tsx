@@ -9,7 +9,7 @@ import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/gl
 import { ReportSheet } from '@/components/report-sheet';
 import { ShareSheet } from '@/components/share-sheet';
 import { Brand, ink, themed } from '@/constants/brand';
-import { deletePost, editCaption, MAX_CAPTION, reportPost, useKnownPost, type Post } from '@/lib/posts';
+import { deletePost, editCaption, MAX_CAPTION, removeMyTag, reportPost, useKnownPost, type Post } from '@/lib/posts';
 import { useSession } from '@/lib/session';
 
 export type PostSheet = 'menu' | 'ai' | 'comments' | 'share';
@@ -125,7 +125,15 @@ function Sheets({ post, sheet, onSheet, say, onDeleted }: { post: Post; sheet: O
               <GlassItem icon="trash-outline" label="Delete post" danger onPress={() => { setError(''); onSheet('delete'); }} />
             </>
           ) : (
+            <>
+            {post.tags?.some((one) => one.id === profile?.id) ? (
+              <>
+                <GlassItem icon="person-remove-outline" label="Remove my tag" onPress={() => { onSheet(null); void removeMyTag(post.id, profile!.id).then(() => say('Your name was taken off this post.'), (caught: Error) => say(caught.message)); }} />
+                <GlassDivider />
+              </>
+            ) : null}
             <GlassItem icon="flag-outline" label="Report post" danger onPress={() => { onSheet(null); setTimeout(() => onSheet('report'), AFTER_CLOSING); }} />
+            </>
           )}
         </GlassPanel>
       </GlassModal>
