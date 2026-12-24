@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field, LinkButton, Screen } from '@/components/form';
 import { LanguagePicker } from '@/components/language-picker';
+import { Pressable } from '@/components/pressable';
 import { UsernameField } from '@/components/username-field';
 import { Brand, type LanguageCode, themed } from '@/constants/brand';
 import { pickPhoto, uploadPhoto, type Photo } from '@/lib/photo';

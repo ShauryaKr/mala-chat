@@ -6,6 +6,8 @@ export type PostVideoProps = {
   uri: string;
   playing: boolean;
   muted: boolean;
+  /** Fills its box, cutting off the edges, instead of showing all of it. */
+  cover?: boolean;
   /** How far it is, from 0 to 1. */
   onTime: (share: number) => void;
   onReady: () => void;
@@ -15,7 +17,7 @@ export type PostVideoProps = {
 };
 
 /** A post's video: plays over and over, all of it visible. In its own file so old app builds without expo-video never load it. */
-export function PostVideo({ uri, playing, muted, onTime, onReady, onFail }: PostVideoProps) {
+export function PostVideo({ uri, playing, muted, cover, onTime, onReady, onFail }: PostVideoProps) {
   const player = useVideoPlayer({ uri, useCaching: true }, (created) => {
     created.loop = true;
     created.timeUpdateEventInterval = 0.25;
@@ -42,5 +44,5 @@ export function PostVideo({ uri, playing, muted, onTime, onReady, onFail }: Post
       status.remove();
     };
   }, [player]);
-  return <VideoView player={player} nativeControls={false} contentFit="contain" style={StyleSheet.absoluteFill} pointerEvents="none" />;
+  return <VideoView player={player} nativeControls={false} contentFit={cover ? 'cover' : 'contain'} style={StyleSheet.absoluteFill} pointerEvents="none" />;
 }

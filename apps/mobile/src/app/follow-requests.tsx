@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText, Field } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { PageScroll } from '@/components/page-list';
+import { Pressable } from '@/components/pressable';
 import { SmallButton } from '@/components/small-button';
 import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';

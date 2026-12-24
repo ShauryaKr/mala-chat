@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Platform, StyleSheet, Text, View } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { BUBBLE } from '@/lib/bubble-layout';
 import { badgeText } from '@/lib/unread';

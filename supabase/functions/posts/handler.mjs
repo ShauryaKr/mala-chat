@@ -4,6 +4,8 @@
 //   publish : checks that every file really arrived, then makes the post
 //   list    : a person's posts with links to their pictures and videos
 //   one     : one post
+//   home    : the next posts for Home, best first (the database scores them, see 0046_home_feed.sql)
+//   saved   : the posts someone saved
 //   delete  : deletes a post and its files
 
 const MB = 1024 * 1024;
@@ -38,6 +40,21 @@ async function withLinks(rows, r2) {
       ...item, key: path, url: await r2.viewLink(path), thumbKey: thumb, thumbUrl: await r2.viewLink(thumb),
     }))),
   })));
+}
+
+/** Keeps the order, but avoids two posts in a row from the same person where another one of the same kind can go between. */
+export function spread(posts, last) {
+  const waiting = [...posts];
+  const out = [];
+  let before = last;
+  while (waiting.length) {
+    const kind = (post) => `${post.suggested}${post.seen}`;
+    const at = waiting.findIndex((post) => post.author_id !== before && kind(post) === kind(waiting[0]));
+    const [next] = waiting.splice(Math.max(at, 0), 1);
+    out.push(next);
+    before = next.author_id;
+  }
+  return out;
 }
 
 /** `asUser` runs database functions with the person's own rights; `admin` with the server's. */
@@ -109,6 +126,26 @@ export async function handle({ body, userId, r2, asUser, admin, newId = () => cr
     case 'one': {
       if (!isId(body.id)) throw new Problem('Not found', 404);
       return { post: (await withLinks(await call(asUser, 'post_rows', { p_ids: [body.id] }), r2))[0] ?? null };
+    }
+
+    case 'home': {
+      const skip = body.skip ?? [];
+      if (!Array.isArray(skip) || skip.length > 1000 || !skip.every(isId)) throw new Problem('Not found', 404);
+      const limit = 10;
+      const picked = await call(asUser, 'home_feed', { p_skip: skip, p_limit: limit + 1 }) ?? [];
+      const page = picked.slice(0, limit);
+      const rows = new Map((page.length ? await call(asUser, 'post_rows', { p_ids: page.map((post) => post.id) }) ?? [] : []).map((row) => [row.id, row]));
+      const posts = page.filter((post) => rows.has(post.id)).map((post) => ({ ...rows.get(post.id), suggested: post.suggested, seen: post.seen }));
+      return { posts: await withLinks(spread(posts, body.last), r2), more: picked.length > limit };
+    }
+
+    case 'saved': {
+      if (body.before != null && !isId(body.before)) throw new Problem('Not found', 404);
+      const limit = 30;
+      const picked = (await call(asUser, 'saved_posts', { p_before: body.before ?? null, p_limit: limit + 1 }) ?? []).map((row) => (typeof row === 'string' ? row : row.id));
+      const page = picked.slice(0, limit);
+      const rows = new Map((page.length ? await call(asUser, 'post_rows', { p_ids: page }) ?? [] : []).map((row) => [row.id, row]));
+      return { posts: await withLinks(page.map((id) => rows.get(id)).filter(Boolean), r2), more: picked.length > limit };
     }
 
     case 'delete': {

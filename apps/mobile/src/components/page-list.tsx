@@ -177,17 +177,20 @@ function usePull({ onRefresh, topSpace = 0, flush }: Extra) {
 
 const COMMON = { keyboardDismissMode: 'on-drag', keyboardShouldPersistTaps: 'handled', scrollEventThrottle: 16 } as const;
 
+type OnScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+const useBoth = (own: OnScroll, page: OnScroll | null | undefined) =>
+  useMemo<OnScroll>(
+    () => (event) => {
+      own(event);
+      page?.(event);
+    },
+    [own, page],
+  );
+
 /** The main scrolling area of a page. */
 export function PageScroll({ onRefresh, topSpace, onScroll, children, ...rest }: ScrollViewProps & Extra) {
   const pull = usePull({ onRefresh, topSpace });
-  const both = useMemo(
-    () => (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      pull.onScroll(event);
-      onScroll?.(event);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pull.onScroll, onScroll],
-  );
+  const both = useBoth(pull.onScroll, onScroll);
   return pull.frame(
     <ScrollView {...COMMON} {...rest} ref={pull.setList} onScroll={both} refreshControl={pull.control}>
       {children}
@@ -196,9 +199,10 @@ export function PageScroll({ onRefresh, topSpace, onScroll, children, ...rest }:
 }
 
 /** The main list of a page. */
-export function PageList<T>({ onRefresh, topSpace, flush, ...rest }: Omit<FlatListProps<T>, 'onRefresh' | 'refreshing' | 'onScroll'> & Extra) {
+export function PageList<T>({ onRefresh, topSpace, flush, onScroll, ...rest }: Omit<FlatListProps<T>, 'onRefresh' | 'refreshing'> & Extra) {
   const pull = usePull({ onRefresh, topSpace, flush });
-  return pull.frame(<FlatList<T> {...SMOOTH} {...COMMON} {...rest} ref={pull.setList} onScroll={pull.onScroll} refreshControl={pull.control} />);
+  const both = useBoth(pull.onScroll, onScroll);
+  return pull.frame(<FlatList<T> {...SMOOTH} {...COMMON} {...rest} ref={pull.setList} onScroll={both} refreshControl={pull.control} />);
 }
 
 const styles = StyleSheet.create({

@@ -4,10 +4,12 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ChatMedia } from '@/components/chat-media';
 import { LinkCard, LinkText } from '@/components/link-text';
+import { PostInChat } from '@/components/post-in-chat';
 import { Ticks, type TickState } from '@/components/ticks';
 import { Brand, themed, ink } from '@/constants/brand';
 import { emojiOnly, emojiSize } from '@/lib/emoji';
 import { firstUrl, isOnlyLink, type LinkPreview } from '@/lib/link-preview';
+import { postInLink } from '@/lib/post-link';
 import { canRecord } from '@/lib/media';
 import type { MediaMode } from '@/lib/media-cache';
 
@@ -138,7 +140,9 @@ export const MessageBubble = memo(function MessageBubble(props: BubbleProps) {
   const same = !!translated && translated === item.original_text;
   const shown = !same && !!translated && !(text && original);
   const body = text ? (translated && !original ? translated : item.original_text) : translated;
-  const card = item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url ? item.link_preview : null;
+  /** A post sent from the app: shown as a card instead of its address. */
+  const post = item.kind === 'text' ? postInLink(item.original_text) : undefined;
+  const card = !post && item.link_preview && text && firstUrl(item.original_text) === item.link_preview.url ? item.link_preview : null;
   const noteStyle = [styles.note, mine && styles.noteMine];
   const link = (label: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6}>
@@ -180,9 +184,10 @@ export const MessageBubble = memo(function MessageBubble(props: BubbleProps) {
             : offer
               ? link('Translate', () => actions.translate(item.id))
               : null}
+      {post ? <PostInChat id={post} mine={mine} onLongPress={hold} /> : null}
       {card ? <LinkCard preview={card} mine={mine} onLongPress={hold} /> : null}
       {emojis > 1 ? <Text style={{ fontSize: emojiSize(emojis), lineHeight: emojiSize(emojis) + 8 }}>{item.original_text?.trim()}</Text> : null}
-      {!emojis && body && !(card && isOnlyLink(body)) ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={hold} /> : null}
+      {!emojis && !post && body && !(card && isOnlyLink(body)) ? <LinkText text={body} mine={mine} style={[styles.text, mine && styles.textMine]} onLongPress={hold} /> : null}
       {same ? <Text style={noteStyle}>Already in your language</Text> : null}
       {shown ? (
         <Text style={noteStyle}>{text ? 'Translated by AI · may not be exact' : 'Translated from voice by AI · may not be exact'}</Text>

@@ -1,8 +1,10 @@
 import { requireOptionalNativeModule } from 'expo';
 import { useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { DRAW_SOURCE, MAP_CSS, type MapData } from '@/components/nearby-map-core';
+import { Pressable } from '@/components/pressable';
+import { keepSwipe } from '@/lib/swipes';
 import { Brand, themed } from '@/constants/brand';
 
 type WebViewModule = typeof import('react-native-webview');
@@ -50,7 +52,7 @@ export function NearbyMap({ data, onAct }: { data: MapData; onAct: (what: 'join'
     );
   }
   return (
-    <View style={styles.map} accessibilityLabel="Map of nearby communities">
+    <View {...keepSwipe} style={styles.map} accessibilityLabel="Map of nearby communities">
       <WebView
         originWhitelist={['*']}
         source={{ html: page(data), baseUrl: 'https://mala.chat' }}

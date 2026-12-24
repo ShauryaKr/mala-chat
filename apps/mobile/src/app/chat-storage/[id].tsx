@@ -2,11 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassBack, GlassPill } from '@/components/glass-bars';
 import { PageList } from '@/components/page-list';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { sizeText } from '@/lib/media';
 import { cachedBytes, cachedUri, canCache, removeDownloaded, useCacheVersion } from '@/lib/media-cache';

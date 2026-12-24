@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Image, Keyboard, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { GlassDialog } from '@/components/glass';
 import { canPlayVideo } from '@/components/media-viewer';
 import { Page, pageScroll } from '@/components/page';
+import { Pressable } from '@/components/pressable';
 import { TrimStrip } from '@/components/trim-strip';
 import { useVideoPoster } from '@/components/video-poster';
 import { Brand, themed } from '@/constants/brand';

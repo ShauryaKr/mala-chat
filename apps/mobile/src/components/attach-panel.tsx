@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { SMOOTH } from '@/lib/lists';
 import { canBrowseGallery, loadGallery, MAX_AT_ONCE, type GalleryAsset } from '@/lib/media';

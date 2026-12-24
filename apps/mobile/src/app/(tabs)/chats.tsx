@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, GroupFace } from '@/components/avatar';
 import type { BlockKind } from '@/components/block-sheet';
@@ -12,6 +12,7 @@ import { GlassDivider, GlassItem } from '@/components/glass';
 import { Page, pageScroll } from '@/components/page';
 import { PageList } from '@/components/page-list';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { keepSame } from '@/lib/lists';
 import { useLiveReload } from '@/lib/live';
@@ -19,6 +20,7 @@ import { useSession } from '@/lib/session';
 import { tick } from '@/lib/haptics';
 import { forgetMessages } from '@/lib/messages';
 import { closeMini } from '@/lib/mini-chats';
+import { withoutPostLink } from '@/lib/post-link';
 import { supabase } from '@/lib/supabase';
 import { CallsList } from '@/components/calls-list';
 import { badgeText, useUnread } from '@/lib/unread';
@@ -252,7 +254,7 @@ function ChatsList() {
             <View style={styles.words}>
               <Text style={styles.name}>{item.name}</Text>
               <Text style={[styles.muted, (item.unread > 0 || item.marked_unread) && styles.unreadText]} numberOfLines={1}>
-                {item.last_message ?? 'Say hello'}
+                {item.last_message ? withoutPostLink(item.last_message) : 'Say hello'}
               </Text>
             </View>
             {item.pinned ? <MaterialCommunityIcons name="pin" size={18} color={Brand.gray} style={styles.pin} accessibilityLabel="Pinned" /> : null}

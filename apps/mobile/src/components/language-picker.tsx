@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { Brand, Languages, type LanguageCode, themed } from '@/constants/brand';
 
 export function LanguagePicker({ value, onChange }: {

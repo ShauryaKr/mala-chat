@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable } from '@/components/pressable';
 import { goBack } from '@/lib/nav';
 import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Brand, ink, themed } from '@/constants/brand';

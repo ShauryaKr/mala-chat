@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type PanResponderGestureState } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, StyleSheet, Text, useWindowDimensions, View, type PanResponderGestureState } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
+import { Pressable } from '@/components/pressable';
 import { ReelsIcon } from '@/components/reels-icon';
 import { Brand, themed, ink } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';

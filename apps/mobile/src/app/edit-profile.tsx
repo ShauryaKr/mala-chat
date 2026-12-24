@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field } from '@/components/form';
 import { LanguagePicker } from '@/components/language-picker';
+import { Pressable } from '@/components/pressable';
 import { UsernameField } from '@/components/username-field';
 import { Page, pageScroll } from '@/components/page';
 import { Brand, themed } from '@/constants/brand';

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, GroupFace } from '@/components/avatar';
 import { BlockSheet, type BlockKind } from '@/components/block-sheet';
@@ -10,6 +10,7 @@ import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { InfoCard, InfoRow, RoundAction } from '@/components/info-ui';
 import { Page, pageScroll } from '@/components/page';
 import { PageScroll } from '@/components/page-list';
+import { Pressable } from '@/components/pressable';
 import { ReportSheet } from '@/components/report-sheet';
 import { Brand, themed } from '@/constants/brand';
 import { sizeText } from '@/lib/media';

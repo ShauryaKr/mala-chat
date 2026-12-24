@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { loadRecents, type RecentPerson } from '@/lib/recent-searches';
 import { useSession } from '@/lib/session';

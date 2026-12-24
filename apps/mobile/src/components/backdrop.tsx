@@ -33,13 +33,14 @@ function useArrived() {
       pageWaiting(-1);
     };
     const look = () => {
-      if (!box.childElementCount) return;
+      // The box for swiping between pages is there from the start: it is what's inside it that counts.
+      if (!(box.querySelector(':scope > [data-testid="tab-swipe"]') ?? box).childElementCount) return;
       watcher.disconnect();
       end();
       setArrived(true);
     };
     const watcher = new MutationObserver(look);
-    watcher.observe(box, { childList: true });
+    watcher.observe(box, { childList: true, subtree: true });
     look();
     return () => {
       watcher.disconnect();

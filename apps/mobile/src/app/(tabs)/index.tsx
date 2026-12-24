@@ -1,23 +1,23 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ListViewToken as ViewToken } from 'react-native';
 
-import { AskAi } from '@/components/ask-ai';
-import { Avatar } from '@/components/avatar';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
+import { Button, LinkButton } from '@/components/form';
+import { GlassRing } from '@/components/glass-ring';
 import { HEADER_TALL, HomeHeader } from '@/components/home-header';
 import { Page, pageScroll } from '@/components/page';
-import { PageScroll } from '@/components/page-list';
-import { PictureCount, PictureDots, PostPictures } from '@/components/post-pictures';
+import { PageList } from '@/components/page-list';
+import { PostCard } from '@/components/post-card';
+import { usePostSheets } from '@/components/post-sheets';
 import { Brand, themed } from '@/constants/brand';
-import { DEMO_POSTS, feedAspect, type DemoPost } from '@/lib/demo-posts';
 import { useLiveReload } from '@/lib/live';
+import { noteView } from '@/lib/post-views';
+import { HOME, usePosts, type Post } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
 
-// DEMO: the people, stories and posts below are made-up samples to show the layout.
-// Only the bell works. Real posts and stories come later.
+// DEMO: these people and stories are made up, to show the layout. Real stories come later.
 const STORIES = [
   { name: 'Priya', tint: '#3A2616' },
   { name: 'Arjun', tint: '#16303A' },
@@ -39,82 +39,64 @@ function Story({ name, tint, own }: { name: string; tint?: string; own?: boolean
   );
 }
 
-function Post({ post }: { post: DemoPost }) {
-  const [translated, setTranslated] = useState(false);
-  const [picture, setPicture] = useState(0);
-  const pictures = post.pictures ?? [];
-  const caption = translated ? post.translation : post.caption;
-  return (
-    <View style={styles.post}>
-      <View style={styles.postHead}>
-        <Avatar name={post.name} size={42} />
-        <View style={styles.flex}>
-          <Text style={styles.postName}>{post.name}</Text>
-          <View style={styles.chips}>
-            <View style={styles.chip}><Text style={styles.chipText}>{post.lang}</Text></View>
-            <View style={styles.chip}><Ionicons name="location-outline" size={11} color={Brand.silver} /><Text style={styles.chipText}>{post.place}</Text></View>
-          </View>
-        </View>
-        <Ionicons name="ellipsis-horizontal" size={20} color={Brand.silver} />
-      </View>
-      {/* The frame covers the edges when the media is taller or wider than the feed allows. Tap to see all of it. */}
-      {pictures.length > 1 ? (
-        <>
-          <View style={[styles.media, { aspectRatio: feedAspect(post), backgroundColor: post.tint }]}>
-            <PostPictures pictures={pictures} name={post.name} onIndex={setPicture} onOpen={(n) => router.push({ pathname: '/post/[id]', params: { id: post.id, n: String(n) } })} />
-            <View style={styles.countPlace} pointerEvents="none"><PictureCount index={picture} total={pictures.length} /></View>
-          </View>
-          <PictureDots index={picture} total={pictures.length} />
-        </>
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${post.kind} by ${post.name} full screen`}
-          onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
-          style={[styles.media, { aspectRatio: feedAspect(post), backgroundColor: post.tint }]}>
-          <Text style={styles.mediaLabel}>{post.label}</Text>
-          {post.kind === 'video' ? (
-            <>
-              <View style={styles.play}><Ionicons name="play" size={26} color={Brand.onPhoto} /></View>
-              <View style={styles.duration}><Text style={styles.durationText}>0:{String(post.seconds ?? 0).padStart(2, '0')}</Text></View>
-            </>
-          ) : null}
-        </Pressable>
-      )}
-      <View style={styles.bar}>
-        <AskAi translatable={post.translation !== '' && !translated} onTranslate={() => setTranslated(true)} />
-        <View style={styles.barIcons}>
-          <Ionicons name="heart-outline" size={26} color={Brand.text} />
-          <MaterialCommunityIcons name="message-text-outline" size={23} color={Brand.text} />
-          <MaterialCommunityIcons name="repeat-variant" size={24} color={Brand.text} />
-          <MaterialCommunityIcons name="share-outline" size={24} color={Brand.text} />
-          <MaterialCommunityIcons name="bookmark-outline" size={24} color={Brand.text} />
-        </View>
-      </View>
-      <Text style={styles.counts}>{post.likes.toLocaleString('en-IN')} likes · {post.comments} comments</Text>
-      <Text style={styles.caption} numberOfLines={2}><Text style={styles.captionName}>{post.name}  </Text>{caption}</Text>
-      {translated ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="See original" onPress={() => setTranslated(false)} hitSlop={6}>
-          <Text style={styles.original}>Translated · See original</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
+/** A post is the one being looked at when it covers nearly half of the screen, or is all visible. */
+const LOOKING = { viewAreaCoveragePercentThreshold: 45, minimumViewTime: 200 };
+
+const CaughtUp = () => (
+  <View style={styles.caught}>
+    <Ionicons name="checkmark-circle-outline" size={30} color={Brand.accent} />
+    <Text style={styles.title}>You’re all caught up</Text>
+    <Text style={styles.text}>Below are posts you’ve already seen.</Text>
+  </View>
+);
 
 export default function Home() {
   const [news, setNews] = useState(0);
   const [small, setSmall] = useState(false);
+  const { posts, more, load, loadMore } = usePosts(HOME);
+  const [problem, setProblem] = useState('');
+  const sheets = usePostSheets({ bottom: TAB_BAR_SPACE - 12 });
+  const [focused, setFocused] = useState(true);
+  const [active, setActive] = useState<string>();
 
-  // The dot on the bell: new followers and follow requests since Notifications was last opened.
+  // The dot on the bell: new followers, likes, comments and requests since Notifications was last opened.
   const loadNews = useCallback(async () => {
     const { data } = await supabase.rpc('notification_count');
     setNews(typeof data === 'number' ? data : 0);
   }, []);
+  const loadPosts = useCallback(
+    (again?: boolean) => load(again).then(() => setProblem(''), (caught: Error) => setProblem(caught.message)),
+    [load],
+  );
+  const next = () => {
+    loadMore().then(() => setProblem(''), (caught: Error) => setProblem(caught.message));
+  };
+
+  // How long each post stays on the screen. Posts already seen come last the next time.
+  const since = useRef(new Map<string, number>());
+  const [onViewable] = useState(() => ({ viewableItems, changed }: { viewableItems: ViewToken[]; changed: ViewToken[] }) => {
+    for (const { item, isViewable } of changed) {
+      const from = since.current.get(item.id);
+      if (isViewable) since.current.set(item.id, Date.now());
+      else if (from) {
+        since.current.delete(item.id);
+        noteView(item.id, Date.now() - from);
+      }
+    }
+    setActive((viewableItems[0]?.item as Post | undefined)?.id);
+  });
   useFocusEffect(
     useCallback(() => {
+      const looking = since.current;
+      setFocused(true);
       loadNews();
-    }, [loadNews]),
+      void loadPosts();
+      for (const id of looking.keys()) looking.set(id, Date.now());
+      return () => {
+        setFocused(false);
+        looking.forEach((from, id) => noteView(id, Date.now() - from));
+      };
+    }, [loadNews, loadPosts]),
   );
   useLiveReload(loadNews);
 
@@ -124,17 +106,60 @@ export default function Home() {
     setSmall((was) => (was ? y > 6 : y > 28));
   }, []);
 
+  const looking = focused && !sheets.busy ? active : undefined;
   return (
     <Page title="">
       <View style={styles.flex}>
-        <PageScroll onRefresh={loadNews} topSpace={HEADER_TALL} onScroll={onScroll} contentContainerStyle={[{ paddingTop: HEADER_TALL + 10, paddingBottom: TAB_BAR_SPACE }, pageScroll.content]} showsVerticalScrollIndicator={false}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
-            <Story name="You" own />
-            {STORIES.map((story) => <Story key={story.name} name={story.name} tint={story.tint} />)}
-          </ScrollView>
-          {DEMO_POSTS.map((post) => <Post key={post.id} post={post} />)}
-        </PageScroll>
+        <PageList<Post>
+          onRefresh={() => Promise.all([loadNews(), loadPosts(true)])}
+          topSpace={HEADER_TALL}
+          onScroll={onScroll}
+          data={posts ?? []}
+          extraData={looking}
+          keyExtractor={(post) => post.id}
+          // Posts are tall and full of pictures, so fewer are kept ready than in other lists.
+          initialNumToRender={3}
+          maxToRenderPerBatch={3}
+          windowSize={7}
+          viewabilityConfig={LOOKING}
+          onViewableItemsChanged={onViewable}
+          onEndReachedThreshold={1.2}
+          onEndReached={() => (more && !problem ? next() : undefined)}
+          contentContainerStyle={[{ paddingTop: HEADER_TALL + 10, paddingBottom: TAB_BAR_SPACE }, pageScroll.content]}
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
+              <Story name="You" own />
+              {STORIES.map((story) => <Story key={story.name} name={story.name} tint={story.tint} />)}
+            </ScrollView>
+          }
+          renderItem={({ item: post, index }) => (
+            <>
+              {post.seen && !posts?.[index - 1]?.seen ? <CaughtUp /> : null}
+              <PostCard post={post} active={looking === post.id} onSheet={sheets.open} onProblem={sheets.say} />
+            </>
+          )}
+          ListEmptyComponent={
+            !posts ? (
+              problem ? <View style={styles.middle}><Text style={styles.text}>{problem}</Text><LinkButton label="Try again" onPress={() => void loadPosts(true)} /></View> : <View style={styles.middle}><GlassRing size={56} /></View>
+            ) : (
+              <View style={styles.caught}>
+                <Ionicons name="images-outline" size={34} color={Brand.accent} />
+                <Text style={styles.title}>No posts yet</Text>
+                <Text style={styles.text}>Share the first one, or find people to follow.</Text>
+                <View style={styles.wide}><Button label="New post" onPress={() => router.push('/new-post')} /></View>
+                <LinkButton label="Find people" onPress={() => router.navigate('/search')} />
+              </View>
+            )
+          }
+          ListFooterComponent={
+            !posts?.length ? undefined : problem ? (
+              <View style={styles.middle}><Text style={styles.text}>{problem}</Text><LinkButton label="Try again" onPress={next} /></View>
+            ) : more ? <ActivityIndicator color={Brand.accent} style={styles.wait} /> : undefined
+          }
+        />
         <HomeHeader small={small} news={news} />
+        {sheets.node}
       </View>
     </Page>
   );
@@ -148,22 +173,10 @@ const styles = themed(() => StyleSheet.create({
   storyOwn: { backgroundColor: Brand.surface, borderColor: Brand.raised, borderStyle: 'dashed', justifyContent: 'center', paddingTop: 0, gap: 8 },
   storyInitial: { color: Brand.onPhoto, fontSize: 30, fontWeight: '800' },
   storyName: { color: Brand.text, fontSize: 12, fontWeight: '600' },
-  post: { marginTop: 16, gap: 10, backgroundColor: Brand.surface, borderRadius: 24, padding: 12 },
-  postHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  postName: { color: Brand.text, fontSize: 15, fontWeight: '700' },
-  chips: { flexDirection: 'row', gap: 6, marginTop: 3 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: Brand.raised, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
-  chipText: { color: Brand.silver, fontSize: 11, fontWeight: '600' },
-  media: { width: '100%', borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  mediaLabel: { color: '#C9C9CF', fontSize: 13, fontWeight: '600', textAlign: 'center', paddingHorizontal: 16 },
-  play: { position: 'absolute', width: 58, height: 58, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
-  duration: { position: 'absolute', right: 10, bottom: 10, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
-  durationText: { color: Brand.onPhoto, fontSize: 12, fontWeight: '700' },
-  caption: { color: Brand.text, fontSize: 14, lineHeight: 20, paddingHorizontal: 4 },
-  captionName: { fontWeight: '800' },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Brand.raised, borderRadius: 18, paddingHorizontal: 10, minHeight: 48 },
-  barIcons: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 16 },
-  countPlace: { position: 'absolute', top: 12, right: 12 },
-  original: { color: Brand.accent, fontSize: 13, fontWeight: '600', paddingHorizontal: 4 },
-  counts: { color: Brand.silver, fontSize: 13, paddingHorizontal: 4 },
+  caught: { marginTop: 16, alignItems: 'center', gap: 6, backgroundColor: Brand.surface, borderRadius: 24, paddingVertical: 24, paddingHorizontal: 20 },
+  middle: { alignItems: 'center', gap: 6, paddingVertical: 48 },
+  title: { color: Brand.text, fontSize: 17, fontWeight: '700' },
+  text: { color: Brand.silver, fontSize: 14, textAlign: 'center' },
+  wide: { alignSelf: 'stretch', marginTop: 10 },
+  wait: { paddingVertical: 28 },
 }));

@@ -1,9 +1,10 @@
 import { getCountryCallingCode, type CountryCode } from 'libphonenumber-js';
 import { useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { FlatList, Platform, StyleSheet, Text } from 'react-native';
 
 import { Field, LinkButton } from '@/components/form';
 import { GlassModal, GlassPanel } from '@/components/glass';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { matchCountries } from '@/lib/match-countries';
 

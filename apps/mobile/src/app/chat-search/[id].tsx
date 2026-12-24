@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text } from 'react-native';
+import { FlatList, StyleSheet, Text } from 'react-native';
 
 import { Field } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { SMOOTH } from '@/lib/lists';
 import { supabase } from '@/lib/supabase';

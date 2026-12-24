@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 
 export function Screen({ title, subtitle, children }: {
@@ -115,7 +115,7 @@ const styles = themed(() => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pressed: { backgroundColor: Brand.saffronBright, transform: [{ scale: 0.97 }] },
+  pressed: { backgroundColor: Brand.saffronBright },
   idle: { backgroundColor: Brand.raised },
   idleText: { color: Brand.gray },
   done: { backgroundColor: Brand.green },

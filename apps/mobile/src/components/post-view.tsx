@@ -2,20 +2,22 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
-import { Button, ErrorText, Field, LinkButton } from '@/components/form';
-import { GlassDivider, GlassItem, GlassModal, GlassPanel } from '@/components/glass';
+import { LinkButton } from '@/components/form';
 import { GlassRing } from '@/components/glass-ring';
 import { canPlayVideo } from '@/components/media-viewer';
+import { PostActions, TranslatedNote } from '@/components/post-actions';
 import { PictureCount, PictureDots } from '@/components/post-pictures';
-import { ReportSheet } from '@/components/report-sheet';
-import { Brand as Theme, Night as Brand, themed } from '@/constants/brand';
+import { usePostSheets } from '@/components/post-sheets';
+import { Pressable } from '@/components/pressable';
+import { Night as Brand } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';
 import { goBack } from '@/lib/nav';
-import { deletePost, editCaption, knownPost, loadPost, MAX_CAPTION, neighbours, reportPost, type Post, type PostItem } from '@/lib/posts';
+import { translateIfForeign } from '@/lib/post-ai';
+import { knownPost, loadPost, neighbours, readsTranslated, useKnownPost, type Post, type PostItem } from '@/lib/posts';
 import { useSession } from '@/lib/session';
 import { shortAgo } from '@/lib/time';
 
@@ -58,9 +60,12 @@ function Slide({ item, label, active, held, muted, onSilenced, onTime }: { item:
 }
 
 /** A real post, full screen: swipe sideways through its photos and videos, with the caption and the ⋯ menu on top. */
-export function PostView({ id }: { id: string }) {
+export function PostView({ id, start }: { id: string; /** The photo or video to open on. */ start: number }) {
   const { profile } = useSession();
-  const [post, setPost] = useState<Post | null | undefined>(() => knownPost(id));
+  // `first` is what this page opened with; `live` follows likes, comments and edits made anywhere in the app.
+  const [first, setPost] = useState<Post | null | undefined>(() => knownPost(id));
+  const live = useKnownPost(id);
+  const post = first && (live ?? first);
   const [problem, setProblem] = useState('');
   const load = useCallback(() => {
     setProblem('');
@@ -87,22 +92,21 @@ export function PostView({ id }: { id: string }) {
       </SafeAreaView>
     );
   }
-  return <Shown key={post.id} post={post} mine={post.author_id === profile?.id} onCaption={(caption) => setPost({ ...post, caption })} />;
+  return <Shown key={post.id} post={post} start={Math.min(start, post.media.length - 1)} mine={post.author_id === profile?.id} />;
 }
 
-function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption: (caption: string | null) => void }) {
+function Shown({ post, mine, start }: { post: Post; mine: boolean; start: number }) {
   const desktop = useDesktop();
   const screen = useWindowDimensions();
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(start);
   const [share, setShare] = useState(0);
   const [muted, setMuted] = useState(soundOff);
   const [more, setMore] = useState(false);
-  const [sheet, setSheet] = useState<'menu' | 'edit' | 'delete' | 'report' | null>(null);
-  const [words, setWords] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [note, setNote] = useState('');
+  const sheets = usePostSheets({ onDeleted: goBack });
+  useEffect(() => {
+    void translateIfForeign(post);
+  }, [post]);
   const [focused, setFocused] = useState(true);
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -113,10 +117,10 @@ function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption
   const now = post.media[index];
 
   const move = useCallback((to: number, animated = true) => pager.current?.scrollTo({ x: to * size.width, animated }), [size.width]);
-  // Stay on the same one when the window changes size.
-  const at = useRef(0);
+  // Opens on the one that was tapped, and stays on the same one when the window changes size.
+  const at = useRef(start);
   useEffect(() => {
-    if (size.width) move(at.current, false);
+    if (size.width && at.current) move(at.current, false);
   }, [size.width, move]);
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!size.width) return;
@@ -131,7 +135,7 @@ function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption
 
   // On a computer: Esc closes, left and right move through this post, up and down go to the person's other posts.
   useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined' || sheet) return;
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || sheets.busy) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') goBack();
       else if (event.key === 'ArrowRight' && at.current < total - 1) move(at.current + 1);
@@ -147,40 +151,7 @@ function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption
     soundOff = off;
     setMuted(off);
   };
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true);
-    setError('');
-    try {
-      await work();
-    } catch (caught) {
-      setError((caught as Error).message);
-    }
-    setBusy(false);
-  };
-  const saveCaption = () => run(async () => {
-    onCaption(await editCaption(post.id, words));
-    setSheet(null);
-  });
-  const remove = () => run(async () => {
-    await deletePost(post.id);
-    setSheet(null);
-    // The pop-up has to be gone before the page under it can go.
-    setTimeout(goBack, Platform.OS === 'ios' ? 350 : 0);
-  });
-  const report = async (reason: string, text?: string) => {
-    setSheet(null);
-    try {
-      await reportPost(post.id, reason, text);
-      setNote('Reported. Thanks, we’ll review it.');
-    } catch (caught) {
-      setNote((caught as Error).message);
-    }
-  };
-  const close = () => {
-    if (busy) return;
-    setSheet(null);
-    setError('');
-  };
+  const words = readsTranslated(post) ? post.translation : post.caption;
 
   const box = desktop
     ? (() => {
@@ -200,7 +171,7 @@ function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption
                   <View key={item.key} style={size}>
                     {/* The ones further away wait, so a long post opens quickly. */}
                     {Math.abs(i - index) <= 1 ? (
-                      <Slide item={item} active={i === index} held={!!sheet || !focused} muted={muted} onTime={setShare} onSilenced={() => setMuted(true)}
+                      <Slide item={item} active={i === index} held={sheets.busy || !focused} muted={muted} onTime={setShare} onSilenced={() => setMuted(true)}
                         label={`${item.kind === 'video' ? 'Video' : 'Photo'}${total > 1 ? ` ${i + 1} of ${total}` : ''} by ${post.name}`} />
                     ) : null}
                   </View>
@@ -228,7 +199,7 @@ function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption
                 <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color={Brand.text} />
               </Pressable>
             ) : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="More" style={styles.round} onPress={() => setSheet('menu')}>
+            <Pressable accessibilityRole="button" accessibilityLabel="More" style={styles.round} onPress={() => sheets.open(post.id, 'menu')}>
               <Ionicons name="ellipsis-horizontal" size={22} color={Brand.text} />
             </Pressable>
           </View>
@@ -237,7 +208,6 @@ function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption
         <View pointerEvents="box-none">
           {total > 1 ? <View style={styles.dots} pointerEvents="none"><PictureDots index={index} total={total} onPhoto /></View> : null}
           <View style={[styles.bottom, desktop && styles.deskBottom]}>
-            {note ? <Text style={styles.note} accessibilityRole="alert">{note}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={`Open the profile of ${post.name}`} style={styles.who} onPress={() => (mine ? router.dismissTo('/profile') : router.push({ pathname: '/person/[id]', params: { id: post.author_id } }))}>
               <Avatar path={post.avatar_path} name={post.name} size={42} />
               <View style={styles.names}>
@@ -245,13 +215,15 @@ function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption
                 <Text style={styles.when} numberOfLines={1}>{post.username ? `@${post.username} · ` : ''}{shortAgo(post.created_at)}</Text>
               </View>
             </Pressable>
-            {post.caption ? (
+            {words ? (
               <ScrollView style={[styles.words, more && { maxHeight: screen.height * 0.4 }]} scrollEnabled={more} showsVerticalScrollIndicator={false}>
                 <Pressable accessibilityRole="button" accessibilityLabel={more ? 'Show less' : 'Show the whole caption'} onPress={() => setMore((on) => !on)}>
-                  <Text style={styles.caption} numberOfLines={more ? undefined : 2}>{post.caption}</Text>
+                  <Text style={styles.caption} numberOfLines={more ? undefined : 2}>{words}</Text>
                 </Pressable>
               </ScrollView>
             ) : null}
+            <TranslatedNote post={post} night />
+            <PostActions post={post} night onSheet={(sheet) => sheets.open(post.id, sheet)} onProblem={sheets.say} />
           </View>
           {now.kind === 'video' ? <View style={styles.track} accessibilityLabel="Video progress"><View style={[styles.done, { width: `${Math.round(Math.min(1, share) * 1000) / 10}%` }]} /></View> : null}
         </View>
@@ -264,47 +236,11 @@ function Shown({ post, mine, onCaption }: { post: Post; mine: boolean; onCaption
         </View>
       ) : null}
 
-      {/* One pop-up whose content changes: an iPhone can't close one and open another at the same moment. */}
-      <GlassModal visible={sheet === 'menu' || sheet === 'edit' || sheet === 'delete'} onClose={close}>
-        <GlassPanel style={sheet === 'menu' ? undefined : menu.dialog}>
-          {sheet === 'edit' ? (
-            <>
-              <Text style={menu.title}>Caption</Text>
-              <Field accessibilityLabel="Caption" value={words} onChangeText={setWords} placeholder="Write a caption" multiline maxLength={MAX_CAPTION} style={menu.field} autoFocus />
-              <ErrorText message={error} />
-              <Button label="Save" onPress={saveCaption} busy={busy} disabled={words.trim() === (post.caption ?? '')} />
-              <LinkButton label="Cancel" onPress={close} disabled={busy} />
-            </>
-          ) : sheet === 'delete' ? (
-            <>
-              <Text style={menu.title}>Delete this post?</Text>
-              <Text style={menu.text}>Its photos and videos are deleted for everyone. This can’t be undone.</Text>
-              <ErrorText message={error} />
-              <Button label="Delete" onPress={remove} busy={busy} />
-              <LinkButton label="Cancel" onPress={close} disabled={busy} />
-            </>
-          ) : mine ? (
-            <>
-              <GlassItem icon="create-outline" label={post.caption ? 'Edit caption' : 'Add a caption'} onPress={() => { setWords(post.caption ?? ''); setError(''); setSheet('edit'); }} />
-              <GlassDivider />
-              <GlassItem icon="trash-outline" label="Delete post" danger onPress={() => { setError(''); setSheet('delete'); }} />
-            </>
-          ) : (
-            <GlassItem icon="flag-outline" label="Report post" danger onPress={() => { setSheet(null); setTimeout(() => setSheet('report'), Platform.OS === 'ios' ? 450 : 0); }} />
-          )}
-        </GlassPanel>
-      </GlassModal>
-      <ReportSheet visible={sheet === 'report'} title="Report this post" onClose={close} onPick={report} />
+      {sheets.node}
     </View>
   );
 }
 
-const menu = themed(() => StyleSheet.create({
-  dialog: { padding: 20, gap: 12 },
-  title: { color: Theme.text, fontSize: 20, fontWeight: '700' },
-  text: { color: Theme.silver, fontSize: 15, lineHeight: 21 },
-  field: { minHeight: 120, maxHeight: 240, textAlignVertical: 'top' },
-}));
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   fill: { flex: 1 },
@@ -326,7 +262,6 @@ const styles = StyleSheet.create({
   when: { color: Brand.silver, fontSize: 13 },
   words: { flexGrow: 0 },
   caption: { color: Brand.text, fontSize: 15, lineHeight: 21 },
-  note: { color: Brand.saffronBright, fontSize: 14, fontWeight: '600' },
   track: { height: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
   done: { height: 3, backgroundColor: Brand.saffron },
   side: { position: 'absolute', top: '50%', marginTop: -20, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },

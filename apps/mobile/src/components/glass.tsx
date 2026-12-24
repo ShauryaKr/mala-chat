@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { createContext, useContext, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Modal, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { Brand, themed, ink } from '@/constants/brand';
 import { useKeyboardHeight } from '@/lib/keyboard';
 

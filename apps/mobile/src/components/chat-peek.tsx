@@ -1,11 +1,12 @@
 import { BlurView } from 'expo-blur';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, FlatList, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, FlatList, Modal, PanResponder, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassPanel, GlassSmall } from '@/components/glass';
 import { GlassRing } from '@/components/glass-ring';
 import { MessageBubble, type BubbleActions, type BubbleData, type Message } from '@/components/message-bubble';
+import { Pressable } from '@/components/pressable';
 import type { TickState } from '@/components/ticks';
 import { Brand, ink, themed } from '@/constants/brand';
 import { useDesktop } from '@/lib/layout';

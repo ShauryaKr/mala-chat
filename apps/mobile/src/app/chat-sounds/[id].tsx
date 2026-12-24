@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ErrorText } from '@/components/form';
 import { GlassItem, GlassModal, GlassPanel } from '@/components/glass';
 import { Page, pageScroll } from '@/components/page';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';

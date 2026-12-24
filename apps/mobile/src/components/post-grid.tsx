@@ -3,10 +3,11 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, LinkButton } from '@/components/form';
 import { GlassRing } from '@/components/glass-ring';
+import { Pressable } from '@/components/pressable';
 import { ReelsIcon } from '@/components/reels-icon';
 import { Brand, themed } from '@/constants/brand';
 import { usePosts, type Post } from '@/lib/posts';
@@ -33,7 +34,7 @@ function Tile({ post, side }: { post: Post; side: number }) {
   );
 }
 
-/** A person's posts, three across. `empty` is what shows when there are none. */
+/** A person's posts (or your saved ones, with `user` SAVED), three across. `empty` is what shows when there are none. */
 export function PostGrid({ user, empty }: { user: string; empty: ReactNode }) {
   const { posts, more, load, loadMore } = usePosts(user);
   const [width, setWidth] = useState(0);

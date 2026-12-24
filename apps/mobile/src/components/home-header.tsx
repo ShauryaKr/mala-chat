@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Beads } from '@/components/beads';
+import { Pressable } from '@/components/pressable';
 import { Brand, ink, themed } from '@/constants/brand';
 import { WORDMARK } from '@/constants/wordmark';
 import { badgeText } from '@/lib/unread';

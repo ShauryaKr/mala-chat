@@ -59,6 +59,7 @@ export function parentOf(path: string): string {
     '/follow-list': '/profile',
     '/edit-profile': '/profile',
     '/settings': '/profile',
+    '/saved': '/profile',
     '/restricted': '/settings',
     '/appearance': '/settings',
     '/my-reports': '/settings',

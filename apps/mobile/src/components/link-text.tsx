@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle, View } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle, View } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { hostOf, openLink, splitLinks, type LinkPreview } from '@/lib/link-preview';
 

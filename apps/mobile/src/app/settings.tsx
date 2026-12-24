@@ -2,13 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, ErrorText, Field, LinkButton } from '@/components/form';
 import { BlockedPeople } from '@/components/blocked-people';
 import { GlassDialog } from '@/components/glass';
 import { Page, pageScroll } from '@/components/page';
 import { PageScroll } from '@/components/page-list';
+import { Pressable } from '@/components/pressable';
 import { Section } from '@/components/section';
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { UsageBar } from '@/components/usage';

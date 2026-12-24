@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
+import { forgetViews, sendViews } from '@/lib/post-views';
 import { supabase } from '@/lib/supabase';
 
 export type PostItem = {
@@ -25,6 +26,22 @@ export type Post = {
   created_at: string;
   edited_at: string | null;
   media: PostItem[];
+  likes: number;
+  comments: number;
+  shares: number;
+  liked: boolean;
+  saved: boolean;
+  /** Whether I follow the author. */
+  follow: 'me' | 'yes' | 'requested' | 'no';
+  /** The author and I have no language in common, so the caption is translated by itself. */
+  foreign_words: boolean;
+  /** The caption in my language, once it exists. */
+  translation: string | null;
+  /** Only on Home: a public post by someone I don't follow, and one I have already seen. */
+  suggested?: boolean;
+  seen?: boolean;
+  /** Which words I chose to read. Until I choose: the translation only when we share no language. */
+  show?: 'translation' | 'original';
 };
 
 export const MAX_CAPTION = 2200;
@@ -42,7 +59,11 @@ export async function askPosts<T>(body: Record<string, unknown>): Promise<T> {
   throw new Error(said ?? 'Couldn’t connect. Check your internet and try again.');
 }
 
-// ---- What this device has already loaded, so a profile shows its posts at once when you come back to it.
+// ---- What this device has already loaded, so Home or a profile shows its posts at once when you come back to it.
+// Each list has a name: 'home', 'saved', a person's id, or 'one:' and a post's id for a post opened on its own.
+// A post can be in several lists; a change (a like, a new caption) goes into all of them.
+export const HOME = 'home';
+export const SAVED = 'saved';
 type List = { posts: Post[]; more: boolean; at: number };
 const lists = new Map<string, List>();
 const listeners = new Set<() => void>();
@@ -50,6 +71,21 @@ const listeners = new Set<() => void>();
 const STALE_MS = 90 * 60_000;
 /** Coming back to a page sooner than this doesn't ask the server again. */
 const FRESH_MS = 45_000;
+/** Home stays as it was while you look at other pages, so you don't lose your place. */
+const freshFor = (name: string) => (name === HOME ? STALE_MS : FRESH_MS);
+const question = (name: string) => (name === HOME ? { action: 'home' } : name === SAVED ? { action: 'saved' } : { action: 'list', user: name });
+
+const watch = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+function find(id: string) {
+  for (const list of lists.values()) {
+    const found = list.posts.find((post) => post.id === id);
+    if (found) return found;
+  }
+  return undefined;
+}
 
 function put(user: string, list: List | undefined) {
   if (list) lists.set(user, list);
@@ -67,11 +103,14 @@ const running = new Map<string, Promise<void>>();
 
 function loadPosts(user: string, again?: boolean): Promise<void> {
   const had = lists.get(user);
-  if (!again && had && Date.now() - had.at < FRESH_MS) return Promise.resolve();
+  if (!again && had && Date.now() - had.at < freshFor(user)) return Promise.resolve();
   const busy = running.get(user);
   if (busy) return busy;
-  const request = askPosts<{ posts: Post[]; more: boolean }>({ action: 'list', user })
+  const request = (user === HOME ? sendViews() : Promise.resolve())
+    .then(() => askPosts<{ posts: Post[]; more: boolean }>(question(user)))
     .then(({ posts, more }) => {
+      // Home always starts again: its order is new each time.
+      if (user === HOME) return put(user, { posts, more, at: Date.now() });
       const old = lists.get(user);
       const last = posts[posts.length - 1];
       // Pages loaded further down stay, unless their links are getting old.
@@ -88,7 +127,8 @@ async function loadMore(user: string): Promise<void> {
   const list = lists.get(user);
   const last = list?.posts[list.posts.length - 1];
   if (!list?.more || !last || running.has(user)) return;
-  const request = askPosts<{ posts: Post[]; more: boolean }>({ action: 'list', user, before: last.id })
+  const next = user === HOME ? { skip: list.posts.map((post) => post.id).slice(-1000), last: last.author_id } : { before: last.id };
+  const request = askPosts<{ posts: Post[]; more: boolean }>({ ...question(user), ...next })
     .then(({ posts, more }) => {
       const now = lists.get(user);
       if (!now) return;
@@ -100,13 +140,10 @@ async function loadMore(user: string): Promise<void> {
   return request;
 }
 
-/** A person's posts. `load(true)` always asks the server; `load()` only if the last time was a while ago. */
+/** The posts of one list. `load(true)` always asks the server; `load()` only if the last time was a while ago. */
 export function usePosts(user: string) {
   const list = useSyncExternalStore(
-    useCallback((listener: () => void) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    }, []),
+    watch,
     () => lists.get(user),
     () => undefined,
   );
@@ -119,6 +156,7 @@ export function usePosts(user: string) {
 export function useForgetPosts(user: string | undefined) {
   useEffect(() => () => {
     lists.clear();
+    forgetViews();
   }, [user]);
 }
 
@@ -137,17 +175,29 @@ export function neighbours(post: Post): { newer?: string; older?: string } {
   const at = posts.findIndex((other) => other.id === post.id);
   return at < 0 ? {} : { newer: posts[at - 1]?.id, older: posts[at + 1]?.id };
 }
-export const loadPost = async (id: string) => (await askPosts<{ post: Post | null }>({ action: 'one', id })).post;
+export async function loadPost(id: string) {
+  const { post } = await askPosts<{ post: Post | null }>({ action: 'one', id });
+  put(`one:${id}`, post ? { posts: [post], more: false, at: Date.now() } : undefined);
+  return post;
+}
+/** A post as it is now, wherever it was loaded: follows likes, edits and so on. */
+export function useKnownPost(id: string | undefined): Post | undefined {
+  return useSyncExternalStore(
+    watch,
+    () => (id ? find(id) : undefined),
+    () => undefined,
+  );
+}
 
-/** Puts a post you just shared at the top of your own list. */
+/** Puts a post you just shared at the top of your own list and of Home. */
 export async function addShared(id: string, me: string) {
-  const list = lists.get(me);
-  if (list) {
-    const post = await loadPost(id).catch(() => null);
-    if (post) return put(me, { ...list, posts: [post, ...list.posts.filter((other) => other.id !== id)] });
+  const post = lists.has(me) || lists.has(HOME) ? await loadPost(id).catch(() => null) : null;
+  for (const name of [me, HOME]) {
+    const list = lists.get(name);
+    // Not known: the page loads it.
+    if (!list || !post) put(name, undefined);
+    else put(name, { ...list, posts: [post, ...list.posts.filter((other) => other.id !== id)] });
   }
-  // Not known: the profile loads it.
-  put(me, undefined);
 }
 
 export async function deletePost(id: string) {
@@ -158,13 +208,78 @@ export async function editCaption(id: string, words: string): Promise<string | n
   const caption = words.trim() || null;
   const { error } = await supabase.rpc('edit_post', { p_post: id, p_caption: caption });
   if (error) throw new Error(error.code === 'P0001' ? error.message : 'Couldn’t save. Check your internet and try again.');
-  change((post) => (post.id === id ? { ...post, caption } : post));
+  change((post) => (post.id === id ? { ...post, caption, translation: null } : post));
   return caption;
 }
 export async function reportPost(id: string, reason: string, note?: string) {
   const { error } = await supabase.rpc('report_post', { p_post: id, p_reason: reason, p_note: note ?? null });
   if (error) throw new Error(error.code === 'P0001' ? error.message : 'Couldn’t send the report. Check your internet and try again.');
 }
+
+// ---- Likes, saves and follows. The screen changes at once; if the server says no, it changes back.
+const queues = new Map<string, Promise<unknown>>();
+/** Quick taps on the same thing reach the server one after another, in order. */
+export function inOrder<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const next = (queues.get(name) ?? Promise.resolve()).then(work, work);
+  const done = next.catch(() => undefined).then(() => {
+    if (queues.get(name) === done) queues.delete(name);
+  });
+  queues.set(name, done);
+  return next;
+}
+export async function callPosts(name: string, args: Record<string, unknown>) {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw new Error(error.code === 'P0001' ? error.message : 'Couldn’t do that. Check your internet and try again.');
+  return data as unknown;
+}
+const one = (id: string, edit: (post: Post) => Post) => change((post) => (post.id === id ? edit(post) : post));
+
+export async function likePost(id: string, on: boolean) {
+  const set = (to: boolean) => one(id, (post) => (post.liked === to ? post : { ...post, liked: to, likes: Math.max(0, post.likes + (to ? 1 : -1)) }));
+  set(on);
+  try {
+    await inOrder(`like:${id}`, () => callPosts('like_post', { p_post: id, p_on: on }));
+  } catch (problem) {
+    set(!on);
+    throw problem;
+  }
+}
+export async function savePost(id: string, on: boolean) {
+  const set = (to: boolean) => {
+    const post = find(id);
+    if (!post) return;
+    one(id, (old) => ({ ...old, saved: to }));
+    const list = lists.get(SAVED);
+    if (list) put(SAVED, { ...list, posts: [...(to ? [{ ...post, saved: true }] : []), ...list.posts.filter((other) => other.id !== id)] });
+  };
+  set(on);
+  try {
+    await inOrder(`save:${id}`, () => callPosts('save_post', { p_post: id, p_on: on }));
+  } catch (problem) {
+    set(!on);
+    throw problem;
+  }
+}
+/** Follow, or stop following, the person who posted. A private account gets a request first. */
+export async function followAuthor(author: string, on: boolean) {
+  const before = [...lists.values()].flatMap((list) => list.posts).find((post) => post.author_id === author)?.follow ?? 'no';
+  const set = (to: Post['follow']) => change((post) => (post.author_id === author ? { ...post, follow: to } : post));
+  set(on ? 'yes' : 'no');
+  try {
+    const said = await inOrder(`follow:${author}`, () => callPosts(on ? 'follow_user' : 'unfollow_user', { p_user: author }));
+    if (on && said === 'requested') set('requested');
+  } catch {
+    set(before);
+    throw new Error('Couldn’t do that. Check your internet and try again.');
+  }
+}
+export const noteShared = (id: string) => callPosts('note_post_share', { p_post: id }).then(() => one(id, (post) => ({ ...post, shares: (post.shares ?? 0) + 1 })), () => undefined);
+export const countComments = (id: string, by: number) => one(id, (post) => ({ ...post, comments: Math.max(0, (post.comments ?? 0) + by) }));
+export const showWords = (id: string, show: 'translation' | 'original') => one(id, (post) => ({ ...post, show }));
+/** The translation, when that is what should be read. */
+export const readsTranslated = (post: Post) => !!post.translation && post.translation !== post.caption && (post.show ? post.show === 'translation' : post.foreign_words);
+export const setTranslation = (id: string, translation: string) => one(id, (post) => ({ ...post, translation }));
+
 export async function countPosts(user: string): Promise<number> {
   const { data } = await supabase.rpc('post_count', { p_user: user });
   return typeof data === 'number' ? data : 0;

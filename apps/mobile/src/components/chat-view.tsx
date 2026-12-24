@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { MessageBubble, MessageRow, type BubbleActions, type BubbleData, type Message } from '@/components/message-bubble';
+import { Pressable } from '@/components/pressable';
 import { prepareVideo } from '@/lib/video-edit';
 import { AttachPanel } from '@/components/attach-panel';
 import { ComposerBar } from '@/components/composer-bar';
@@ -32,6 +33,7 @@ import { useLiveReload } from '@/lib/live';
 import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
 import { draftOf, keepDraft } from '@/lib/drafts';
 import { tick } from '@/lib/haptics';
+import { postInLink, withoutPostLink } from '@/lib/post-link';
 import { fetchPreview, firstUrl, looksFinished, type LinkPreview } from '@/lib/link-preview';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
@@ -327,7 +329,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
 
   // Received text, captions and voice notes can be translated. Only emoji and numbers, photos, videos and files can't.
   const translatable = (m: Message) =>
-    m.sender_id !== me && !m.deleted_at && (m.kind === 'voice' || /[\p{L}&]/u.test(m.original_text ?? ''));
+    m.sender_id !== me && !m.deleted_at && !postInLink(m.original_text) && (m.kind === 'voice' || /[\p{L}&]/u.test(m.original_text ?? ''));
   // The sender's profile language is only a hint: people also write in other languages. So every received message
   // gets a Translate button, and Gemini decides whether it needs translating. Automatic mode translates only messages
   // whose profile language differs from yours, so it doesn't spend the daily limit on every message.
@@ -538,7 +540,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   const preview = (m: Message) =>
     m.deleted_at ? 'This message was deleted'
     : m.kind === 'voice' ? 'Voice message'
-    : m.original_text ? (translations[m.id] ?? m.original_text)
+    : m.original_text ? withoutPostLink(translations[m.id] ?? m.original_text)
     : m.kind === 'image' ? 'Photo' : m.kind === 'video' ? 'Video' : 'File';
 
   function startReply(message: Message) {

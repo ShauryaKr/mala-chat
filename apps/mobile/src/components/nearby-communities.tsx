@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { ErrorText } from '@/components/form';
 import { LocationConsent } from '@/components/location-consent';
 import { toMapData } from '@/components/nearby-map-core';
 import { NearbyMap } from '@/components/nearby-map';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { getConsent, getMapHidden, HYPERLOCAL_DAYS, setConsent, setMapHidden, useHyperlocal, type Consent } from '@/lib/hyperlocal';
 

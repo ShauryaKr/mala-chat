@@ -1,9 +1,10 @@
+import { Pressable } from '@/components/pressable';
 import { Brand, ink, themed } from '@/constants/brand';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { goBack } from '@/lib/nav';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle, View } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle, View } from 'react-native';
 
 /** A rounded floating piece of dark glass, used for the bars that sit over photo grids. */
 export function GlassPill({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

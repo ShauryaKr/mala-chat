@@ -1,9 +1,10 @@
 import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { CountryPicker, flag } from '@/components/country-picker';
 import { Field } from '@/components/form';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 
 /**

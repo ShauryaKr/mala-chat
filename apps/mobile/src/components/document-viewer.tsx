@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Component, useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, StyleSheet, Text, TurboModuleRegistry, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Pressable } from '@/components/pressable';
 import { Night as Brand } from '@/constants/brand';
 import { fetchDocument, openDocument, shareFile } from '@/lib/media-cache';
 

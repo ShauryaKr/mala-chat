@@ -26,6 +26,7 @@ import { LiveProvider } from '@/lib/live';
 import { UnreadProvider } from '@/lib/unread';
 import { supabase } from '@/lib/supabase';
 import { installWebFocusStyle } from '@/lib/web-focus';
+import { installWebPress } from '@/lib/web-press';
 
 function AppLayout() {
   // undefined means "still loading"
@@ -169,6 +170,7 @@ function Pages({ signedIn, profile }: { signedIn: boolean; profile: Profile | nu
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="requests" />
         <Stack.Screen name="restricted" />
+        <Stack.Screen name="saved" />
         <Stack.Screen name="my-reports" />
         <Stack.Screen name="request/[id]" />
         <Stack.Screen name="notifications" />
@@ -208,6 +210,7 @@ function Pages({ signedIn, profile }: { signedIn: boolean; profile: Profile | nu
 // On the website, nothing loads until the admin has passed the gate.
 
 installWebFocusStyle();
+installWebPress();
 
 export default function RootLayout() {
   return (

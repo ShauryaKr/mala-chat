@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 
 /** A compact button for rows: saffron for the main action (Confirm, Follow back), grey for the quiet one. */
@@ -27,7 +28,7 @@ const styles = themed(() => StyleSheet.create({
   main: { backgroundColor: Brand.saffron },
   quiet: { backgroundColor: Brand.raised },
   off: { opacity: 0.5 },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
+  pressed: { opacity: 0.85 },
   text: { fontSize: 14, fontWeight: '700' },
   mainText: { color: Brand.onSaffron },
   quietText: { color: Brand.text },

@@ -3,7 +3,7 @@ import { createElement, useEffect, useRef } from 'react';
 import type { PostVideoProps } from './post-video';
 
 /** Website version of a post's video. */
-export function PostVideo({ uri, playing, muted, onTime, onReady, onFail, onSilenced }: PostVideoProps) {
+export function PostVideo({ uri, playing, muted, cover, onTime, onReady, onFail, onSilenced }: PostVideoProps) {
   const element = useRef<HTMLVideoElement | null>(null);
   const latest = useRef(onSilenced);
   useEffect(() => {
@@ -33,6 +33,6 @@ export function PostVideo({ uri, playing, muted, onTime, onReady, onFail, onSile
     onTimeUpdate: () => element.current && onTime(element.current.duration > 0 ? element.current.currentTime / element.current.duration : 0),
     onLoadedData: onReady,
     onError: onFail,
-    style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' },
+    style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: cover ? 'cover' : 'contain', pointerEvents: 'none' },
   });
 }

@@ -1,14 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
 import { PageScroll } from '@/components/page-list';
+import { Pressable } from '@/components/pressable';
 import { SmallButton } from '@/components/small-button';
 import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
+import { withoutPostLink } from '@/lib/post-link';
 import { supabase } from '@/lib/supabase';
 import { shortAgo } from '@/lib/time';
 
@@ -69,7 +71,7 @@ export default function RestrictedScreen() {
                 <Avatar path={chat.avatar_path} name={chat.name} size={48} />
                 <View style={styles.words}>
                   <Text style={styles.name} numberOfLines={1}>{chat.name}</Text>
-                  <Text style={styles.hint} numberOfLines={1}>{chat.last_message ?? ''} · {shortAgo(chat.last_at)}</Text>
+                  <Text style={styles.hint} numberOfLines={1}>{withoutPostLink(chat.last_message ?? '')} · {shortAgo(chat.last_at)}</Text>
                 </View>
               </Pressable>
               <SmallButton quiet label="Unrestrict" accessibilityLabel={`Unrestrict ${chat.name}`} disabled={busy === chat.user_id} onPress={() => unrestrict(chat)} />

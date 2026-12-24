@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { canPlayVideo, MediaViewer } from '@/components/media-viewer';
 // The website plays the chosen video inside this screen too (expo-video works there).
 const canPlayInline = canPlayVideo || Platform.OS === 'web';
 const PreviewVideo = canPlayInline ? (require('@/components/preview-video') as typeof import('@/components/preview-video')).PreviewVideo : undefined;
+import { Pressable } from '@/components/pressable';
 import { useVideoPoster } from '@/components/video-poster';
 import { Night as Brand } from '@/constants/brand';
 import { TrimStrip } from '@/components/trim-strip';

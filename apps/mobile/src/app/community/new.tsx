@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Pressable } from '@/components/pressable';
 import { goBack } from '@/lib/nav';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button, ErrorText, Field } from '@/components/form';

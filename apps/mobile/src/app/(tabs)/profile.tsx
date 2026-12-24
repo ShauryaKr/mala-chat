@@ -36,7 +36,7 @@ export default function ProfileScreen() {
   const name = (code: string) => Languages.find((language) => language.code === code)?.label ?? code;
   const spoken = [profile!.language, ...settings.understood.filter((code) => code !== profile!.language)];
   return (
-    <Page title={profile!.username ? `@${profile!.username}` : profile!.display_name} action={{ label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }}>
+    <Page title={profile!.username ? `@${profile!.username}` : profile!.display_name} action={[{ label: 'Saved posts', icon: 'bookmark-outline', onPress: () => router.push('/saved') }, { label: 'Settings', icon: 'settings-outline', onPress: () => router.push('/settings') }]}>
       <PageScroll onRefresh={reload} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, pageScroll.tabSheet]}>
         <View style={styles.top}>
           <Avatar path={profile!.avatar_path} name={profile!.display_name} size={88} circle />

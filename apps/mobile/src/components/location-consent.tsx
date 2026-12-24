@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, LinkButton } from '@/components/form';
 import { GlassDialog } from '@/components/glass';
+import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import type { Consent } from '@/lib/hyperlocal';
 

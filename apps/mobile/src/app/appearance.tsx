@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { PICTURES } from '@/components/backdrop';
 import { ErrorText } from '@/components/form';
 import { Page, pageScroll } from '@/components/page';
+import { Pressable } from '@/components/pressable';
 import { activeTheme, Brand, palettes, themed, THEMES, type ThemeName } from '@/constants/brand';
 import { useSession } from '@/lib/session';
 import { chooseTheme, setThemeNote, useThemeChoice, useThemeNote, type ThemeChoice } from '@/lib/theme';

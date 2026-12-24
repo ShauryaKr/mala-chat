@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
 import { useState, type ComponentRef, type ReactNode } from 'react';
-import { LayoutAnimation, Platform, Pressable, StyleSheet, TextInput, UIManager, View } from 'react-native';
+import { LayoutAnimation, Platform, StyleSheet, TextInput, UIManager, View } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { Brand, themed, ink } from '@/constants/brand';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true);

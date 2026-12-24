@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Animated, BackHandler, Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Keyboard, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, GroupFace } from '@/components/avatar';
 import { ChatBubble } from '@/components/chat-bubble';
 import { ChatView } from '@/components/chat-view';
+import { Pressable } from '@/components/pressable';
 import { Brand, ink, themed } from '@/constants/brand';
 import { BUBBLE, freePlace, piles, settle, spread, toPx, toShare, type Area, type Spot } from '@/lib/bubble-layout';
 import { tick } from '@/lib/haptics';

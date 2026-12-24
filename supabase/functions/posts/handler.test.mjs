@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { makeR2 } from '../_shared/r2.mjs';
-import { answer } from './handler.mjs';
+import { answer, spread } from './handler.mjs';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const POST = '22222222-2222-4222-8222-222222222222';
@@ -133,4 +133,30 @@ test('delete goes through even when the files can’t be erased yet', async () =
   assert.equal((await good.run({ action: 'delete', id: POST })).status, 200);
   assert.deepEqual([good.calls[0][0], good.emptied, photo.path in good.stored], ['user', [photo.path, photo.thumb], false]);
   assert.equal((await setup({ results: { delete_post: ['x'] }, eraseFails: true }).run({ action: 'delete', id: POST })).status, 200);
+});
+
+const id = (n) => `${String(n).repeat(8)}-2222-4222-8222-222222222222`;
+const bare = (n) => ({ id: id(n), author_id: `a${n % 2}`, media: [] });
+
+test('home keeps the database’s order, says why each post is there and skips ones that can’t be seen', async () => {
+  const picked = [3, 1, 2].map((n) => ({ id: id(n), suggested: n === 2, seen: false }));
+  const { run, calls } = setup({ results: { home_feed: picked, post_rows: [bare(1), bare(2)] } });
+  const { body } = await run({ action: 'home', skip: [id(9)], last: 'x' });
+  assert.deepEqual(body.posts.map((p) => [p.id, p.suggested]), [[id(1), false], [id(2), true]]);
+  assert.deepEqual([body.more, calls[0][0], calls[0][2]], [false, 'user', { p_skip: [id(9)], p_limit: 11 }]);
+  assert.equal((await run({ action: 'home', skip: ['x'] })).status, 404);
+  assert.deepEqual((await setup().run({ action: 'home' })).body, { posts: [], more: false });
+});
+
+test('two posts in a row from one person are avoided when possible, without mixing the kinds', () => {
+  const post = (author_id, suggested = false) => ({ author_id, suggested, seen: false });
+  const order = (posts, last) => spread(posts, last).map((p) => p.author_id + (p.suggested ? '*' : '')).join(' ');
+  assert.equal(order([post('a'), post('a'), post('b'), post('a'), post('c', true)]), 'a b a a c*');
+  assert.equal(order([post('a'), post('b')], 'a'), 'b a');
+  assert.equal(order([post('a'), post('a')], 'a'), 'a a');
+});
+
+test('saved keeps the order things were saved in', async () => {
+  const { run } = setup({ results: { saved_posts: [{ id: id(2) }, { id: id(1) }], post_rows: [bare(1), bare(2)] } });
+  assert.deepEqual((await run({ action: 'saved' })).body.posts.map((p) => p.id), [id(2), id(1)]);
 });
