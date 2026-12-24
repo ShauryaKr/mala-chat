@@ -15,7 +15,8 @@ import { StoryRow } from '@/components/story-row';
 import { Brand, themed } from '@/constants/brand';
 import { useLiveReload } from '@/lib/live';
 import { noteView } from '@/lib/post-views';
-import { HOME, usePosts, type Post } from '@/lib/posts';
+import { HOME, readingHome, usePosts, warmReels, type Post } from '@/lib/posts';
+import { useCopy } from '@/lib/saved-copy';
 import { loadRail } from '@/lib/stories';
 import { supabase } from '@/lib/supabase';
 
@@ -31,7 +32,7 @@ const CaughtUp = () => (
 );
 
 export default function Home() {
-  const [news, setNews] = useState(0);
+  const [news = 0, setNews] = useCopy<number>('news');
   const [small, setSmall] = useState(false);
   const { posts, more, load, loadMore } = usePosts(HOME);
   const [problem, setProblem] = useState('');
@@ -42,8 +43,8 @@ export default function Home() {
   // The dot on the bell: new followers, likes, comments and requests since Notifications was last opened.
   const loadNews = useCallback(async () => {
     const { data } = await supabase.rpc('notification_count');
-    setNews(typeof data === 'number' ? data : 0);
-  }, []);
+    if (typeof data === 'number') setNews(data);
+  }, [setNews]);
   const loadPosts = useCallback(
     (again?: boolean) => load(again).then(() => setProblem(''), (caught: Error) => setProblem(caught.message)),
     [load],
@@ -70,7 +71,7 @@ export default function Home() {
       const looking = since.current;
       setFocused(true);
       loadNews();
-      void loadPosts();
+      void loadPosts().then(warmReels);
       // Without stories Home still works, so nothing is said if this fails.
       void loadRail().catch(() => undefined);
       for (const id of looking.keys()) looking.set(id, Date.now());
@@ -86,6 +87,7 @@ export default function Home() {
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = event.nativeEvent.contentOffset.y;
     setSmall((was) => (was ? y > 6 : y > 28));
+    readingHome(y > 260);
   }, []);
 
   const looking = focused && !sheets.busy ? active : undefined;

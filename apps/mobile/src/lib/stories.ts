@@ -2,7 +2,10 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import type { Attachment } from '@/lib/media';
 import { storyLink } from '@/lib/post-link';
+import { inOrder } from '@/lib/posts';
 import { lostFiles, uploadAll, type Uploaded } from '@/lib/share-post';
+import { nearDatabase } from '@/lib/near-database';
+import { readCopy, saveCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 
 /** Words on a story. `x` and `y` are where their middle is, from 0 to 1. `user` makes them a mention. */
@@ -27,6 +30,9 @@ export type Story = {
   seen: boolean;
   /** Only on my own. */
   views: number | null;
+  /** Whether I liked it; and, only on my own, how many people did. */
+  liked?: boolean;
+  likes?: number | null;
   foreign_words: boolean;
   /** The caption and the texts in my language, once they exist. */
   translation: string[] | null;
@@ -59,7 +65,7 @@ export const MAX_STORY_CAPTION = 500;
 export const MAX_STORY_TEXTS = 10;
 
 async function askStories<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('stories', { body });
+  const { data, error } = await supabase.functions.invoke(nearDatabase('stories'), { body });
   if (!error) return data as T;
   let said: string | undefined;
   try {
@@ -74,15 +80,30 @@ async function askStories<T>(body: Record<string, unknown>): Promise<T> {
 let rail: RailPerson[] | undefined;
 let railAt = 0;
 const listeners = new Set<() => void>();
+const DAY_MS = 24 * 3600_000;
+let looked = false;
+/** The first time: the copy on this device, without stories that have ended meanwhile. */
+function railOf() {
+  if (!rail && !looked) {
+    looked = true;
+    rail = readCopy<RailPerson[]>('rail')?.filter((person) => Date.now() - Date.parse(person.latest_at) < DAY_MS);
+  }
+  return rail;
+}
 const setRail = (next: RailPerson[] | undefined) => {
   rail = next;
+  if (next) saveCopy('rail', next);
+  else {
+    looked = false;
+    railAt = 0;
+  }
   listeners.forEach((listener) => listener());
 };
 const watch = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
-export const useRail = () => useSyncExternalStore(watch, () => rail, () => undefined);
+export const useRail = () => useSyncExternalStore(watch, railOf, () => undefined);
 export const railNow = () => rail ?? [];
 /** Asks again, unless that was less than half a minute ago. */
 export async function loadRail(again?: boolean) {
@@ -122,11 +143,24 @@ export async function reportStory(id: string, reason: string, note?: string) {
   const { error } = await supabase.rpc('report_story', { p_story: id, p_reason: reason, p_note: note ?? null });
   if (error) throw new Error(error.code === 'P0001' ? error.message : 'Couldn’t send the report. Check your internet and try again.');
 }
-export type Viewer = { user_id: string; display_name: string; username: string | null; avatar_path: string | null; seen_at: string };
+export type Viewer = { user_id: string; display_name: string; username: string | null; avatar_path: string | null; seen_at: string; liked?: boolean };
 export async function storyViewers(id: string): Promise<Viewer[]> {
   const { data, error } = await supabase.rpc('story_viewers', { p_story: id });
   if (error) throw new Error('Couldn’t load who saw it. Check your internet.');
   return (data as Viewer[] | null) ?? [];
+}
+
+// ---- Answers
+const words = (error: { code?: string; message: string }) => new Error(error.code === 'P0001' ? error.message : 'Couldn’t send. Check your internet and try again.');
+export async function likeStory(story: Story, on: boolean) {
+  const { error } = await inOrder(`story-like:${story.id}`, async () => supabase.rpc('like_story', { p_story: story.id, p_on: on }));
+  if (error) throw words(error);
+  story.liked = on;
+}
+/** Sends words or an emoji about a story to the chat with whoever shared it. */
+export async function replyToStory(id: string, text: string) {
+  const { error } = await supabase.rpc('send_story_reply', { p_story: id, p_text: text });
+  if (error) throw words(error);
 }
 
 // ---- Close Friends

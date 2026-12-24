@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChatMedia } from '@/components/chat-media';
 import { LinkCard, LinkText } from '@/components/link-text';
 import { PostInChat } from '@/components/post-in-chat';
-import { StoryInChat } from '@/components/story-in-chat';
+import { StoryInChat, StoryQuote } from '@/components/story-in-chat';
 import { Ticks, type TickState } from '@/components/ticks';
 import { Brand, themed, ink } from '@/constants/brand';
 import { emojiOnly, emojiSize } from '@/lib/emoji';
@@ -31,6 +31,8 @@ export type Message = {
   reply_to: string | null;
   forwarded: boolean;
   link_preview?: LinkPreview | null;
+  /** A reply or an emoji to someone's story. */
+  story_id?: string | null;
   created_at: string;
 };
 
@@ -128,6 +130,7 @@ export const MessageBubble = memo(function MessageBubble(props: BubbleProps) {
   if (emojis === 1) {
     return (
       <Pressable {...press} style={[styles.bigEmoji, mine ? styles.mineSide : styles.theirs, styles.noBackground, lift]}>
+        {item.story_id ? <StoryQuote id={item.story_id} mine={mine} emoji /> : null}
         <Text style={{ fontSize: emojiSize(1), lineHeight: emojiSize(1) + 14 }}>{item.original_text?.trim()}</Text>
         <View style={styles.timePill}>{meta(true)}</View>
         <Reactions item={item} reactions={reactions} actions={actions} big />
@@ -166,6 +169,7 @@ export const MessageBubble = memo(function MessageBubble(props: BubbleProps) {
           )}
         </Pressable>
       ) : null}
+      {item.story_id ? <StoryQuote id={item.story_id} mine={mine} emoji={emojis > 0} /> : null}
       {voice ? (
         Player && item.audio_path ? (
           <Player path={item.audio_path} seconds={item.duration_seconds} mine={mine} />

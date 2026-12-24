@@ -11,6 +11,7 @@ import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
 import { Pressable } from '@/components/pressable';
 import { Brand, themed } from '@/constants/brand';
 import { keepSame } from '@/lib/lists';
+import { readCopy, saveCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 import { NearbyCommunities } from '@/components/nearby-communities';
 import { leavesText, useHyperlocal } from '@/lib/hyperlocal';
@@ -54,7 +55,10 @@ const open = (item: Community) =>
 
 export default function Communities() {
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ query: string; list: Community[] }>();
+  const [found, setFound] = useState<{ query: string; list: Community[] } | undefined>(() => {
+    const list = readCopy<Community[]>('communities');
+    return list && { query: '', list };
+  });
   const [joining, setJoining] = useState('');
   const [error, setError] = useState('');
   const { check } = useHyperlocal();
@@ -62,6 +66,7 @@ export default function Communities() {
   const load = useCallback(async (text: string) => {
     const { data, error: failed } = await supabase.rpc('list_communities', { p_query: text.trim() || null });
     setError(failed?.message ?? '');
+    if (!failed && !text.trim()) saveCopy('communities', data);
     if (!failed) setFound(keepSame<{ query: string; list: Community[] } | undefined>({ query: text, list: data as Community[] }));
   }, []);
 

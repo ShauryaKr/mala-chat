@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { TAB_BAR_SPACE } from '@/components/floating-tab-bar';
@@ -12,19 +12,20 @@ import { PressableLabel } from '@/components/pressable-label';
 import { Stats } from '@/components/stats';
 import { StoryFace } from '@/components/story-row';
 import { countPosts, usePosts } from '@/lib/posts';
+import { useCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 
 /** Your profile as others see it. Everything about the app itself lives in Settings (gear, top right). */
 export default function ProfileScreen() {
   const { profile, settings, reloadProfile } = useSession();
-  const [counts, setCounts] = useState({ posts: 0, followers: 0, following: 0 });
+  const [counts = { posts: 0, followers: 0, following: 0 }, setCounts] = useCopy<{ posts: number; followers: number; following: number }>('my-counts');
   const { load: loadPosts } = usePosts(profile!.id);
   const me = profile!.id;
   const loadCounts = useCallback(async () => {
     const [{ data }, posts] = await Promise.all([supabase.rpc('my_counts'), countPosts(me)]);
     const row = (data as { followers: number; following: number }[] | null)?.[0];
-    if (row) setCounts({ posts, followers: row.followers, following: row.following });
-  }, [me]);
+    if (row) setCounts((old) => ({ posts: posts ?? old?.posts ?? 0, followers: row.followers, following: row.following }));
+  }, [me, setCounts]);
   useFocusEffect(
     useCallback(() => {
       loadCounts();

@@ -169,3 +169,12 @@ test('a place, a shape and people go with the post, inside their limits', async 
     assert.equal((await setup({ stored: arrived() }).run({ action: 'publish', media: [photo], ...change })).status, 400);
   }
 });
+
+test('reels ask for reels, mix people I follow with others and keep watched ones last', async () => {
+  const picked = [{ n: 2, suggested: true }, { n: 4, suggested: true }, { n: 1, suggested: false }, { n: 3, suggested: false, seen: true }].map(({ n, suggested, seen = false }) => ({ id: id(n), suggested, seen }));
+  const { run, calls } = setup({ results: { reels_feed: picked, post_rows: [1, 2, 3, 4].map(bare) } });
+  const { body } = await run({ action: 'reels', skip: [] });
+  // 2 and 4 are by the same person, so 1 goes between them; 3 was watched and stays last.
+  assert.deepEqual(body.posts.map((p) => [p.id, p.suggested, p.seen, 'was' in p]), [[id(2), true, false, false], [id(1), false, false, false], [id(4), true, false, false], [id(3), false, true, false]]);
+  assert.deepEqual([calls[0][1], calls[0][2].p_limit], ['reels_feed', 9]);
+});

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Message } from '@/components/message-bubble';
+import { dropCopies, readCopy, saveCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 
 /**
  * A chat's messages, 15 at a time. What has been loaded is remembered until the app is closed (on the website, until the
- * page is reloaded), for the full page, the small window and the preview in the chat list alike. Nothing is kept on disk.
+ * page is reloaded), for the full page, the small window and the preview in the chat list alike. The newest 15 are also
+ * kept on this device until sign-out (see saved-copy.ts), so a chat opens at once.
  * Reading messages here never marks them as read; only opening the chat does.
  */
 export const PAGE = 15;
@@ -15,9 +17,20 @@ const GAP_LIMIT = 300;
 const JUMP_LIMIT = 500;
 
 export const COLUMNS =
-  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_type, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, link_preview, created_at';
+  'id, sender_id, kind, original_text, original_language, audio_path, media_path, media_name, media_type, media_size, duration_seconds, edited_at, deleted_at, reply_to, forwarded, link_preview, created_at, story_id';
 type Row = Message & { message_translations?: { language: string; body: string }[] };
-type Saved = { messages: Message[]; translations: Record<string, string>; more: boolean };
+/** `old` when it came from this device's copy: the server's newest messages then take its place. */
+type Saved = { messages: Message[]; translations: Record<string, string>; more: boolean; old?: boolean };
+const copyName = (key: string) => `chat:${key}`;
+
+/** Until the latest database update is applied there is no `story_id`: ask without it, so chats keep working. */
+let storyColumn = true;
+export const columns = () => (storyColumn ? COLUMNS : COLUMNS.replace(', story_id', ''));
+export function noStoryColumn(error: { code?: string; message?: string } | null) {
+  if (!storyColumn || error?.code !== '42703' || !error.message?.includes('story_id')) return false;
+  storyColumn = false;
+  return true;
+}
 
 const FIELDS = COLUMNS.split(', ') as (keyof Message)[];
 const sameMessage = (a: Message, b: Message) => FIELDS.every((f) => (a[f] ?? null) === (b[f] ?? null) || (f === 'link_preview' && JSON.stringify(a[f]) === JSON.stringify(b[f])));
@@ -44,6 +57,7 @@ let owner = '';
 /** The chat was cleared or deleted for me: forget what was loaded, also where it is on the screen right now. */
 export function forgetMessages(id: string) {
   for (const key of store.keys()) if (key.startsWith(`${id}:`)) store.delete(key);
+  dropCopies(copyName(`${id}:`));
   listeners.forEach((listener) => listener(id));
 }
 
@@ -54,8 +68,10 @@ export function useMessages({ me, id, language, onError }: { me: string; id: str
       owner = me;
       store.clear();
     }
-    return store.get(key) ?? EMPTY;
+    const copy = store.get(key) ?? readCopy<Saved>(copyName(key));
+    return copy?.messages ? copy : EMPTY;
   });
+  const fromCopy = useRef(!!start.old);
   const [messages, setMessages] = useState<Message[]>(start.messages);
   const [translations, setTranslations] = useState<Record<string, string>>(start.translations);
   const [more, setMore] = useState(start.more);
@@ -65,8 +81,18 @@ export function useMessages({ me, id, language, onError }: { me: string; id: str
   const latest = useRef({ messages, more, onError });
   useEffect(() => {
     latest.current = { messages, more, onError };
-    if (loaded) store.set(key, { messages, translations, more });
+    if (loaded) store.set(key, { messages, translations, more, old: fromCopy.current });
   });
+  useEffect(() => {
+    if (!loaded || fromCopy.current) return;
+    const newest = messages.slice(0, PAGE);
+    saveCopy(copyName(key), {
+      messages: newest,
+      translations: Object.fromEntries(newest.filter((m) => translations[m.id]).map((m) => [m.id, translations[m.id]])),
+      more: more || messages.length > PAGE,
+      old: true,
+    });
+  }, [key, loaded, messages, translations, more]);
 
   useEffect(() => {
     const cleared = (which: string) => {
@@ -79,7 +105,7 @@ export function useMessages({ me, id, language, onError }: { me: string; id: str
   }, [id]);
 
   const query = useCallback(
-    () => supabase.from('messages').select(`${COLUMNS}, message_translations(language, body)`).eq('conversation_id', id).order('created_at', { ascending: false }),
+    () => supabase.from('messages').select(`${columns()}, message_translations(language, body)`).eq('conversation_id', id).order('created_at', { ascending: false }),
     [id],
   );
   const keepTranslations = useCallback(
@@ -101,20 +127,27 @@ export function useMessages({ me, id, language, onError }: { me: string; id: str
   /** The newest messages, plus whatever changed among the ones already here. */
   const load = useCallback(async () => {
     const known = latest.current.messages;
-    const { data, error } = await query().limit(PAGE);
+    let { data, error } = await query().limit(PAGE);
+    if (noStoryColumn(error)) ({ data, error } = await query().limit(PAGE));
     if (error) return latest.current.onError?.(error.message);
     const rows = (data ?? []) as unknown as Row[];
     keepTranslations(rows);
     setLoaded(true);
-    if (rows.length < PAGE) {
-      // That is the whole chat. Keep only it, and anything that arrived meanwhile.
+    if (rows.length < PAGE || fromCopy.current) {
+      // That is the whole chat, or takes the place of the copy. Keep only it, and anything that arrived meanwhile.
+      if (fromCopy.current) {
+        fromCopy.current = false;
+        const was = new Map(known.map((m) => [m.id, m]));
+        const stale = rows.filter((m) => was.has(m.id) && !sameMessage(was.get(m.id)!, m) && !m.message_translations?.length).map((m) => m.id);
+        if (stale.length) setTranslations((current) => Object.fromEntries(Object.entries(current).filter(([m]) => !stale.includes(m))));
+      }
       const before = new Set(known.map((m) => m.id));
       const now = new Set(rows.map((m) => m.id));
       setMessages((current) => {
         const kept = current.filter((m) => now.has(m.id) || !before.has(m.id));
         return merge(kept.length === current.length ? current : kept, rows);
       });
-      setMore(false);
+      setMore(rows.length >= PAGE);
       return;
     }
     if (!known.length) {

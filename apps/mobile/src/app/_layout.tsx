@@ -25,7 +25,9 @@ import { HyperlocalProvider } from '@/lib/hyperlocal';
 import { chooseTheme, isChoice, ThemeRoot } from '@/lib/theme';
 import { LiveProvider } from '@/lib/live';
 import { UnreadProvider } from '@/lib/unread';
+import { copiesBelongTo, copyTime, eraseCopies, readCopy, saveCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
+import { warmPages } from '@/lib/warm-pages';
 import { installWebFocusStyle } from '@/lib/web-focus';
 import { installWebPress } from '@/lib/web-press';
 
@@ -39,8 +41,14 @@ function AppLayout() {
   const userId = session?.user.id;
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const know = (next: Session | null) => {
+      // Before any page is drawn: copies on this device are only ever shown to the person they belong to.
+      if (next) copiesBelongTo(next.user.id);
+      else eraseCopies();
+      setSession(next);
+    };
+    supabase.auth.getSession().then(({ data }) => know(data.session));
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => know(next));
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -55,6 +63,15 @@ function AppLayout() {
       stopped = true;
     };
   }, [userId]);
+
+  // What this device knows of me from last time, so the app opens without waiting. The server's answer replaces it.
+  const [seen, setSeen] = useState<string>();
+  if (userId && seen !== userId) {
+    setSeen(userId);
+    const copy = readCopy<{ profile: Profile; settings: Settings }>('me');
+    if (copy?.profile?.id === userId) setLoaded({ userId, ...copy });
+  }
+  const known = loaded?.userId === userId && !!loaded?.profile;
 
   const reloadProfile = useCallback(async () => {
     if (!userId) return;
@@ -91,7 +108,9 @@ function AppLayout() {
     if (isChoice(savedTheme)) chooseTheme(savedTheme);
   }, [savedTheme]);
 
-  const ready = session !== undefined && (!userId || (loaded?.userId === userId && others?.userId === userId));
+  // A copy exists only where this person was already let in, so then nobody waits for the check of other logins.
+  const allowed = others?.userId === userId || (others === undefined && copyTime('me') > 0);
+  const ready = session !== undefined && (!userId || (loaded?.userId === userId && allowed));
   const profile = userId && loaded?.userId === userId ? loaded.profile : null;
 
   const settings = (loaded?.userId === userId && loaded?.settings) || { email: null, auto_translate: null, understood: [], photo_visibility: 'everyone', number_only: false, private_account: false, who_can_message: 'everyone', group_add: 'everyone', read_receipts: 'read', last_seen_mode: 'exact' };
@@ -114,6 +133,12 @@ function AppLayout() {
   // Once in (not while choosing which other logins to end), notice if this login gets ended.
   const blocked = !!userId && others?.userId === userId && others.list.length > 0;
   useSessionWatch(!!userId && ready && !blocked);
+  useEffect(() => {
+    if (userId && loaded?.userId === userId && loaded.profile && others?.userId === userId && !blocked) saveCopy('me', { profile: loaded.profile, settings: loaded.settings });
+  }, [userId, loaded, others, blocked]);
+  useEffect(() => {
+    if (known && !blocked) return warmPages();
+  }, [known, blocked]);
   useForgetPosts(userId);
   useForgetStories(userId);
 
@@ -179,6 +204,7 @@ function Pages({ signedIn, profile }: { signedIn: boolean; profile: Profile | nu
         <Stack.Screen name="follow-requests" />
         <Stack.Screen name="follow-list/[id]" />
         <Stack.Screen name="post/[id]" />
+        <Stack.Screen name="reel/[id]" />
         <Stack.Screen name="create" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="stories/[user]" options={{ gestureEnabled: false, animation: 'fade' }} />
         <Stack.Screen name="story/[id]" options={{ gestureEnabled: false, animation: 'fade' }} />

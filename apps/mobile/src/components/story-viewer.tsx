@@ -13,8 +13,10 @@ import { canPlayVideo } from '@/components/media-viewer';
 import { Pressable } from '@/components/pressable';
 import { ReportSheet } from '@/components/report-sheet';
 import { PillButton, RoundTool, Stage, useStage } from '@/components/stage';
+import { StoryAnswer } from '@/components/story-answer';
 import { PAPERS, Shade, StoryBack, StoryWord } from '@/components/story-words';
 import { Brand, Night, themed } from '@/constants/brand';
+import { useKeyboardHeight } from '@/lib/keyboard';
 import { goBack } from '@/lib/nav';
 import { translateStory } from '@/lib/post-ai';
 import { useSession } from '@/lib/session';
@@ -144,15 +146,20 @@ function Shown({ story, mine, index, total, last, onGo, onPerson, onClose, onGon
   const [muted, setMuted] = useState(soundOff);
   const [open, setOpen] = useState<Open | null>(null);
   const [note, setNote] = useState('');
+  /** The reply box and the emoji are up. */
+  const [answering, setAnswering] = useState(false);
+  const keyboard = useKeyboardHeight();
   const [translation, setTranslation] = useState(story.translation);
   const [original, setOriginal] = useState(!story.foreign_words);
   const [translating, setTranslating] = useState(false);
   const pressedAt = useRef(0);
   const video = story.kind === 'video';
-  const still = !focused || held || !!open;
-  const live = useRef({ onGo, onPerson, onClose });
+  const still = !focused || held || !!open || answering;
+  /** Dragging up: the emoji on someone else's story, who saw it on mine. */
+  const onUp = () => (mine ? setOpen('viewers') : setAnswering(true));
+  const live = useRef({ onGo, onPerson, onClose, onUp });
   useEffect(() => {
-    live.current = { onGo, onPerson, onClose };
+    live.current = { onGo, onPerson, onClose, onUp };
   });
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -203,21 +210,24 @@ function Shown({ story, mine, index, total, last, onGo, onPerson, onClose, onGon
   useEffect(() => {
     if (Platform.OS !== 'web' || open) return;
     const onKey = (event: KeyboardEvent) => {
+      if (answering) return event.key === 'Escape' ? setAnswering(false) : undefined;
       if (event.key === 'Escape') live.current.onClose();
+      else if (event.key === 'ArrowUp') live.current.onUp();
       else if (event.key === 'ArrowRight') live.current.onGo(1);
       else if (event.key === 'ArrowLeft') live.current.onGo(-1);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, answering]);
 
-  // Down closes; sideways goes to the next or previous person.
+  // Down closes, up answers; sideways goes to the next or previous person.
   const [pan] = useState(() =>
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, { dx, dy }) => Math.abs(dx) > 14 || dy > 14,
+      onMoveShouldSetPanResponder: (_, { dx, dy }) => Math.abs(dx) > 14 || Math.abs(dy) > 14,
       onPanResponderRelease: (_, { dx, dy, vx, vy }) => {
         setHeld(false);
         if (dy > Math.abs(dx) && (dy > 90 || vy > 0.8)) live.current.onClose();
+        else if (-dy > Math.abs(dx) && (dy < -50 || vy < -0.5)) live.current.onUp();
         else if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > 60 || Math.abs(vx) > 0.5)) live.current.onPerson(dx < 0 ? 1 : -1);
       },
       onPanResponderTerminate: () => setHeld(false),
@@ -242,6 +252,8 @@ function Shown({ story, mine, index, total, last, onGo, onPerson, onClose, onGon
     setMuted(soundOff);
   };
   const hidden = held ? styles.away : undefined;
+  // On a long phone the box is under the picture, otherwise on it.
+  const answer = mine || held ? null : <StoryAnswer story={story} open={answering} onOpen={setAnswering} keyboard={keyboard} bottom={box.roomy ? box.row + 4 : box.desktop ? 16 : box.row} width={box.width} say={setNote} />;
   return (
     <>
       <Stage box={box} color={story.kind === 'text' ? (PAPERS[story.background] ?? PAPERS[0]) : '#000'}>
@@ -290,7 +302,7 @@ function Shown({ story, mine, index, total, last, onGo, onPerson, onClose, onGon
             <RoundTool icon="ellipsis-horizontal" label="More" onPress={() => setOpen('menu')} />
             <RoundTool icon="close" label="Close" onPress={onClose} />
           </View>
-          <View style={[styles.foot, { bottom: box.roomy ? 14 : box.desktop ? 18 : box.row }]} pointerEvents="box-none">
+          <View style={[styles.foot, { bottom: (box.roomy ? 14 : box.desktop ? 18 : box.row) + (!mine && !box.roomy ? 60 : 0) }, answering && styles.away]} pointerEvents={answering ? 'none' : 'box-none'}>
             {note ? <Text style={styles.note} accessibilityRole="alert">{note}</Text> : null}
             {words[0] ? <Text style={styles.caption}>{words[0]}</Text> : null}
             {!mine && readable && (changed || translation || !story.foreign_words || !translating) ? (
@@ -306,10 +318,12 @@ function Shown({ story, mine, index, total, last, onGo, onPerson, onClose, onGon
                   void translate().then((ok) => !ok && setNote('Couldn’t translate just now.'));
                 }} />
             ) : null}
-            {mine ? <PillButton label={story.views === 1 ? '1 view' : `${story.views ?? 0} views`} icon="eye-outline" onPress={() => setOpen('viewers')} style={styles.translate} /> : null}
+            {mine ? <PillButton label={`${story.views === 1 ? '1 view' : `${story.views ?? 0} views`}${story.likes ? ` · ${story.likes} ${story.likes === 1 ? 'like' : 'likes'}` : ''}`} icon="eye-outline" onPress={() => setOpen('viewers')} style={styles.translate} /> : null}
           </View>
         </View>
+        {box.roomy ? null : answer}
       </Stage>
+      {box.roomy ? answer : null}
       {box.desktop ? (
         <>
           <RoundTool icon="chevron-back" label="Previous" onPress={() => onGo(-1)} style={{ position: 'absolute', top: '50%', left: box.left - 66 }} />
@@ -374,6 +388,7 @@ function StoryMenus({ story, mine, open, onOpen, say, onGone, onPerson }: { stor
                   <Pressable key={viewer.user_id} accessibilityRole="button" accessibilityLabel={`Open the profile of ${viewer.display_name}`} style={themedStyles.row} onPress={() => { onOpen(null); setTimeout(() => onPerson(viewer.user_id), AFTER_CLOSING); }}>
                     <Avatar path={viewer.avatar_path} name={viewer.display_name} size={40} />
                     <Text style={themedStyles.name} numberOfLines={1}>{viewer.display_name}</Text>
+                    {viewer.liked ? <Ionicons name="heart" size={18} color="#FF3B4E" accessibilityLabel="Liked it" /> : null}
                     <Text style={themedStyles.text}>{shortAgo(viewer.seen_at)}</Text>
                   </Pressable>
                 ))}

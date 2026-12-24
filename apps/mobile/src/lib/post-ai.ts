@@ -1,4 +1,5 @@
 import { setTranslation, type Post } from '@/lib/posts';
+import { nearDatabase } from '@/lib/near-database';
 import { supabase } from '@/lib/supabase';
 
 export type Verdict = 'true' | 'mostly_true' | 'misleading' | 'false' | 'unclear' | 'nothing_to_check';
@@ -15,7 +16,7 @@ export type Answer = {
 };
 
 async function askServer<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('post-ai', { body });
+  const { data, error } = await supabase.functions.invoke(nearDatabase('post-ai'), { body });
   if (!error) return data as T;
   let said: string | undefined;
   try {

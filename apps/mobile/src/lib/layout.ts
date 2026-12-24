@@ -7,7 +7,7 @@ export const DESKTOP_MIN_WIDTH = 800;
 export const MENU_SPACE = 96;
 
 /** Pages that fill the whole screen with a photo, a video or the camera: nothing floats over them. */
-export const isFullScreen = (path: string) => /^\/(call|post|create|story|stories)(\/|$)/.test(path);
+export const isFullScreen = (path: string) => /^\/(call|post|reel|create|story|stories)(\/|$)/.test(path);
 
 export function useDesktop() {
   const { width } = useWindowDimensions();

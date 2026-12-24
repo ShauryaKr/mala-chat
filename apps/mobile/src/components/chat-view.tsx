@@ -27,7 +27,7 @@ import { usePresence } from '@/lib/presence';
 import { useSession } from '@/lib/session';
 import { useStartCall } from '@/lib/start-call';
 import { keepSame } from '@/lib/lists';
-import { COLUMNS, merge, useMessages, useOlderOnScroll } from '@/lib/messages';
+import { columns, merge, useMessages, useOlderOnScroll } from '@/lib/messages';
 import { GlassRing } from '@/components/glass-ring';
 import { useLiveReload } from '@/lib/live';
 import { canCache, canSaveToGallery, downloadInBrowser, downloadMedia, getMode, saveToGallery, type MediaMode } from '@/lib/media-cache';
@@ -35,6 +35,7 @@ import { draftOf, keepDraft } from '@/lib/drafts';
 import { tick } from '@/lib/haptics';
 import { sharedInLink, withoutPostLink } from '@/lib/post-link';
 import { fetchPreview, firstUrl, looksFinished, type LinkPreview } from '@/lib/link-preview';
+import { useCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 import { useUsage } from '@/lib/translation';
@@ -67,6 +68,9 @@ function reasonOf(problem: unknown) {
   if (status >= 500) return 'Server problem';
   return 'Try again';
 }
+
+const NOBODY: Member[] = [];
+const NO_REACTIONS: Reaction[] = [];
 
 /** A whole chat: messages, message box and menus. Fills a page, or with `mini` a small window on the website. */
 export function ChatView({ id, name, community, group, at, visits, mini }: { id: string; name?: string; community?: string; group?: string; at?: string; visits?: number; mini?: Mini }) {
@@ -110,13 +114,13 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
   const me = profile!.id;
   const language = profile!.language;
   const { messages, setMessages, translations, setTranslations, more, loadingOlder, load, loadOlder, loadUntil } = useMessages({ me, id, language, onError: setError });
-  const [personId, setPersonId] = useState<string>();
+  const [personId, setPersonId] = useCopy<string>(`chat-person:${id}`);
   // 'request' or 'declined' = not a normal chat yet (a message request).
-  const [chatState, setChatState] = useState<{ status: string; requested_by: string | null }>();
-  const [members, setMembers] = useState<Member[]>([]);
+  const [chatState, setChatState] = useCopy<{ status: string; requested_by: string | null }>(`chat-state:${id}`);
+  const [members = NOBODY, setMembers] = useCopy<Member[]>(`members:${id}`);
   const [reporting, setReporting] = useState<Message | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
-  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [reactions = NO_REACTIONS, setReactions] = useCopy<Reaction[]>(`reactions:${id}`);
   const [quotes, setQuotes] = useState<Record<string, Message | null>>({});
   // Forwarding: first tick the messages, then pick up to 5 chats.
   const [selected, setSelected] = useState<string[] | null>(null);
@@ -174,8 +178,8 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
 
   const loadReactions = useCallback(async () => {
     const { data } = await supabase.rpc('chat_reactions', { p_conversation: id });
-    if (data) setReactions(keepSame(data as Reaction[]));
-  }, [id]);
+    if (data) setReactions(keepSame<Reaction[] | undefined>(data as Reaction[]));
+  }, [id, setReactions]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadReactions();
@@ -189,8 +193,8 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
     );
     if (!missing.length) return;
     setQuotes((current) => ({ ...current, ...Object.fromEntries(missing.map((r) => [r, null])) }));
-    supabase.from('messages').select(COLUMNS).in('id', missing).then(({ data }) => {
-      if (data) setQuotes((current) => ({ ...current, ...Object.fromEntries((data as Message[]).map((m) => [m.id, m])) }));
+    supabase.from('messages').select(columns()).in('id', missing).then(({ data }) => {
+      if (data) setQuotes((current) => ({ ...current, ...Object.fromEntries((data as unknown as Message[]).map((m) => [m.id, m])) }));
     });
   }, [messages, quotes]);
 
@@ -243,9 +247,9 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
 
   const loadState = useCallback(() => {
     supabase.from('conversations').select('status, requested_by').eq('id', id).maybeSingle().then(({ data }) => {
-      if (data && typeof (data as { status?: unknown }).status === 'string') setChatState(data as { status: string; requested_by: string | null });
+      if (data && typeof (data as { status?: unknown }).status === 'string') setChatState(keepSame<{ status: string; requested_by: string | null } | undefined>(data as { status: string; requested_by: string | null }));
     });
-  }, [id]);
+  }, [id, setChatState]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!isCommunity) loadState();
@@ -263,9 +267,9 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
 
   useEffect(() => {
     if (!isCommunity) {
-      supabase.rpc('chat_person', { p_conversation: id }).then(({ data }) => setPersonId((data as string | null) ?? undefined));
+      supabase.rpc('chat_person', { p_conversation: id }).then(({ data }) => data && setPersonId(data as string));
     }
-  }, [id, isCommunity]);
+  }, [id, isCommunity, setPersonId]);
 
   // Ticks: which of my messages the others have received and read. Asked again every few seconds while the chat is open.
   // (Groups count as communities in this screen, but they do get ticks; Hyperlocal and public communities don't.)
@@ -295,8 +299,8 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
 
   const loadMembers = useCallback(async () => {
     const { data } = await supabase.rpc(isGroup ? 'group_members_list' : 'community_members_list', { p_conversation: id });
-    if (data) setMembers(keepSame(data as Member[]));
-  }, [id, isGroup]);
+    if (data) setMembers(keepSame<Member[] | undefined>(data as Member[]));
+  }, [id, isGroup, setMembers]);
   useLiveReload(() => {
     if (isGroup) loadMembers();
   });
@@ -368,10 +372,10 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
     const { data, error: problem } = await supabase
       .from('messages')
       .insert({ conversation_id: id, sender_id: me, original_language: language, ...(replyTo ? { reply_to: replyTo.id } : {}), ...fields })
-      .select(COLUMNS)
+      .select(columns())
       .single();
     if (problem) throw new Error(problem.message);
-    setMessages((current) => merge(current, [data as Message]));
+    setMessages((current) => merge(current, [data as unknown as Message]));
     setReplyTo(null);
   }
 
@@ -565,7 +569,7 @@ export function ChatView({ id, name, community, group, at, visits, mini }: { id:
     setMenu(null);
     setError('');
     const mineNow = reactions.find((r) => r.message_id === message.id && r.user_id === me);
-    setReactions((current) => {
+    setReactions((current = NO_REACTIONS) => {
       const rest = current.filter((r) => !(r.message_id === message.id && r.user_id === me));
       return mineNow?.emoji === emoji ? rest : [...rest, { message_id: message.id, user_id: me, emoji }];
     });

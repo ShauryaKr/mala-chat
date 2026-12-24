@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { forgetViews, sendViews } from '@/lib/post-views';
+import { nearDatabase } from '@/lib/near-database';
+import { copyTime, readCopy, saveCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 
 export type PostItem = {
@@ -54,7 +56,7 @@ export const MAX_CAPTION = 2200;
 
 /** Asks the "posts" server function. Throws words that can be shown. */
 export async function askPosts<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('posts', { body });
+  const { data, error } = await supabase.functions.invoke(nearDatabase('posts'), { body });
   if (!error) return data as T;
   let said: string | undefined;
   try {
@@ -66,11 +68,14 @@ export async function askPosts<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 // ---- What this device has already loaded, so Home or a profile shows its posts at once when you come back to it.
-// Each list has a name: 'home', 'saved', a person's id, or 'one:' and a post's id for a post opened on its own.
+// The first posts of a list are also kept on this device, so it shows at once the next time the app is opened.
+// Each list has a name: 'home', 'reels', 'saved', a person's id, or 'one:' and a post's id for a post opened on its own.
 // A post can be in several lists; a change (a like, a new caption) goes into all of them.
 export const HOME = 'home';
+export const REELS = 'reels';
 export const SAVED = 'saved';
-type List = { posts: Post[]; more: boolean; at: number };
+/** `old` when it came from this device's copy: it is shown, and always asked again. */
+type List = { posts: Post[]; more: boolean; at: number; old?: boolean };
 const lists = new Map<string, List>();
 const listeners = new Set<() => void>();
 /** Links to pictures work for 2 to 3 hours. Older lists are loaded again from the start. */
@@ -78,8 +83,9 @@ const STALE_MS = 90 * 60_000;
 /** Coming back to a page sooner than this doesn't ask the server again. */
 const FRESH_MS = 45_000;
 /** Home stays as it was while you look at other pages, so you don't lose your place. */
-const freshFor = (name: string) => (name === HOME ? STALE_MS : FRESH_MS);
-const question = (name: string) => (name === HOME ? { action: 'home' } : name === SAVED ? { action: 'saved' } : { action: 'list', user: name });
+const isFeed = (name: string) => name === HOME || name === REELS;
+const freshFor = (name: string) => (isFeed(name) ? STALE_MS : FRESH_MS);
+const question = (name: string) => (isFeed(name) ? { action: name } : name === SAVED ? { action: 'saved' } : { action: 'list', user: name });
 
 const watch = (listener: () => void) => {
   listeners.add(listener);
@@ -93,31 +99,63 @@ function find(id: string) {
   return undefined;
 }
 
+// Reels aren't kept: the first thing you see there would be a video whose link has ended.
+const KEEP = 12;
+const kept = (name: string) => name !== REELS && !name.startsWith('one:');
+const copyName = (name: string) => `posts:${name}`;
+const looked = new Set<string>();
+function keep(name: string, list: List | undefined) {
+  if (kept(name)) saveCopy(copyName(name), list && { posts: list.posts.slice(0, KEEP), more: list.more || list.posts.length > KEEP, at: list.at });
+}
+/** What there is of a list; the first time, that is this device's copy. */
+function listOf(name: string): List | undefined {
+  const list = lists.get(name);
+  if (list || looked.has(name) || !kept(name)) return list;
+  looked.add(name);
+  const copy = readCopy<List>(copyName(name));
+  if (copy?.posts?.length) lists.set(name, { posts: copy.posts, more: copy.more, at: copy.at ?? copyTime(copyName(name)), old: true });
+  return lists.get(name);
+}
+
 function put(user: string, list: List | undefined) {
   if (list) lists.set(user, list);
   else lists.delete(user);
+  keep(user, list);
   listeners.forEach((listener) => listener());
 }
 function change(edit: (post: Post) => Post | undefined) {
   for (const [user, list] of lists) {
     const posts = list.posts.map(edit).filter((post): post is Post => !!post);
+    if (posts.length === list.posts.length && posts.every((post, i) => post === list.posts[i])) continue;
     lists.set(user, { ...list, posts });
+    keep(user, lists.get(user));
   }
   listeners.forEach((listener) => listener());
 }
+let scrolled = false;
+/** Whether someone is reading further down on Home. Then new posts don't push away what they are looking at. */
+export const readingHome = (on: boolean) => {
+  scrolled = on;
+};
 const running = new Map<string, Promise<void>>();
 
 function loadPosts(user: string, again?: boolean): Promise<void> {
-  const had = lists.get(user);
-  if (!again && had && Date.now() - had.at < freshFor(user)) return Promise.resolve();
+  const had = listOf(user);
+  if (!again && had && !had.old && Date.now() - had.at < freshFor(user)) return Promise.resolve();
   const busy = running.get(user);
   if (busy) return busy;
-  const request = (user === HOME ? sendViews() : Promise.resolve())
+  const request = (isFeed(user) ? sendViews() : Promise.resolve())
     .then(() => askPosts<{ posts: Post[]; more: boolean }>(question(user)))
     .then(({ posts, more }) => {
-      // Home always starts again: its order is new each time.
-      if (user === HOME) return put(user, { posts, more, at: Date.now() });
       const old = lists.get(user);
+      // Home and Reels always start again: their order is new each time.
+      if (isFeed(user)) {
+        if (user !== HOME || !old?.old || !scrolled || Date.now() - old.at > STALE_MS) return put(user, { posts, more, at: Date.now() });
+        const fresh = new Map(posts.map((post) => [post.id, post]));
+        const above = old.posts.map((post) => fresh.get(post.id) ?? post);
+        const known = new Set(above.map((post) => post.id));
+        return put(user, { posts: [...above, ...posts.filter((post) => !known.has(post.id))], more, at: old.at });
+      }
       const last = posts[posts.length - 1];
       // Pages loaded further down stay, unless their links are getting old.
       const at = last && more && old && Date.now() - old.at < STALE_MS ? old.posts.findIndex((post) => post.id === last.id) : -1;
@@ -133,7 +171,7 @@ async function loadMore(user: string): Promise<void> {
   const list = lists.get(user);
   const last = list?.posts[list.posts.length - 1];
   if (!list?.more || !last || running.has(user)) return;
-  const next = user === HOME ? { skip: list.posts.map((post) => post.id).slice(-1000), last: last.author_id } : { before: last.id };
+  const next = isFeed(user) ? { skip: list.posts.map((post) => post.id).slice(-1000), last: last.author_id } : { before: last.id };
   const request = askPosts<{ posts: Post[]; more: boolean }>({ ...question(user), ...next })
     .then(({ posts, more }) => {
       const now = lists.get(user);
@@ -150,7 +188,7 @@ async function loadMore(user: string): Promise<void> {
 export function usePosts(user: string) {
   const list = useSyncExternalStore(
     watch,
-    () => lists.get(user),
+    () => listOf(user),
     () => undefined,
   );
   const load = useCallback((again?: boolean) => loadPosts(user, again), [user]);
@@ -158,10 +196,14 @@ export function usePosts(user: string) {
   return { posts: list?.posts, more: list?.more ?? false, load, loadMore: more };
 }
 
+/** Gets the first reels before anyone opens Reels, so they are there at once. */
+export const warmReels = () => void loadPosts(REELS).catch(() => undefined);
+
 /** Forgets what was loaded when someone else signs in. */
 export function useForgetPosts(user: string | undefined) {
   useEffect(() => () => {
     lists.clear();
+    looked.clear();
     forgetViews();
   }, [user]);
 }
@@ -197,8 +239,9 @@ export function useKnownPost(id: string | undefined): Post | undefined {
 
 /** Puts a post you just shared at the top of your own list and of Home. */
 export async function addShared(id: string, me: string) {
-  const post = lists.has(me) || lists.has(HOME) ? await loadPost(id).catch(() => null) : null;
-  for (const name of [me, HOME]) {
+  const post = lists.has(me) || lists.has(HOME) || lists.has(REELS) ? await loadPost(id).catch(() => null) : null;
+  for (const name of [me, HOME, REELS]) {
+    if (name === REELS && post?.kind !== 'reel') continue;
     const list = lists.get(name);
     // Not known: the page loads it.
     if (!list || !post) put(name, undefined);
@@ -286,9 +329,10 @@ export const showWords = (id: string, show: 'translation' | 'original') => one(i
 export const readsTranslated = (post: Post) => !!post.translation && post.translation !== post.caption && (post.show ? post.show === 'translation' : post.foreign_words);
 export const setTranslation = (id: string, translation: string) => one(id, (post) => ({ ...post, translation }));
 
-export async function countPosts(user: string): Promise<number> {
+/** How many posts someone has, or nothing if that couldn't be asked. */
+export async function countPosts(user: string): Promise<number | undefined> {
   const { data } = await supabase.rpc('post_count', { p_user: user });
-  return typeof data === 'number' ? data : 0;
+  return typeof data === 'number' ? data : undefined;
 }
 
 /** The feed and the grid show media at its own shape, but never taller than 3:4 or wider than 1.91:1. */

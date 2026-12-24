@@ -5,6 +5,7 @@
 //   list    : a person's posts with links to their pictures and videos
 //   one     : one post
 //   home    : the next posts for Home, best first (the database scores them, see 0046_home_feed.sql)
+//   reels   : the same for the Reels page (see 0048_reels_story_replies.sql)
 //   saved   : the posts someone saved
 //   delete  : deletes a post and its files
 
@@ -43,6 +44,23 @@ async function withLinks(rows, r2) {
   })));
 }
 
+async function eraseFiles(paths, { r2, admin }) {
+  if (!paths.length) return;
+  await r2.erase(paths);
+  const { error } = await admin.from('post_trash').delete().in('path', paths);
+  if (error) throw new Error(error.message);
+}
+/** Deletes stories that are over, uploads nobody used, and their files. Never stops what the person asked for. */
+export async function cleanUp({ r2, admin }) {
+  try {
+    const { data, error } = await admin.rpc('post_files_to_erase', { p_limit: 50 });
+    if (error) throw new Error(error.message);
+    await eraseFiles(data ?? [], { r2, admin });
+  } catch (problem) {
+    console.error('Cleaning up failed', problem);
+  }
+}
+
 /** Keeps the order, but avoids two posts in a row from the same person where another one of the same kind can go between. */
 export function spread(posts, last) {
   const waiting = [...posts];
@@ -58,6 +76,12 @@ export function spread(posts, last) {
   return out;
 }
 
+/** On Reels people I follow and others are mixed, so only what I have already watched stays at the end. */
+export const spreadReels = (posts, last) => {
+  const plain = spread(posts.map((post) => ({ ...post, suggested: false, was: post.suggested })), last);
+  return plain.map(({ was, ...post }) => ({ ...post, suggested: was }));
+};
+
 /** `asUser` runs database functions with the person's own rights; `admin` with the server's. */
 export async function handle({ body, userId, r2, asUser, admin, newId = () => crypto.randomUUID() }) {
   const call = async (who, name, args) => {
@@ -65,12 +89,7 @@ export async function handle({ body, userId, r2, asUser, admin, newId = () => cr
     if (error) throw fromDatabase(error);
     return data;
   };
-  const erase = async (paths) => {
-    if (!paths.length) return;
-    await r2.erase(paths);
-    const { error } = await admin.from('post_trash').delete().in('path', paths);
-    if (error) throw new Error(error.message);
-  };
+  const erase = (paths) => eraseFiles(paths, { r2, admin });
 
   switch (body?.action) {
     case 'upload': {
@@ -84,11 +103,7 @@ export async function handle({ body, userId, r2, asUser, admin, newId = () => cr
         return { path: `posts/${userId}/${newId()}.${ending}`, type: file.type };
       });
       // A little cleaning up each time, so nothing has to run on a clock. If it fails, the next upload tries again.
-      try {
-        await erase(await call(admin, 'post_files_to_erase', { p_limit: 50 }) ?? []);
-      } catch (problem) {
-        console.error('Cleaning up failed', problem);
-      }
+      await cleanUp({ r2, admin });
       await call(admin, 'note_post_uploads', { p_user: userId, p_files: wanted });
       return { files: await Promise.all(wanted.map(async ({ path, type }) => ({ path, url: await r2.uploadLink(path, type) }))) };
     }
@@ -132,15 +147,17 @@ export async function handle({ body, userId, r2, asUser, admin, newId = () => cr
       return { post: (await withLinks(await call(asUser, 'post_rows', { p_ids: [body.id] }), r2))[0] ?? null };
     }
 
-    case 'home': {
+    case 'home':
+    case 'reels': {
       const skip = body.skip ?? [];
       if (!Array.isArray(skip) || skip.length > 1000 || !skip.every(isId)) throw new Problem('Not found', 404);
-      const limit = 10;
-      const picked = await call(asUser, 'home_feed', { p_skip: skip, p_limit: limit + 1 }) ?? [];
+      const home = body.action === 'home';
+      const limit = home ? 10 : 8;
+      const picked = await call(asUser, home ? 'home_feed' : 'reels_feed', { p_skip: skip, p_limit: limit + 1 }) ?? [];
       const page = picked.slice(0, limit);
       const rows = new Map((page.length ? await call(asUser, 'post_rows', { p_ids: page.map((post) => post.id) }) ?? [] : []).map((row) => [row.id, row]));
       const posts = page.filter((post) => rows.has(post.id)).map((post) => ({ ...rows.get(post.id), suggested: post.suggested, seen: post.seen }));
-      return { posts: await withLinks(spread(posts, body.last), r2), more: picked.length > limit };
+      return { posts: await withLinks((home ? spread : spreadReels)(posts, body.last), r2), more: picked.length > limit };
     }
 
     case 'saved': {

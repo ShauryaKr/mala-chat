@@ -49,7 +49,7 @@ export const PostCard = memo(function PostCard({ post, active, onSheet, onProble
       <PostMedia
         post={post}
         active={active}
-        onOpen={(n) => router.push({ pathname: '/post/[id]', params: n ? { id: post.id, n: String(n) } : { id: post.id } })}
+        onOpen={(n) => router.push(post.kind === 'reel' ? { pathname: '/reel/[id]', params: { id: post.id } } : { pathname: '/post/[id]', params: n ? { id: post.id, n: String(n) } : { id: post.id } })}
         onLike={() => (post.liked ? undefined : void likePost(post.id, true).catch((problem: Error) => onProblem(problem.message)))}
       />
       <PostActions post={post} onSheet={sheet} onProblem={onProblem} />

@@ -21,6 +21,7 @@ import { tick } from '@/lib/haptics';
 import { forgetMessages } from '@/lib/messages';
 import { closeMini } from '@/lib/mini-chats';
 import { withoutPostLink } from '@/lib/post-link';
+import { useCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 import { CallsList } from '@/components/calls-list';
 import { badgeText, useUnread } from '@/lib/unread';
@@ -40,10 +41,10 @@ type Step = 'menu' | 'mute' | 'block' | 'clear' | 'delete' | 'exit';
 const MAX_PINS = 5;
 
 function ChatsList() {
-  const [chats, setChats] = useState<Chat[]>();
+  const [chats, setChats] = useCopy<Chat[]>('chats');
   const { refresh } = useUnread();
-  const [requests, setRequests] = useState(0);
-  const [restricted, setRestricted] = useState(0);
+  const [requests = 0, setRequests] = useCopy<number>('chat-requests');
+  const [restricted = 0, setRestricted] = useCopy<number>('chat-restricted');
   const [error, setError] = useState('');
   const [options, setOptions] = useState<{ chat: Chat; step: Step; note?: string } | null>(null);
   const { profile } = useSession();
@@ -60,14 +61,15 @@ function ChatsList() {
     });
 
   const load = useCallback(async () => {
+    // The list shows as soon as it is here; the two counts are asked for at the same time.
+    const counts = Promise.all([supabase.rpc('message_requests'), supabase.rpc('restricted_chats')]);
     const { data, error: failed } = await supabase.rpc('chat_list');
     setError(failed?.message ?? '');
     if (!failed) setChats(keepSame<Chat[] | undefined>(data as Chat[]));
-    const asked = await supabase.rpc('message_requests');
+    const [asked, held] = await counts;
     if (!asked.error) setRequests((asked.data as unknown[] | null)?.length ?? 0);
-    const held = await supabase.rpc('restricted_chats');
     if (!held.error) setRestricted((held.data as unknown[] | null)?.length ?? 0);
-  }, []);
+  }, [setChats, setRequests, setRestricted]);
 
   useLiveReload(load);
 

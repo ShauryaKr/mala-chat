@@ -20,6 +20,7 @@ import { useStartCall } from '@/lib/start-call';
 import { useLiveReload } from '@/lib/live';
 import { spokenAll, useSpoken } from '@/lib/languages';
 import { countPosts, usePosts } from '@/lib/posts';
+import { useCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 
 type Person = { id: string; display_name: string; username: string | null; language: string | null; bio: string | null; avatar_path: string | null; conversation_id: string | null };
@@ -33,48 +34,54 @@ type Relation = {
 };
 
 /** Another person's profile: photo (if they allow it), name, language and bio, with Follow and Message. */
-export default function PersonScreen() {
+export default function PersonPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <PersonScreen key={id} id={id} />;
+}
+
+function PersonScreen({ id }: { id: string }) {
   const { profile } = useSession();
-  const [person, setPerson] = useState<Person | null>();
+  // The last copy of this profile shows at once, then what is new.
+  const [person, setPerson] = useCopy<Person | null>(`person:${id}`);
   const [error, setError] = useState('');
   const call = useStartCall(setError);
-  const [relation, setRelation] = useState<Relation>();
+  const [relation, setRelation] = useCopy<Relation>(`relation:${id}`);
   const [answering, setAnswering] = useState(false);
   const [following, setFollowing] = useState(false);
   const [unfollowAsk, setUnfollowAsk] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reported, setReported] = useState(false);
-  const [safety, setSafety] = useState<Safety>();
+  const [safety, setSafety] = useCopy<Safety>(`safety:${id}`);
   const [doing, setDoing] = useState(false);
 
   useEffect(() => {
     supabase.rpc('person_profile', { p_user: id }).then(({ data, error: failed }) => {
       if (failed) setError('Couldn’t load this profile. Check your internet and try again.');
-      setPerson((data as Person[] | null)?.[0] ?? null);
+      // Without internet the last copy stays.
+      setPerson((old) => (failed && old ? old : ((data as Person[] | null)?.[0] ?? null)));
     });
-  }, [id]);
+  }, [id, setPerson]);
 
   const loadRelation = useCallback(() => {
     supabase.rpc('person_relation', { p_user: id }).then(({ data }) => {
       const row = (data as Relation[] | null)?.[0];
       if (row) setRelation(row);
     });
-  }, [id]);
+  }, [id, setRelation]);
   const loadSafety = useCallback(() => {
     supabase.rpc('person_safety', { p_user: id }).then(({ data }) => {
       const row = (data as Safety[] | null)?.[0];
       if (row) setSafety(row);
     });
-  }, [id]);
-  const [posts, setPosts] = useState(0);
+  }, [id, setSafety]);
+  const [posts = 0, setPosts] = useCopy<number>(`posts-of:${id}`);
   const { load: loadPosts } = usePosts(id);
   const loadAll = useCallback(() => {
     loadRelation();
     loadSafety();
-    countPosts(id).then(setPosts);
-  }, [id, loadRelation, loadSafety]);
+    countPosts(id).then((count) => count !== undefined && setPosts(count));
+  }, [id, loadRelation, loadSafety, setPosts]);
   const refresh = () => {
     loadAll();
     return locked ? undefined : loadPosts(true).catch(() => undefined);

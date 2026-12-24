@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import { useLiveReload } from '@/lib/live';
+import { useCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 
 type Unread = {
@@ -24,10 +25,11 @@ export const badgeText = (count: number) => (count > 99 ? '99+' : String(count))
 // Long enough for the open chat to mark a new message as seen before the numbers are read.
 const SETTLE_MS = 500;
 const POLL_SECONDS = 30;
+const NONE = { messages: 0, communities: 0, missedCalls: 0 };
 
 /** Keeps the badge numbers up to date while the person is signed in. */
 export function UnreadProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
-  const [counts, setCounts] = useState({ messages: 0, communities: 0, missedCalls: 0 });
+  const [counts = NONE, setCounts] = useCopy<typeof NONE>('unread');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const load = useCallback(async () => {
@@ -35,13 +37,13 @@ export function UnreadProvider({ enabled, children }: { enabled: boolean; childr
     // A failed check keeps the old numbers; a badge that is a little late is fine.
     const row = (chats.data as { messages: number; missed_calls: number }[] | null)?.[0];
     if (!chats.error && row) {
-      setCounts((current) => ({
+      setCounts((current = NONE) => ({
         messages: row.messages,
         missedCalls: row.missed_calls,
         communities: groups.error ? current.communities : ((groups.data as number | null) ?? 0),
       }));
     }
-  }, []);
+  }, [setCounts]);
 
   const refresh = useCallback(() => {
     clearTimeout(timer.current);

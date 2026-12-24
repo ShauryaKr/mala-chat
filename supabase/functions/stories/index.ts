@@ -5,6 +5,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { r2FromSecrets } from '../_shared/r2.mjs';
 import { answer } from './handler.mjs';
 
+declare const EdgeRuntime: { waitUntil: (work: Promise<unknown>) => void };
+
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -32,6 +34,7 @@ Deno.serve(async (request) => {
 
   // Runs as the person who asked, so the database decides what they may see.
   const asUser = createClient(url, key('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY'), { global: { headers: { Authorization: authorization } } });
-  const { status, body } = await answer({ body: await request.json().catch(() => ({})), userId, r2, asUser, admin });
+  const { status, body } = await answer({ body: await request.json().catch(() => ({})), userId, r2, asUser, admin,
+    later: (work: Promise<unknown>) => EdgeRuntime.waitUntil(work) });
   return reply(body, status);
 });

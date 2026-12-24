@@ -1,12 +1,12 @@
 // What the "stories" function does, kept apart from the server parts so it can be tested on its own.
 // The photo or video itself is uploaded with the "posts" function's "upload" (the same bucket and the same rules).
 //
-//   rail    : who has a story now, for the row on Home
+//   rail    : who has a story now, for the row on Home. Also erases stories that are over, every ten minutes at most
 //   of      : one person's stories
 //   one     : one story, for one that was sent to a chat or named me
 //   publish : checks that the file really arrived, then makes the story
 //   delete  : deletes a story and its files
-import { TYPES } from '../posts/handler.mjs';
+import { cleanUp, TYPES } from '../posts/handler.mjs';
 
 export const MAX_SECONDS = 60;
 export const MAX_TEXTS = 10;
@@ -15,6 +15,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isId = (value) => typeof value === 'string' && UUID.test(value);
 const whole = (value, max, min = 1) => Number.isInteger(value) && value >= min && value <= max;
 const length = (words) => [...words].length;
+
+/** When this running copy of the function last erased what is over. */
+let cleanedAt = 0;
+const CLEAN_EVERY_MS = 10 * 60_000;
 
 /** Something the person can be told. Anything else is only logged. */
 class Problem extends Error {
@@ -36,7 +40,8 @@ function cleanText(item) {
   return { text: words, x: near(item.x), y: near(item.y), size: item.size, color: item.color, style: item.style, ...(item.user ? { user: item.user } : {}) };
 }
 
-export async function handle({ body, userId, r2, asUser, admin }) {
+/** `later` keeps the function running for work nobody has to wait for. */
+export async function handle({ body, userId, r2, asUser, admin, later = () => undefined }) {
   const call = async (who, name, args) => {
     const { data, error } = await who.rpc(name, args);
     if (error) throw fromDatabase(error);
@@ -48,6 +53,11 @@ export async function handle({ body, userId, r2, asUser, admin }) {
 
   switch (body?.action) {
     case 'rail':
+      // People open Home all day, so a story's files go soon after its 24 hours, not only when someone uploads.
+      if (Date.now() - cleanedAt > CLEAN_EVERY_MS) {
+        cleanedAt = Date.now();
+        later(cleanUp({ r2, admin }));
+      }
       return { people: await Promise.all((await call(asUser, 'story_rail', {}) ?? []).map(async ({ thumb, ...row }) => ({ ...row, thumbKey: thumb, thumbUrl: await link(thumb) }))) };
 
     case 'of':

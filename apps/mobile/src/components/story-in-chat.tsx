@@ -12,6 +12,8 @@ import { loadStory, type Story } from '@/lib/stories';
 
 const WIDTH = 150;
 const HEIGHT = 240;
+const SMALL = 66;
+const SMALL_TALL = 106;
 const known = new Map<string, { story: Story | null; at: number }>();
 const asking = new Map<string, Promise<Story | null>>();
 /** Its links work for two hours; after half an hour it is asked again, also because it may be over. */
@@ -69,6 +71,31 @@ export function StoryInChat({ id, mine, onLongPress }: { id: string; mine: boole
   );
 }
 
+/** Above a reply to a story: whose it was and a small picture, for as long as the story lasts. */
+export function StoryQuote({ id, mine, emoji }: { id: string; /** I wrote the reply, so the story is theirs. */ mine: boolean; emoji: boolean }) {
+  const [story, setStory] = useState<Story | null | undefined>(() => fresh(id));
+  useEffect(() => {
+    if (story !== undefined) return;
+    let alive = true;
+    ask(id).then((got) => alive && setStory(got), () => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [id, story]);
+  const said = emoji ? (mine ? 'You reacted to their story' : 'Reacted to your story') : mine ? 'You replied to their story' : 'Replied to your story';
+  return (
+    <View style={[styles.quote, { alignItems: mine ? 'flex-end' : 'flex-start' }]}>
+      <Text style={styles.said}>{said}</Text>
+      {story ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Open the story" onPress={() => router.push({ pathname: '/story/[id]', params: { id } })} style={[styles.small, { backgroundColor: PAPERS[story.background] ?? PAPERS[0] }]}>
+          {story.thumbUrl ? <Image source={{ uri: story.thumbUrl, cacheKey: story.thumbKey ?? undefined }} style={StyleSheet.absoluteFill} contentFit={story.fit} cachePolicy="memory-disk" /> : null}
+          {story.texts.map((item, i) => <StoryWord key={i} item={item} width={SMALL} height={SMALL_TALL} />)}
+        </Pressable>
+      ) : story === null ? <Text style={styles.said}>The story has ended</Text> : null}
+    </View>
+  );
+}
+
 const styles = themed(() => StyleSheet.create({
   card: { width: WIDTH, gap: 8 },
   wait: { width: WIDTH + 40, minHeight: 60, alignItems: 'center', justifyContent: 'center' },
@@ -76,4 +103,7 @@ const styles = themed(() => StyleSheet.create({
   name: { flex: 1, fontSize: 14, fontWeight: '700' },
   picture: { width: WIDTH, height: HEIGHT, borderRadius: 14, overflow: 'hidden' },
   text: { fontSize: 14, lineHeight: 19 },
+  quote: { gap: 4, marginBottom: 2 },
+  said: { color: Brand.onPhoto, fontSize: 12, fontWeight: '600', overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 3 },
+  small: { width: SMALL, height: SMALL_TALL, borderRadius: 12, overflow: 'hidden' },
 }));

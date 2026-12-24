@@ -19,13 +19,15 @@ type Extra = {
   onRefresh: () => unknown;
   /** Height of something floating over the top of the list, so the ring shows below it. */
   topSpace?: number;
+  /** Gives the list itself, for moving it from outside. */
+  onList?: (list: unknown) => void;
   /** The page has no side margins for the list to reach over. */
   flush?: boolean;
 };
 type Scroller = { scrollTo?: (to: { y: number; animated: boolean }) => void; scrollToOffset?: (to: { offset: number; animated: boolean }) => void; getScrollableNode?: () => unknown };
 
 /** Pull down to refresh (with the glass ring), and being sent to the top by the menu. */
-function usePull({ onRefresh, topSpace = 0, flush }: Extra) {
+function usePull({ onRefresh, topSpace = 0, flush, onList }: Extra) {
   const [busy, setBusy] = useState(false);
   const [pulling, setPulling] = useState(false);
   const [near] = useState(() => new Animated.Value(0));
@@ -147,7 +149,8 @@ function usePull({ onRefresh, topSpace = 0, flush }: Extra) {
   );
   const setList = useCallback((node: unknown) => {
     list.current = node as Scroller | null;
-  }, []);
+    onList?.(node);
+  }, [onList]);
   const control = WEB ? undefined : (
     <RefreshControl
       refreshing={busy}
@@ -199,8 +202,8 @@ export function PageScroll({ onRefresh, topSpace, onScroll, children, ...rest }:
 }
 
 /** The main list of a page. */
-export function PageList<T>({ onRefresh, topSpace, flush, onScroll, ...rest }: Omit<FlatListProps<T>, 'onRefresh' | 'refreshing'> & Extra) {
-  const pull = usePull({ onRefresh, topSpace, flush });
+export function PageList<T>({ onRefresh, topSpace, flush, onList, onScroll, ...rest }: Omit<FlatListProps<T>, 'onRefresh' | 'refreshing'> & Extra) {
+  const pull = usePull({ onRefresh, topSpace, flush, onList });
   const both = useBoth(pull.onScroll, onScroll);
   return pull.frame(<FlatList<T> {...SMOOTH} {...COMMON} {...rest} ref={pull.setList} onScroll={both} refreshControl={pull.control} />);
 }

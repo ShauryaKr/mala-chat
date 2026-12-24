@@ -35,7 +35,9 @@ const nothing = () => undefined;
 function Slide({ item, playing }: { item: PostItem; playing: boolean }) {
   const loud = useSound();
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** The link that didn't work. A newer link is tried again. */
+  const [broken, setBroken] = useState('');
+  const failed = broken === item.url;
   const video = item.kind === 'video';
   useEffect(() => {
     if (playing) return () => setReady(false);
@@ -43,12 +45,12 @@ function Slide({ item, playing }: { item: PostItem; playing: boolean }) {
   const still = <Image source={{ uri: item.thumbUrl, cacheKey: item.thumbKey }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" recyclingKey={item.thumbKey} />;
   if (!video) {
     return failed ? still : (
-      <Image source={{ uri: item.url, cacheKey: item.key }} placeholder={{ uri: item.thumbUrl, cacheKey: item.thumbKey }} placeholderContentFit="cover" style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" recyclingKey={item.key} transition={120} onError={() => setFailed(true)} />
+      <Image source={{ uri: item.url, cacheKey: item.key }} placeholder={{ uri: item.thumbUrl, cacheKey: item.thumbKey }} placeholderContentFit="cover" style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" recyclingKey={item.key} transition={120} onError={() => setBroken(item.url)} />
     );
   }
   return (
     <>
-      {playing && PostVideo && !failed ? <PostVideo cover uri={item.url} playing muted={!loud} onTime={nothing} onReady={() => setReady(true)} onFail={() => setFailed(true)} onSilenced={() => setSound(false)} /> : null}
+      {playing && PostVideo && !failed ? <PostVideo cover uri={item.url} playing muted={!loud} onTime={nothing} onReady={() => setReady(true)} onFail={() => setBroken(item.url)} onSilenced={() => setSound(false)} /> : null}
       {ready && playing ? null : still}
       {playing && !failed ? null : <View style={styles.centre} pointerEvents="none"><View style={styles.play}><Ionicons name="play" size={26} color={Brand.onPhoto} style={styles.playIcon} /></View></View>}
     </>

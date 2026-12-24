@@ -13,6 +13,7 @@ import { Brand, themed } from '@/constants/brand';
 import { keepSame } from '@/lib/lists';
 import { clock, type Call } from '@/lib/calls';
 import { useStartCall } from '@/lib/start-call';
+import { useCopy } from '@/lib/saved-copy';
 import { supabase } from '@/lib/supabase';
 import { useUnread } from '@/lib/unread';
 
@@ -25,7 +26,7 @@ function describe(call: Call) {
 }
 
 export function CallsList() {
-  const [calls, setCalls] = useState<Call[]>();
+  const [calls, setCalls] = useCopy<Call[]>('calls');
   const [error, setError] = useState('');
   const startCall = useStartCall(setError);
   const unread = useUnread();
@@ -41,7 +42,7 @@ export function CallsList() {
     const { data, error: failed } = await supabase.rpc('call_list');
     setError(failed?.message ?? '');
     if (!failed) setCalls(keepSame<Call[] | undefined>(data as Call[]));
-  }, []);
+  }, [setCalls]);
 
   const reload = () => Promise.all([load(), loadFree('call_status')]);
 

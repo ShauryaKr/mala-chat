@@ -22,7 +22,7 @@ function Tile({ post, side }: { post: Post; side: number }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${what}${post.caption ? `: ${post.caption.slice(0, 80)}` : ''}`}
-      onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
+      onPress={() => router.push(post.kind === 'reel' ? { pathname: '/reel/[id]', params: { id: post.id } } : { pathname: '/post/[id]', params: { id: post.id } })}
       style={({ pressed }) => [styles.tile, { width: side, height: Math.round(side * 1.25) }, pressed && styles.pressed]}>
       <Image source={{ uri: first.thumbUrl, cacheKey: first.thumbKey }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" recyclingKey={first.thumbKey} transition={120} />
       {post.kind === 'reel' || many ? (

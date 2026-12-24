@@ -64,7 +64,7 @@ test('stories come with links, and ones of only words without', async () => {
   const { body } = await run({ action: 'of', user: ME });
   assert.deepEqual(body.stories, [{ id: ID, key: 'a', url: 'get:a', thumbKey: 'b', thumbUrl: 'get:b' }, { id: CHAT, key: null, url: null, thumbKey: null, thumbUrl: null }]);
   assert.deepEqual((await run({ action: 'rail' })).body.people, [{ user_id: ME, thumbKey: 'b', thumbUrl: 'get:b' }]);
-  assert.ok(calls.every(([who]) => who === 'user'));
+  assert.ok(calls.every(([who, name]) => who === 'user' || name === 'post_files_to_erase'));
 });
 
 test('deleting erases the files, and says so even if that has to wait', async () => {
@@ -73,4 +73,26 @@ test('deleting erases the files, and says so even if that has to wait', async ()
   assert.deepEqual([good.stored, good.emptied], [{}, [video.path, video.thumb]]);
   const bad = setup({ eraseFails: true, results: { delete_story: [video.path] } });
   assert.deepEqual([(await bad.run({ action: 'delete', id: ID })).status, bad.emptied], [200, []]);
+});
+
+test('opening Home also erases stories that are over, but not every time, and never stops the row', async () => {
+  const work = [];
+  const go = async (results, eraseFails) => {
+    const one = setup({ stored: { old: {} }, results: { story_rail: [], ...results }, eraseFails });
+    const said = await answer({ body: { action: 'rail' }, userId: ME, r2: { viewLink: async (p) => p, erase: async (paths) => { if (eraseFails) throw new Error('offline'); paths.forEach((p) => delete one.stored[p]); } }, asUser: { rpc: async () => ({ data: [] }) }, admin: { rpc: async (name) => (one.calls.push(name), { data: ['old'] }), from: () => ({ delete: () => ({ in: async () => ({}) }) }) }, later: (job) => work.push(job) });
+    await Promise.all(work);
+    return { said, one };
+  };
+  const realNow = Date.now;
+  try {
+    let now = realNow() + 60 * 60_000;
+    Date.now = () => now;
+    const first = await go({});
+    assert.deepEqual([first.said.status, first.one.calls, 'old' in first.one.stored], [200, ['post_files_to_erase'], false]);
+    assert.deepEqual((await go({})).one.calls, []);
+    now += 11 * 60_000;
+    assert.equal((await go({}, true)).said.status, 200);
+  } finally {
+    Date.now = realNow;
+  }
 });

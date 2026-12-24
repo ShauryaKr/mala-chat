@@ -10,12 +10,14 @@ import { PageScroll } from '@/components/page-list';
 import { Pressable } from '@/components/pressable';
 import { SmallButton } from '@/components/small-button';
 import { Brand, themed } from '@/constants/brand';
+import { useCopy } from '@/lib/saved-copy';
+import { keepSame } from '@/lib/lists';
 import { useLiveReload } from '@/lib/live';
 import { supabase } from '@/lib/supabase';
 import { dayGroup, shortAgo } from '@/lib/time';
 
 export type Item = {
-  kind: 'request' | 'follow' | 'accepted' | 'like' | 'comment' | 'reply' | 'tag' | 'mention';
+  kind: 'request' | 'follow' | 'accepted' | 'like' | 'comment' | 'reply' | 'tag' | 'mention' | 'story_like';
   user_id: string;
   display_name: string;
   username: string | null;
@@ -26,9 +28,9 @@ export type Item = {
   is_new: boolean;
   /** For likes, comments and replies. */
   post_id?: string | null;
-  /** How many more people liked the same post. */
+  /** How many more people liked the same post or story. */
   others?: number;
-  /** For a mention: opens for as long as the story lasts. */
+  /** For a mention, or likes on my story: opens for as long as the story lasts. */
   story_id?: string | null;
   /** The first words of the comment. */
   body?: string | null;
@@ -42,6 +44,7 @@ const SAYS: Record<Item['kind'], string> = {
   reply: ' replied to your comment: ',
   tag: ' tagged you in a post. ',
   mention: ' mentioned you in a story. ',
+  story_like: ' liked your story. ',
 };
 
 type Invite = { conversation_id: string; name: string; inviter_id: string | null; inviter_name: string | null; created_at: string };
@@ -49,21 +52,21 @@ const GROUPS = ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days'];
 
 /** Follow requests on top, then what happened in the last 30 days. */
 export default function Notifications() {
-  const [items, setItems] = useState<Item[]>();
-  const [invites, setInvites] = useState<Invite[]>([]);
+  // Shows what was here last time at once, then the news.
+  const [items, setItems] = useCopy<Item[]>('notifications');
+  const [invites = [], setInvites] = useCopy<Invite[]>('invites');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [cancelAsk, setCancelAsk] = useState('');
 
   const load = useCallback(async () => {
-    const { data, error: failed } = await supabase.rpc('my_notifications');
+    const [{ data, error: failed }, groups] = await Promise.all([supabase.rpc('my_notifications'), supabase.rpc('my_group_invites')]);
+    if (groups.data) setInvites(keepSame<Invite[] | undefined>(groups.data as Invite[]));
     if (failed) return setError('Couldn’t load your notifications. Check your internet.');
     setError('');
-    setItems(data as Item[]);
-    const asked = await supabase.rpc('my_group_invites');
-    if (asked.data) setInvites(asked.data as Invite[]);
+    setItems(keepSame<Item[] | undefined>(data as Item[]));
     supabase.rpc('mark_notifications_seen').then(() => undefined);
-  }, []);
+  }, [setInvites, setItems]);
   useFocusEffect(
     useCallback(() => {
       load();

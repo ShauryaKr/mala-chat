@@ -1,7 +1,11 @@
-import { ComingSoon } from '@/components/coming-soon';
-import { ReelsIcon } from '@/components/reels-icon';
-import { Brand } from '@/constants/brand';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ReelFeed } from '@/components/reel-feed';
+
+/** Height of the floating bar. */
+const BAR = 58;
 
 export default function Reels() {
-  return <ComingSoon title="Reels" icon={<ReelsIcon size={44} color={Brand.accent} />} text="Short videos from everywhere and from near you." />;
+  const insets = useSafeAreaInsets();
+  return <ReelFeed bar={Math.max(insets.bottom, 12) + BAR} />;
 }
