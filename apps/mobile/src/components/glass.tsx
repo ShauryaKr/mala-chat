@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Brand, themed, ink } from '@/constants/brand';
@@ -31,6 +31,9 @@ export function GlassPanel({ children, style }: { children: ReactNode; style?: S
   );
 }
 
+/** Inside this, menu rows are smaller, for a menu that shouldn't fill the screen. */
+export const GlassSmall = createContext(false);
+
 export function GlassItem({ icon, label, onPress, danger, sub }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
@@ -38,12 +41,13 @@ export function GlassItem({ icon, label, onPress, danger, sub }: {
   danger?: boolean;
   sub?: string;
 }) {
+  const small = useContext(GlassSmall);
   const color = danger ? Brand.danger : Brand.text;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}>
-      <Ionicons name={icon} size={22} color={danger ? Brand.danger : Brand.accent} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.item, small && styles.itemSmall, pressed && styles.itemPressed]}>
+      <Ionicons name={icon} size={small ? 19 : 22} color={danger ? Brand.danger : Brand.accent} />
       <View style={styles.itemWords}>
-        <Text style={[styles.itemText, { color }]}>{label}</Text>
+        <Text style={[styles.itemText, small && styles.itemTextSmall, { color }]}>{label}</Text>
         {sub ? <Text style={styles.itemSub}>{sub}</Text> : null}
       </View>
     </Pressable>
@@ -73,6 +77,9 @@ const styles = themed(() => StyleSheet.create({
   },
   dialog: { padding: 20, gap: 12 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 52, paddingHorizontal: 20, paddingVertical: 8 },
+  // 44 is the smallest height that is easy to tap.
+  itemSmall: { gap: 12, minHeight: 44, paddingHorizontal: 14, paddingVertical: 6 },
+  itemTextSmall: { fontSize: 15 },
   itemPressed: { backgroundColor: ink(0.08) },
   itemWords: { flex: 1 },
   itemText: { fontSize: 17, fontWeight: '500' },

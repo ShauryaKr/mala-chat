@@ -1,3 +1,4 @@
+import 'expo-sqlite/localStorage/install';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
@@ -28,6 +29,17 @@ const listeners = new Set<() => void>();
 const key = () => `mala-mini-chats-${owner}`;
 const store = () => (Platform.OS === 'web' ? sessionStorage : localStorage);
 
+/** The Chat bubbles switch in Settings. It is on until someone turns it off, and is remembered on this device. */
+const SWITCH = 'mala-chat-bubbles';
+const readSwitch = () => {
+  try {
+    return localStorage.getItem(SWITCH) !== 'off';
+  } catch {
+    return true;
+  }
+};
+let bubblesOn = readSwitch();
+
 function set(next: MiniChat[]) {
   list = next;
   try {
@@ -49,6 +61,37 @@ export function useMiniChats() {
   );
 }
 
+export function useBubblesOn() {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    () => bubblesOn,
+    () => true,
+  );
+}
+
+/** Turning it off also takes away the ones that are following you now. */
+function applySwitch(on: boolean) {
+  bubblesOn = on;
+  set(on ? list : NONE);
+}
+export function setBubblesOn(on: boolean) {
+  try {
+    localStorage.setItem(SWITCH, on ? 'on' : 'off');
+  } catch {
+    // Kept until the app is closed.
+  }
+  applySwitch(on);
+}
+// Changed in another browser tab.
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === SWITCH) applySwitch(readSwitch());
+  });
+}
+
 export function loadMiniChats(user: string) {
   if (owner === user) return;
   owner = user;
@@ -60,6 +103,7 @@ export function loadMiniChats(user: string) {
   } catch {
     // Start with none.
   }
+  if (!bubblesOn) saved = [];
   // The phone app starts with bubbles only, never with a window over the page.
   set(Platform.OS === 'web' ? saved : saved.map((c) => ({ ...c, open: false })));
 }
@@ -86,7 +130,7 @@ export function pageChanged(path: string, chat: Chat | undefined, roomy: boolean
   const left = current && !path.includes(current.id) ? current : undefined;
   if (left || !current || chat) current = chat;
   let next = list;
-  if (left) {
+  if (left && bubblesOn) {
     const before = next.find((c) => c.id === left.id);
     next = [{ ...before, ...left, open: roomy && !chat }, ...next.filter((c) => c.id !== left.id)].slice(0, MAX_MINI);
   }

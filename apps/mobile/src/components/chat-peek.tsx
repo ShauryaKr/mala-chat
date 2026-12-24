@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, FlatList, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GlassPanel } from '@/components/glass';
+import { GlassPanel, GlassSmall } from '@/components/glass';
 import { GlassRing } from '@/components/glass-ring';
 import { MessageBubble, type BubbleActions, type BubbleData, type Message } from '@/components/message-bubble';
 import type { TickState } from '@/components/ticks';
@@ -19,6 +19,11 @@ const GRIP = 24;
 const SMALLEST = 150;
 /** With the preview at its largest, this much of the menu still shows. */
 const MENU_PEEK = 118;
+/** The menu is a small list on the left, so there is empty space beside it to tap and close. Questions get more width. */
+const MENU_WIDTH = 204;
+const QUESTION_WIDTH = 280;
+/** Empty space kept under the menu when it opens. */
+const CLEAR = 36;
 const NOTHING: BubbleActions = { openMenu: () => {}, register: () => {}, jumpTo: () => {}, react: () => {}, showOriginal: () => {}, translate: () => {}, toggleSelect: () => {} };
 
 /**
@@ -62,17 +67,17 @@ export function ChatPeek({ id, name, group, me, language, fit, onOpen, onClose, 
     });
     return () => tall.removeListener(watch);
   }, [tall]);
-  // First size: large on a phone, with part of the menu below; on a computer everything fits at once.
+  // First size: the whole menu shows, with space under it to tap and close.
   const placed = useRef(false);
   useEffect(() => {
     if (!menu) return;
     if (!placed.current) {
       placed.current = true;
-      tall.setValue(desktop ? Math.min(snug, 460) : Math.min(largest, Math.max(snug, Math.round(room * 0.6))));
+      tall.setValue(Math.max(smallest, Math.min(snug - CLEAR, desktop ? 460 : Math.round(room * 0.56))));
     } else if (fit !== 'menu' ? now.current > snug : now.current > largest) {
       Animated.spring(tall, { toValue: fit !== 'menu' ? snug : largest, bounciness: 0, useNativeDriver: false }).start();
     }
-  }, [menu, fit, snug, largest, room, desktop, tall]);
+  }, [menu, fit, snug, smallest, largest, room, desktop, tall]);
 
   const [drag] = useState(() => {
     const clamp = (value: number) => Math.min(limits.current.largest, Math.max(limits.current.smallest, value));
@@ -112,10 +117,10 @@ export function ChatPeek({ id, name, group, me, language, fit, onOpen, onClose, 
           </GlassPanel>
         </Animated.View>
         <View {...drag.grip} style={styles.gripPlace} accessibilityLabel="Drag to resize the preview" testID="peek-grip"><View style={styles.grip} /></View>
-        <View {...(tooTall ? {} : drag.menu)} {...(tooTall ? {} : wheel)}>
+        <View {...(tooTall ? {} : drag.menu)} {...(tooTall ? {} : wheel)} testID="peek-menu" style={{ width: fit === 'menu' ? MENU_WIDTH : QUESTION_WIDTH }}>
           <GlassPanel>
             <ScrollView scrollEnabled={tooTall} bounces={false} style={tooTall ? { maxHeight: most } : undefined}>
-              <View onLayout={(event) => setMenu(Math.ceil(event.nativeEvent.layout.height) + 2)}>{children}</View>
+              <View onLayout={(event) => setMenu(Math.ceil(event.nativeEvent.layout.height) + 2)}><GlassSmall.Provider value>{children}</GlassSmall.Provider></View>
             </ScrollView>
           </GlassPanel>
         </View>
@@ -206,6 +211,7 @@ const styles = themed(() => StyleSheet.create({
   messages: { padding: 12, gap: 8 },
   empty: { color: Brand.gray, fontSize: 14, textAlign: 'center', padding: 24 },
   wait: { height: 34, alignItems: 'center', justifyContent: 'center' },
-  gripPlace: { height: GRIP, alignItems: 'center', justifyContent: 'center', ...(Platform.OS === 'web' ? ({ cursor: 'ns-resize', touchAction: 'none' } as object) : {}) },
+  // Only as wide as a thumb needs, so the space beside it also closes the menu.
+  gripPlace: { height: GRIP, width: 140, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', ...(Platform.OS === 'web' ? ({ cursor: 'ns-resize', touchAction: 'none' } as object) : {}) },
   grip: { width: 44, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.55)' },
 }));

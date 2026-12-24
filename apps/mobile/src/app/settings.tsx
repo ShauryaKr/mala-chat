@@ -17,6 +17,7 @@ import { disableBackgroundChecks, enableBackgroundChecks } from '@/lib/backgroun
 import { clock } from '@/lib/calls';
 import { getConsent, setConsent, type Consent } from '@/lib/hyperlocal';
 import { describeLogin, timeAgo, type Login } from '@/lib/logins';
+import { setBubblesOn, useBubblesOn } from '@/lib/mini-chats';
 import { useSession } from '@/lib/session';
 import { setThemeNote } from '@/lib/theme';
 import { supabase } from '@/lib/supabase';
@@ -46,6 +47,7 @@ export default function SettingsScreen() {
   const [emailNote, setEmailNote] = useState('');
   const [error, setError] = useState('');
   const { usage, refresh, reset } = useUsage();
+  const bubbles = useBubblesOn();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -152,6 +154,19 @@ export default function SettingsScreen() {
             <Text style={styles.label}>Theme</Text>
             <Ionicons name="chevron-forward" size={20} color={Brand.gray} />
           </Pressable>
+        </Section>
+
+        <Section title="Chats">
+          <View style={styles.row}>
+            <Text style={styles.label}>Chat bubbles</Text>
+            <Switch
+              accessibilityLabel="Chat bubbles"
+              value={bubbles}
+              onValueChange={setBubblesOn}
+              trackColor={{ true: Brand.saffron }} thumbColor="#FFFFFF" {...({ activeThumbColor: '#FFFFFF' } as object)}
+            />
+          </View>
+          <Text style={styles.hint}>When you leave a chat, it follows you to other pages so you can jump back in. This choice is for this device only.</Text>
         </Section>
 
         <Section title="Languages">
